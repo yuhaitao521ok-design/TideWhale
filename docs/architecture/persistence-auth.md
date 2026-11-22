@@ -46,7 +46,7 @@
 
 ## 3. 目标架构
 
-```
+```text
 Browser
   ├─ 未登录：localStorage（匿名可用，不强制登录）
   └─ 已登录：httpOnly Cookie
@@ -72,7 +72,7 @@ Cloudflare Worker（Next.js / OpenNext）
 
 个人用户注册时自动创建一个 **Personal Workspace**，因此“个人版”和“团队版”共用一套模型，不需要以后迁移。
 
-```
+```text
 auth.users 1─1 profiles
 profiles 1─N workspace_members N─1 workspaces
 workspaces 1─N watchlists 1─N watchlist_groups
@@ -158,7 +158,7 @@ workspaces 1─N share_links
 
 ## 7. 提醒（关页也能触发）
 
-```
+```text
 Cloudflare Cron（每分钟）
   → tidewhale-jobs Worker
       ├─ service role 读 active alerts（去重 symbol）

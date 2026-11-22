@@ -105,7 +105,7 @@ npm install
 npm run dev
 ```
 
-打开 http://localhost:3000/login 。
+打开 <http://localhost:3000/login> 。
 
 ### 2.3 三种执行方式（按你的环境选）
 
@@ -370,7 +370,7 @@ age-keygen -o age-key.txt
 
 成功后在 R2 里应看到：
 
-```
+```text
 backups/2026/11/tidewhale-20261122T...Z.dump.age
 ```
 
