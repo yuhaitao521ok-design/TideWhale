@@ -1,0 +1,246 @@
+# API 契约（Phase 0）
+
+本文定义 Phase 1 起要实现的 `/api/me/*`、`/api/workspaces/*`、`/api/invites/*`、`/api/share/*`
+契约。Phase 0 只写文档与 schema，不新增路由；现有 `/api/quotes`、`/api/chart`、`/api/news`
+等保持不变。
+
+---
+
+## 1. 通用约定
+
+- 全部走 HTTPS，JSON 请求/响应（CSV 导出除外）。
+- 认证：Supabase Auth Cookie（httpOnly）。服务端 `requireUser()` 校验，缺失/过期返回 401。
+- 所有写操作校验 `Origin`，并复用现有 sanitize 纯函数做输入收敛。
+- 响应错误沿用现有风格，并增加稳定 `code`：
+
+```json
+{ "error": "自选股名称已存在", "code": "watchlist_name_conflict" }
+```
+
+| 状态码 | 场景 |
+| --- | --- |
+| 400 | 参数格式错误 |
+| 401 | 未登录 / 会话过期 |
+| 403 | 不是工作区成员或角色不足 |
+| 404 | 资源不存在或无权查看 |
+| 409 | 版本冲突 / 名称冲突 / 邀请已接受 |
+| 422 | 业务校验失败（上限、非法代码） |
+| 429 | 限流 / 配额 |
+| 500 | 未预期错误 |
+
+- 分页：`?limit=50&cursor=<opaque>`，返回 `{ data, nextCursor }`；默认 limit 50，最大 100。
+- 时间：ISO 8601 UTC；前端按 `profiles.timezone` 展示。
+- 金额/比例：数据库 `numeric`，JSON 用 number；价格保留 6 位小数，百分比 2 位。
+- 幂等：写操作支持 `Idempotency-Key`（创建类接口），重复 key 返回首次结果。
+- 版本冲突：资源带 `version`；更新/重排需传 `expectedVersion`，冲突返回 409。
+
+---
+
+## 2. 认证
+
+Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/auth/signup` | 邮箱密码注册；触发确认邮件 |
+| POST | `/api/auth/login` | 邮箱密码登录，写 Cookie |
+| POST | `/api/auth/logout` | 清除会话 |
+| POST | `/api/auth/forgot` | 发送重置邮件 |
+| POST | `/api/auth/reset` | 用 token 设置新密码 |
+| GET | `/auth/callback` | Google OAuth / 邮件链接回调，换 session |
+| GET | `/api/auth/session` | 返回当前用户与工作区列表（前端启动用） |
+
+```json
+// GET /api/auth/session
+{
+  "user": { "id": "uuid", "email": "a@b.com", "displayName": "Alex", "locale": "en" },
+  "workspaces": [
+    { "id": "uuid", "name": "Personal", "role": "owner", "plan": "free" }
+  ],
+  "activeWorkspaceId": "uuid"
+}
+```
+
+---
+
+## 3. 当前用户
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me` | profile + settings + notification preferences |
+| PATCH | `/api/me` | 改 displayName / avatarUrl / locale / timezone |
+| GET | `/api/me/settings` | 返回 `{ version, data }` |
+| PUT | `/api/me/settings` | 全量替换 JSONB；带 `expectedVersion` |
+| PATCH | `/api/me/settings` | 合并顶层 key（推荐，减少覆盖冲突） |
+| GET | `/api/me/export` | ZIP/JSON 导出（异步任务，返回下载 URL） |
+| DELETE | `/api/me` | 删除账号；需二次确认 + 重新验证 |
+
+`settings.data` 建议结构（与现有 localStorage 对齐）：
+
+```json
+{
+  "chart": { "range": "1M", "mode": "line", "intervals": {}, "indicators": [] },
+  "watchlist": { "sort": "manual", "layout": "scroll", "collapsed": {} },
+  "ui": { "navStyle": "crystal" }
+}
+```
+
+---
+
+## 4. 工作区与成员
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/workspaces` | 登录 | 我加入的工作区 |
+| POST | `/api/workspaces` | 登录 | `{ name }` → RPC `create_workspace` |
+| GET | `/api/workspaces/:id` | 成员 | 工作区详情 + 我的角色 |
+| PATCH | `/api/workspaces/:id` | admin | 改名 / slug |
+| DELETE | `/api/workspaces/:id` | owner | 软删 30 天后清理 |
+| GET | `/api/workspaces/:id/members` | 成员 | 成员列表（id/name/avatar/role） |
+| PATCH | `/api/workspaces/:id/members/:userId` | admin | 改角色；不能动 owner，至少保留一个 owner |
+| DELETE | `/api/workspaces/:id/members/:userId` | admin | 移除成员；不能移除 owner |
+| POST | `/api/workspaces/:id/invites` | admin | `{ email, role }` 发邀请 |
+| GET | `/api/workspaces/:id/invites` | admin | 待接受邀请 |
+| DELETE | `/api/workspaces/:id/invites/:inviteId` | admin | 撤销 |
+| POST | `/api/invites/:token/accept` | 登录 | RPC `accept_workspace_invite`（先校验邮箱） |
+
+邀请规则：
+
+- 只存 token hash；邮件里是原始 token。
+- 7 天过期；接受时邮箱必须与登录账号一致。
+- 已有成员重复接受 → 幂等返回 workspaceId。
+- 邀请/角色变更写 `audit_logs`。
+
+---
+
+## 5. 自选股 / 分组 / 列表
+
+自选列表属于 workspace；个人用户只有一个 Personal Workspace，但可以建多个列表。
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/workspaces/:ws/watchlists` | 成员 | 列表 + 每个列表的 items（可选 `?include=items`） |
+| POST | `/api/workspaces/:ws/watchlists` | member+ | `{ name }` |
+| PATCH | `/api/workspaces/:ws/watchlists/:id` | member+ | 改名 / 设为默认 / 排序 |
+| DELETE | `/api/workspaces/:ws/watchlists/:id` | member+ | 不能删最后一个默认列表 |
+| POST | `/api/workspaces/:ws/watchlists/:id/items` | member+ | `{ symbol, groupId? }` |
+| DELETE | `/api/workspaces/:ws/watchlists/:id/items/:symbol` | member+ | 移除 |
+| PATCH | `/api/workspaces/:ws/watchlists/:id/items/:symbol` | member+ | 改 group / note |
+| POST | `/api/workspaces/:ws/watchlists/:id/reorder` | member+ | 原子重排 items / groups |
+
+重排请求（乐观锁）：
+
+```json
+{
+  "expectedVersion": 7,
+  "itemOrder": ["uuid-a", "uuid-b", "uuid-c"],
+  "groupOrder": ["uuid-g1", "uuid-g2"]
+}
+```
+
+- 服务端在事务/RPC 中校验 `version`，成功 `version += 1`；失败 409 并返回最新状态。
+- 上限：每列表 50 只、每工作区 12 个分组、分组名 ≤12 字；复用 `lib/watchlist.ts` 的 `sanitize`。
+- 符号格式沿用 `^[A-Z0-9.^=-]{1,12}$`，服务端再次校验。
+
+---
+
+## 6. 价格提醒
+
+提醒默认个人，不随 workspace 共享；`workspaceId` 只用于上下文。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/alerts` | `?status=active\|triggered\|paused` |
+| POST | `/api/me/alerts` | `{ symbol, direction, targetPrice, note?, workspaceId? }` |
+| PATCH | `/api/me/alerts/:id` | 改目标价 / 状态 / 备注 |
+| DELETE | `/api/me/alerts/:id` | 删除 |
+| GET | `/api/me/alerts/events` | 触发记录，分页 |
+| GET | `/api/me/notification-preferences` | 邮件 / 推送 / 免打扰 |
+| PUT | `/api/me/notification-preferences` | 更新 |
+| POST | `/api/me/push-subscriptions` | 浏览器 Push 订阅 |
+| DELETE | `/api/me/push-subscriptions/:id` | 取消订阅 |
+
+创建：
+
+```json
+{
+  "symbol": "AAPL",
+  "direction": "above",
+  "targetPrice": 250.5,
+  "note": "突破前高",
+  "workspaceId": "uuid"
+}
+```
+
+服务端行为：
+
+- 校验方向、正数价格、代码格式、每用户 active 上限（建议 100）。
+- 插入时 `last_checked_price = null`，首轮评估只记录现价，不触发（避免刚创建就误报）。
+- 触发由 jobs Worker 写 `alert_events`；`dedupe_key = alert_id + 触发分钟`。
+- 通知渠道由 `notification_preferences` 决定；邮件带退订 token。
+
+---
+
+## 7. 研究与回测
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/workspaces/:ws/research-pools` | 成员 | 研究池 + items |
+| POST | `/api/workspaces/:ws/research-pools` | member+ | 新建 |
+| PATCH | `/api/workspaces/:ws/research-pools/:id` | member+ | 改名 / 排序 |
+| DELETE | `/api/workspaces/:ws/research-pools/:id` | member+ | 删除 |
+| POST | `/api/workspaces/:ws/research-pools/:id/items` | member+ | 增删标的 |
+| GET | `/api/workspaces/:ws/backtest/presets` | 成员 | 预设列表 |
+| POST | `/api/workspaces/:ws/backtest/presets` | member+ | 保存策略参数 |
+| PATCH | `/api/workspaces/:ws/backtest/presets/:id` | member+ | 更新 |
+| DELETE | `/api/workspaces/:ws/backtest/presets/:id` | member+ | 删除 |
+| GET | `/api/workspaces/:ws/backtest/library` | 成员 | v2 标的库 JSON |
+| PUT | `/api/workspaces/:ws/backtest/library` | member+ | 带 expectedVersion |
+| POST | `/api/workspaces/:ws/backtest/runs` | member+ | 保存一次回测摘要 |
+| GET | `/api/workspaces/:ws/backtest/runs` | 成员 | 历史 |
+| GET | `/api/workspaces/:ws/backtest/snapshots` | 成员 | 对比快照 |
+| POST | `/api/workspaces/:ws/backtest/snapshots` | member+ | 保存快照 |
+
+大对象规则：
+
+- `backtest_runs.summary` 只存指标与元数据；净值曲线 / 逐笔交易降采样后写 R2，`artifact_key` 指向对象。
+- 分享 / 回放从 R2 读取，按需签名 URL（有效期 5 分钟）。
+- 回测计算仍在浏览器完成（`lib/backtest.ts`），服务端只存输入与摘要。
+
+---
+
+## 8. 分享
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/workspaces/:ws/share-links` | member+ | `{ resourceType, resourceId, expiresInDays }`，返回一次原始 token |
+| GET | `/api/workspaces/:ws/share-links` | 成员 | 已创建的链接（不含 token） |
+| DELETE | `/api/workspaces/:ws/share-links/:id` | member+ | 撤销 |
+| GET | `/s/:token` | 公开 | 只读页面；服务端校验后渲染 |
+
+安全：
+
+- 只存 `sha256(token)`；原始 token 只在创建响应出现一次。
+- 校验 `expires_at` / `revoked_at`；公开页 `noindex`。
+- 公开页用 service role 读快照，不暴露原表；限流防爬。
+
+---
+
+## 9. 内部接口（jobs Worker 专用）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/internal/quotes?symbols=...` | 供 jobs Worker 批量报价；`X-Internal-Token` 校验 |
+| POST | `/api/internal/alerts/evaluate` | 可选：让 jobs Worker 触发一轮评估 |
+| GET | `/api/health` | DB / Auth / 队列健康检查（不返回敏感信息） |
+
+- 这些路由不暴露给浏览器；`X-Internal-Token` 用 Worker secret，定期轮换。
+- jobs Worker 通过 service binding 调主 Worker，不经过公网。
+
+---
+
+## 10. 与现有 API 的关系
+
+- `/api/quotes`、`/api/chart`、`/api/markets`、`/api/indices`、`/api/news`、`/api/fundamentals`、`/api/earnings/*`、`/api/institutions/*` 保持公开只读，不要求登录。
+- 登录只影响个性化数据（自选 / 提醒 / 研究 / 回测 / 分享）与 AI 配额。
+- 不在本阶段改动现有响应结构；新增的 `/api/me/*` 独立命名空间。
