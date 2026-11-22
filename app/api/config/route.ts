@@ -1,4 +1,5 @@
 import { hasInsightLlm, insightModel, insightProvider } from "@/lib/ai";
+import { hasSupabaseConfig, isAuthEnabled } from "@/lib/auth/config";
 import { resolveConfig } from "@/lib/llm";
 
 export const runtime = "nodejs";
@@ -14,6 +15,8 @@ export async function GET() {
       provider: ai ? insightProvider() : null,
       model: ai ? insightModel() : null,
       webSearch: config.webSearch,
+      /** Phase 1: whether the login UI / auth routes are enabled */
+      auth: isAuthEnabled() && hasSupabaseConfig(),
       /** 兼容旧字段：历史上用 perplexity 布尔值表示 AI 是否可用 */
       perplexity: ai,
     },

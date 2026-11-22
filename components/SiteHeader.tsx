@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import SearchBox from "@/components/SearchBox";
 import ThemeToggle from "@/components/ThemeToggle";
+import AuthMenu from "@/components/AuthMenu";
 import NavStyleSwitcher from "@/components/NavStyleSwitcher";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import { useI18n } from "@/lib/i18n";
@@ -195,6 +196,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-0.5 sm:ml-0">
+          <AuthMenu />
           <LocaleSwitcher />
           <NavStyleSwitcher />
           <ThemeToggle />
