@@ -68,7 +68,7 @@ cp .env.example .env.local   # 可选：填入 AI 服务 Key
 npm run dev
 ```
 
-打开 http://localhost:3000 。
+打开 <http://localhost:3000> 。
 
 生产构建：
 
@@ -98,7 +98,7 @@ npm run build && npm start
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm run dev` | 本地开发（http://localhost:3000） |
+| `npm run dev` | 本地开发（<http://localhost:3000>） |
 | `npm run build` / `npm start` | Node 生产构建（本机 / Vercel） |
 | `npm run build:cf` | OpenNext 构建，**部署 Cloudflare 必须用这个** |
 | `npm run preview:cf` / `npm run deploy:cf` | 本地 Workers 预览 / 直接部署 |
@@ -116,7 +116,7 @@ npm run build && npm start
 
 ### 目录结构
 
-```
+```text
 app/
   layout.tsx / globals.css          全局布局、元信息与 Tailwind 主题
   page.tsx                          行情看板（自选股 / 图表 / 指数 / 全景）
@@ -177,7 +177,7 @@ open-next.config.ts                 OpenNext 适配器配置
 
 ### 数据源与降级策略
 
-```
+```text
 /api/quotes  ──▶ Yahoo v7/spark（1 次请求拿全部代码）
                     │ 429 / 5xx
                     ▼
@@ -379,7 +379,7 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 
 #### 数据源与兜底
 
-```
+```text
 /api/indices ──▶ Yahoo spark（一次拿全部 10 个，含迷你走势）
                    │ 429 / 5xx / 漏数据
                    ├─▶ 美股 4 个：Nasdaq info（按 ETF assetclass，瞬时错误自动重试一次）
@@ -507,7 +507,7 @@ SEC 8-K 口径：
 | 渠道 | 说明 |
 | --- | --- |
 | `google`（默认） | `translate.googleapis.com/translate_a/t?client=dict-chrome-ex`，免 Key，一次请求可翻 12 条，支持 `zh-CN` / `zh-TW` |
-| `mymemory` | MyMemory 公共接口，免 Key，用 `|||` 分隔批量（每批 6 条），作为兜底 |
+| `mymemory` | MyMemory 公共接口，免 Key，用 `\|\|\|` 分隔批量（每批 6 条），作为兜底 |
 | `llm` | 复用现有 LLM Key（DeepSeek / Perplexity / OpenAI 兼容），质量最好，按 JSON 数组批量翻译 |
 | `off` | 关闭翻译，始终显示英文原文 |
 
@@ -849,7 +849,7 @@ npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
 
 **原因**：Workers Builds 的预览构建走 `npx wrangler preview`（Worker Previews，open beta）。这条命令会把静态资源目录里的 `_headers` / `_redirects` 当成 **Worker 模块**上传，Previews API 直接拒绝：
 
-```
+```text
 ✘ A request to the Cloudflare API (.../previews/<preview-name>/deployments) failed.
   module with name '_headers' must have content type 'text/plain' [code: 10021]
 ```
@@ -859,6 +859,7 @@ npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
 **仓库已做的处理**：`npm run build:cf` 末尾会执行 `scripts/cf-preview-assets.mjs`。当它在 Workers Builds 里检测到 `WORKERS_CI_BRANCH` 不是生产分支（默认 `main`，可用 `PRODUCTION_BRANCH` 覆盖）时，从 `.open-next/assets` 移除 `_headers` / `_redirects`，预览请求里只剩 `worker.js`；生产分支与本地构建完全照旧，`public/_headers` 的长缓存头在生产仍然生效。
 
 **如果仍然失败**（顺序执行，都不需要改代码）：
+
 1. 把 Workers Builds 的 **Preview command** 改成 `npx wrangler versions upload`：稳定命令，同样走 assets 配置，产出 Version URL（`<version>-data-insider.<subdomain>.workers.dev`）而不是 Preview URL。
 2. 在控制台完成 Worker Previews 的一次性开启：Workers & Pages → `data-insider` → Settings → Builds → 「Set up Worker Previews」，确认 Preview command 是 `npx wrangler preview`（老 Worker 没做过这一步时预览部署会被拒）。
 3. 不想要 PR 预览部署：清空 Preview command，PR 只构建、不部署，生产不受影响。

@@ -40,8 +40,6 @@ Every user-facing string must work in **简体中文 / 繁體中文 / English**.
 
 新增任何功能都必须同时提供 **简体 / 繁体 / 英文** 三套文案：界面文案一律走 `t()`，并在 `lib/i18n.ts` 的两本词典里同时补 key；提交前运行 `npm run check:i18n`，要求 0 缺失、覆盖率 100%。
 
-
-
 Use these commands:
 
 ```bash
@@ -119,6 +117,7 @@ Everything under `scripts/` must run on Windows, macOS and Linux (this repo is d
 7. Finish by `git pull` and confirming `HEAD == origin/main` with a clean worktree.
 
 **Hand the merge back to the human only when:**
+
 - the request or design is ambiguous, or involves a trade-off that needs a decision;
 - the change is destructive (dropping/rewriting data, changing public APIs, touching CI/CD secrets);
 - the fix needs platform-side action (Cloudflare Dashboard build commands, Vercel settings, DNS, secrets, billing);

@@ -48,7 +48,7 @@
 
 ## 2. 当前数据库/账号模型
 
-```
+```text
 auth.users
   └─ profiles (1:1)
        └─ workspace_members N─1 workspaces
@@ -332,7 +332,7 @@ npx wrangler secret put SUPABASE_SECRET_KEY
 
 ## 6. 迁移标准流程（CLI 3.x）
 
-### CLI 3.x 默认本地
+### CLI 3.x 默认操作本地
 
 `migration list` 和 `db push` **默认目标是本地** `127.0.0.1:54322`；操作云端必须加 `--remote`：
 
