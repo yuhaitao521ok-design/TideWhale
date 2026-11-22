@@ -1,0 +1,651 @@
+# Supabase 实战笔记（TideWhale）
+
+- 更新时间：2026-11-22
+- 当前状态：**Phase 1b 完成**（登录 + 自选股按账号云同步 + 自动备份）
+- 适用项目：Cloudflare Workers（OpenNext）+ Supabase（Tokyo / Free）
+- 重要：本文所有命令中的密码、key 都用占位符；**不要把真实值写进仓库或聊天**
+
+---
+
+## 0. 快速索引：遇到问题先看这里
+
+| 症状 | 去看 |
+| --- | --- |
+| `migration list` 报 `ECONNREFUSED 127.0.0.1:54322` | [CLI 3.x 默认本地](#cli-3x-默认本地) |
+| `tenant/user ... not found` | [Pooler host/user 写错](#pooler-hostuser-写错) |
+| Direct connection 报 `Network is unreachable` | [WSL 没有 IPv6](#wsl-没有-ipv6) |
+| `supabase db dump` 报 Docker 连接失败 | [db dump 依赖 Docker](#db-dump-依赖-docker) |
+| `postgresql-client-17` 找不到 | [安装 PostgreSQL 17 客户端](#安装-postgresql-17-客户端) |
+| 部署后 `auth: false` / 变量消失 | [Runtime vs Build 变量](#runtime-vs-build-变量) |
+| GitHub Actions 全部 `Missing secret` | [Environment secrets](#environment-secrets) |
+| 删除 Auth 用户失败 | [删除用户被外键阻止](#删除用户被外键阻止) |
+| 两个账号自选股一样 | [localStorage 全局共享](#localstorage-全局共享) |
+| `supabase db push` 推到了本地 | [CLI 3.x 默认本地](#cli-3x-默认本地) |
+
+---
+
+## 1. 今天完成了什么
+
+| 阶段 | 内容 | 关键提交 |
+| --- | --- | --- |
+| Phase 0 | Supabase schema、RLS、workspace 模型、API 契约、配置手册、备份方案 | `b24f171` |
+| 文档修正 | 新版 API Keys（Publishable / Secret）、CLI `--remote` | `66bb041`、`45c2ddd` |
+| 删除用户修复 | `auth.users` 删除触发器，处理 owned workspace | `875f7a1` |
+| Phase 1a | 登录 / 注册 / Google / 忘记密码 / 重置密码 / Header 账号菜单 | `45edaa8` |
+| Phase 1b | 自选股 + 分组 + 排序按账号云同步 | `f46ce94` |
+| 并发修复 | 云端保存串行化，避免快速修改互相覆盖 | `14d5953` |
+| 备份 | R2 自动备份、age 加密、R2 lifecycle、GitHub Environment secrets | `7931454` 等 |
+
+当前验证：
+
+- 22 张业务表已建；
+- 账号 A/B 自选股、分组、排序互相隔离；
+- 邮箱注册、Google 登录、邀请邮件、密码重置可用；
+- 本地 `pg_dump` 备份 + R2 自动备份均成功；
+- `npm test` 192 通过；`npm run build:cf` 通过。
+
+---
+
+## 2. 当前数据库/账号模型
+
+```
+auth.users
+  └─ profiles (1:1)
+       └─ workspace_members N─1 workspaces
+                             ├─ watchlists
+                             │    ├─ watchlist_groups
+                             │    └─ watchlist_items
+                             ├─ research_pools / research_pool_items
+                             ├─ backtest_presets / runs / snapshots
+                             ├─ backtest_library
+                             └─ share_links
+
+profiles
+  ├─ user_settings
+  ├─ price_alerts / alert_events
+  ├─ notification_preferences / push_subscriptions
+  └─ news_bookmarks
+```
+
+关键表：
+
+| 表 | 作用 |
+| --- | --- |
+| `workspaces` | 个人 / 团队工作区；`owner_id` |
+| `watchlists` | 列表元数据、`version` 乐观锁 |
+| `watchlist_groups` | 分组 |
+| `watchlist_items` | **每只股票一行**：symbol / group_id / sort_order |
+| `price_alerts` | 提醒（目前同步尚未做） |
+| `user_settings` | 图表偏好 JSONB |
+| `share_links` | 只读分享 token |
+
+注册触发器 `handle_new_user()` 自动创建：
+
+1. `profiles`
+2. Personal Workspace
+3. owner membership
+4. 默认 `My Watchlist`
+5. 默认 Research Pool
+6. `user_settings` / `notification_preferences` / `backtest_library`
+
+RLS 辅助函数：
+
+- `is_ws_member(ws)`：读权限
+- `can_edit_ws(ws)`：owner/admin/member 写权限
+- `is_ws_admin(ws)`：成员/邀请管理
+- `is_ws_owner(ws)`：owner 专属
+- `shares_workspace_with(user)`：同 workspace 可见 profile
+
+> `security definer` 只用于这些 helper；数据查询仍然走用户 JWT + RLS。
+
+---
+
+## 3. 认证（Phase 1a）
+
+### 3.1 新版 API Keys
+
+Supabase 正在弃用 `anon` / `service_role`：
+
+| 控制台 | 前缀 | 用途 | 环境变量 |
+| --- | --- | --- | --- |
+| Publishable key | `sb_publishable_...` | 浏览器 / 服务端普通请求，受 RLS | `SUPABASE_PUBLISHABLE_KEY` |
+| Secret key | `sb_secret_...` | jobs / 管理，绕过 RLS | `SUPABASE_SECRET_KEY` |
+| JWT Keys | — | Auth 签发用户 JWT；不要随便轮换 | — |
+
+- 新版 key 不是 JWT，放在 `apikey` header，不要手动放 `Authorization: Bearer`。
+- Publishable key 可以公开；Secret key 绝不能进浏览器/Git/聊天。
+- 登录只使用 Publishable；Secret 目前还没用到。
+
+### 3.2 环境变量
+
+本地 `.env.local`：
+
+```bash
+AUTH_ENABLED=1
+SUPABASE_URL=https://<ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# 登录阶段不需要 Secret key
+```
+
+Cloudflare Worker 运行时：
+
+```text
+AUTH_ENABLED = 1
+SUPABASE_URL = https://<ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_...
+```
+
+### 3.3 代码结构
+
+```text
+middleware.ts                     # 仅 auth / api/me 路由刷新会话
+lib/auth/config.ts                # env + isAuthEnabled
+lib/auth/route.ts                 # route handler Supabase client + cookies
+lib/auth/session.ts               # SessionUser DTO
+lib/auth/validation.ts            # email/password/displayName 校验
+app/api/auth/*                    # login/signup/logout/session/google/forgot/update-password
+app/auth/callback/route.ts        # OAuth / email code exchange
+app/(auth)/*                      # login/signup/forgot/reset 页面
+components/AuthMenu.tsx           # Header 账号菜单
+```
+
+安全点：
+
+- Cookie `httpOnly + SameSite=Lax + Secure（https）`
+- 所有写操作校验 `Origin`
+- Auth 响应 `Cache-Control: private, no-store`
+- 服务端专用 key 不下发浏览器
+
+### 3.4 Google / 邮件
+
+- Google Cloud 的 **Authorized redirect URI** 必须是：
+  `https://<ref>.supabase.co/auth/v1/callback`
+- Supabase → Authentication → URL Configuration：
+  - Site URL：本地 `http://localhost:3000`，生产 `https://app.offlineinvest.com`
+  - Redirect URLs：本地 + 生产 `/auth/callback`
+- 应用自己的回调是 `/auth/callback`；Google 里填的是 Supabase 的回调，两者不同。
+- 邮件使用 Resend 自定义 SMTP：
+  - Host `smtp.resend.com`
+  - Port `465` / `587`
+  - Username `resend`
+  - Password = Resend API Key
+  - 发件人必须属于 Resend 已验证域名
+- Free 内置 SMTP 只发给组织成员、约 2 封/小时；**必须配自定义 SMTP**。
+
+---
+
+## 4. 自选股云同步（Phase 1b）
+
+### 4.1 为什么之前账号共享
+
+认证只解决了“谁在登录”；Dashboard 仍然直接读写全局 localStorage：
+
+```text
+data-insider:watchlist:v1
+data-insider:watchlist-groups:v1
+data-insider:watchlist-group-map:v1
+```
+
+这些 key 没有用户 ID，所以同一个浏览器里 A/B/游客共用一份；退出登录也不会清空。
+
+Phase 1b 后：
+
+- 登录：读取 Supabase Personal Workspace 的默认列表；
+- 修改：800ms 防抖写回；
+- 第一次登录：把当前游客列表导入一次；
+- 退出：整页刷新，回到游客 localStorage；
+- 本地缓存 key 变成 `data-insider:user:<userId>:watchlist:v1`。
+
+### 4.2 数据库 RPC
+
+`20261122130000_watchlist_sync.sql`：
+
+| 函数 | 作用 |
+| --- | --- |
+| `get_my_watchlist()` | 找到当前用户 Personal Workspace 的默认列表并返回 JSON |
+| `replace_my_watchlist(list_id, expected_version, groups, items)` | 原子替换分组/股票，校验版本 |
+| `watchlist_payload(list_id)` | 统一输出 JSON |
+
+全部是 `SECURITY INVOKER`，所以 RLS 仍然生效。
+
+返回结构：
+
+```json
+{
+  "workspaceId": "...",
+  "watchlist": {
+    "id": "...",
+    "name": "My Watchlist",
+    "version": 3,
+    "items": [{ "symbol": "AAPL", "groupId": null, "sortOrder": 0 }],
+    "groups": [{ "id": "...", "name": "Tech", "sortOrder": 0 }]
+  }
+}
+```
+
+### 4.3 API
+
+```text
+GET /api/me/watchlist   # 当前用户默认列表
+PUT /api/me/watchlist   # 原子替换
+```
+
+PUT body：
+
+```json
+{
+  "listId": "...",
+  "expectedVersion": 3,
+  "groups": [{ "id": "uuid", "name": "Tech", "sortOrder": 0 }],
+  "items": [{ "symbol": "AAPL", "groupId": "uuid|null", "sortOrder": 0 }]
+}
+```
+
+- 版本冲突返回 `409`，并带最新 `watchlist`；
+- 前端保存串行化：保存期间的新修改标记 dirty，当前请求完成后再用新 version 保存；
+- 分组 ID 是 UUID；旧 `g...` ID 在首次导入时自动映射。
+
+### 4.4 查询数据
+
+每只股票在 `watchlist_items`：
+
+```sql
+select p.email, w.name as workspace, wl.name as list, wi.symbol, wg.name as group
+from public.profiles p
+join public.workspaces w on w.owner_id = p.id
+join public.watchlists wl on wl.workspace_id = w.id
+left join public.watchlist_items wi on wi.watchlist_id = wl.id
+left join public.watchlist_groups wg on wg.id = wi.group_id
+order by p.email, wi.sort_order;
+```
+
+按分组统计 + 列出股票：
+
+```sql
+select
+  p.email,
+  wl.name as list_name,
+  wg.name as group_name,
+  count(wi.id) as stock_count,
+  coalesce(string_agg(wi.symbol, ', ' order by wi.sort_order), '—') as symbols
+from public.profiles p
+join public.workspaces w on w.owner_id = p.id
+join public.watchlists wl on wl.workspace_id = w.id
+join public.watchlist_groups wg on wg.watchlist_id = wl.id
+left join public.watchlist_items wi
+  on wi.watchlist_id = wl.id and wi.group_id = wg.id
+-- where p.email = 'your@email.com'
+group by p.id, p.email, w.id, w.name, wl.id, wl.name, wl.sort_order,
+         wg.id, wg.name, wg.sort_order
+order by p.email, wl.sort_order, wg.sort_order;
+```
+
+---
+
+## 5. 部署与环境变量（Cloudflare）
+
+### 5.1 Runtime vs Build 变量
+
+| 位置 | 用途 |
+| --- | --- |
+| **Settings → Variables and Secrets** | Worker 运行时 `process.env` |
+| **Settings → Build → Variables and Secrets** | 仅 Workers Builds 构建阶段 |
+
+登录配置必须放 **Runtime**；放 Build 里运行时读不到，表现就是 `/api/config` 的 `auth: false`。
+
+### 5.2 部署会清掉 Dashboard 变量
+
+`wrangler deploy` 以 `wrangler.jsonc` 为期望状态；Dashboard 手工加的 Variables 默认可能被覆盖。两种解法：
+
+**A. Deploy command 加 `--keep-vars`（本项目当前采用）**
+
+```text
+npx wrangler deploy --keep-vars
+```
+
+**B. 把非 Secret 写进 `wrangler.jsonc` 的 `vars`**
+
+```jsonc
+"vars": {
+  "AUTH_ENABLED": "1",
+  "SUPABASE_URL": "https://<ref>.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
+}
+```
+
+Secret（`SUPABASE_SECRET_KEY`）用：
+
+```bash
+npx wrangler secret put SUPABASE_SECRET_KEY
+```
+
+### 5.3 自定义域名与 Supabase URL
+
+- 应用域名：`app.offlineinvest.com`（Cloudflare Workers Custom Domain）
+- 发信域名：`send.offlineinvest.com`（Resend 验证）
+- 本地：Supabase Site URL `http://localhost:3000`
+- 生产：Site URL 改为 `https://app.offlineinvest.com`
+- Redirect URLs 同时保留 localhost / workers.dev / 自定义域名，避免环境切换时反复改
+- Google Authorized origin 增加生产域名；redirect URI 始终是 Supabase 的 `/auth/v1/callback`
+
+---
+
+## 6. 迁移标准流程（CLI 3.x）
+
+### CLI 3.x 默认本地
+
+`migration list` 和 `db push` **默认目标是本地** `127.0.0.1:54322`；操作云端必须加 `--remote`：
+
+```bash
+npx supabase migration list --remote
+npx supabase db push --remote
+```
+
+如果本地报：
+
+```text
+ECONNREFUSED 127.0.0.1:54322
+```
+
+不是配置错，是本地 Docker 栈没启动；不需要为了推云端去启动它。
+
+### 常用命令
+
+```bash
+# 新建迁移
+npx supabase migration new add_something
+
+# 看本地/云端版本
+npx supabase migration list --remote
+
+# 推云端
+npx supabase db push --remote
+
+# 预览
+npx supabase db push --remote --dry-run
+
+# 本地开发（需要 Docker Desktop）
+npx supabase start
+npx supabase db reset
+```
+
+### 规则
+
+- **不要修改已执行的 migration**；永远新建一个；
+- 不要用 Dashboard 手工改生产 schema；
+- 如果已经手工改过，用 `supabase db pull` 拉回 migration；
+- 迁移文件跟代码一起进 Git / PR；
+- SQL Editor 只适合查数据/应急，不适合作为迁移记录。
+
+### 迁移历史
+
+云端 `supabase_migrations.schema_migrations` 记录已执行版本；Local / Remote 两列不是两个数据库，是“本地文件清单 vs 云端施工记录”。
+
+---
+
+## 7. 备份与恢复
+
+### 7.1 手动备份（本地）
+
+需要 PostgreSQL 17 客户端 + Session pooler（IPv4）：
+
+```bash
+pg_dump \
+  --no-owner --no-privileges \
+  "postgresql://postgres.<ref>:<password>@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require" \
+  -f "backups/tidewhale-$(date +%Y%m%d).sql"
+```
+
+检查：
+
+```bash
+ls -lh backups
+grep -c "CREATE TABLE" backups/tidewhale-*.sql
+grep -c "^COPY public" backups/tidewhale-*.sql
+```
+
+> `supabase db dump` 依赖 Docker（即使目标是远程）；没有 Docker 时直接用 `pg_dump` 更简单。
+
+### 7.2 自动备份 workflow
+
+`.github/workflows/backup-supabase.yml`：
+
+```text
+GitHub Actions（每天 18:17 UTC / 02:17 SGT）
+  → docker postgres:17 pg_dump
+  → age 公钥加密
+  → 上传 R2 tidewhale-backups/backups/YYYY/MM/
+  → 同时上传 .sha256
+```
+
+需要的 Secrets：
+
+```text
+SUPABASE_DB_HOST       # aws-1-ap-northeast-1.pooler.supabase.com（以 Dashboard 为准）
+SUPABASE_DB_USER       # postgres.<ref>
+SUPABASE_DB_PASSWORD
+SUPABASE_DB_NAME       # postgres
+SUPABASE_DB_PORT       # 5432
+R2_ACCOUNT_ID
+R2_ACCESS_KEY_ID
+R2_SECRET_ACCESS_KEY
+R2_BUCKET              # tidewhale-backups
+AGE_PUBLIC_KEY         # age1...
+```
+
+R2 凭据位置：
+
+```text
+R2 → Manage R2 API Tokens → Create API token
+Permissions: Object Read & Write
+Bucket: tidewhale-backups
+→ Access Key ID / Secret Access Key（只显示一次）
+```
+
+`R2_ACCOUNT_ID` 在 Cloudflare 首页右侧栏或 R2 URL 里。
+
+workflow 频率：`cron: "17 18 * * *"`（UTC）= 新加坡时间次日 02:17；
+改频率直接改 `.github/workflows/backup-supabase.yml` 的 cron 行。
+
+**重要：如果 Secret 放在 Environment `TideWhale_Secrets`，workflow job 必须写：**
+
+```yaml
+jobs:
+  backup:
+    environment: TideWhale_Secrets
+```
+
+否则 9 个 secret 全部显示 `Missing GitHub secret`。
+
+### 7.3 age 密钥
+
+```bash
+sudo apt install -y age
+age-keygen -o age-key.txt
+chmod 600 age-key.txt
+grep "public key" age-key.txt
+```
+
+- 公钥 `age1...` → `AGE_PUBLIC_KEY`
+- 私钥 `AGE-SECRET-KEY-1...` → 离线保存，绝不进 GitHub / R2 / 聊天
+- `age-key.txt` 已被 `.gitignore` 忽略；不要改名、不要 `git add -f`、不要 `git clean -xfd`
+
+### 7.4 恢复
+
+```bash
+# 1. 解密
+age -d -i age-key.txt -o /tmp/tidewhale.dump backups/tidewhale-....dump.age
+
+# 2. 只列内容（安全验证）
+pg_restore -l /tmp/tidewhale.dump | head -30
+
+# 3. 恢复到新 Supabase 项目（只恢复 public，避免覆盖 auth/storage）
+pg_restore --no-owner --no-privileges --schema=public --clean --if-exists \
+  -d "postgresql://postgres.<new-ref>:<password>@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require" \
+  /tmp/tidewhale.dump
+```
+
+- 不要直接对生产库 `--clean`；先恢复到临时项目演练；
+- `pg_restore -l` 能列出表，就说明文件完整、私钥正确；
+- `.sha256` 用来比对下载后的哈希，防止文件损坏。
+
+### 7.5 R2 lifecycle
+
+```text
+R2 → tidewhale-backups → Settings → Object Lifecycle Rules → Add rule
+Rule name: expire-backups-90d
+Prefix: backups/
+Action: Delete objects
+Days: 90
+```
+
+或：
+
+```bash
+npx wrangler r2 bucket lifecycle add tidewhale-backups expire-backups-90d backups/ --expire-days 90
+```
+
+---
+
+## 8. 踩坑对照表
+
+### CLI 3.x 默认本地
+
+- 症状：`migration list` 报 `ECONNREFUSED 127.0.0.1:54322`，或 `db push` 没更新云端。
+- 原因：CLI 3.x 的 `migration list` / `db push` 默认目标是本地 Docker 栈。
+- 解决：加 `--remote`。
+
+### Pooler host/user 写错
+
+- 症状：`FATAL: tenant/user postgres.<ref> not found`。
+- 原因：host 和 user 不是 Dashboard 的那一组；本项目实际是 `aws-1-ap-northeast-1...`，不是 `aws-0...`。
+- 解决：Dashboard → Connect → Session pooler → Copy，不要手写；先 `psql` 测通再 `pg_dump`。
+
+### WSL 没有 IPv6
+
+- 症状：Direct `db.<ref>.supabase.co` 解析到 IPv6，报 `Network is unreachable`。
+- 原因：Direct 连接是 IPv6-only；WSL 没有 IPv6 路由。
+- 解决：用 Session pooler（IPv4）、Windows 上的 pg_dump，或 Docker。
+
+### db dump 依赖 Docker
+
+- 症状：`failed to connect to the docker API ... dockerDesktopLinuxEngine`。
+- 原因：`supabase db dump` 即使连远程也会用 Docker 里的 `pg_dump`。
+- 解决：启动 Docker Desktop，或直接使用本地 `pg_dump`。
+
+### 安装 PostgreSQL 17 客户端
+
+- 症状：`Unable to locate package postgresql-client-17`。
+- 原因：Ubuntu 默认源只有旧版本。
+- 解决：加 PGDG 源（Ubuntu noble）：
+
+```bash
+sudo apt update
+sudo apt install -y curl ca-certificates lsb-release
+sudo install -d /usr/share/postgresql-common/pgdg
+sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+  https://www.postgresql.org/media/keys/ACCC4CF8.asc
+echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+  | sudo tee /etc/apt/sources.list.d/pgdg.list
+sudo apt update
+sudo apt install -y postgresql-client-17
+```
+
+- 不要只装 `postgresql-client`，可能装到 16，dump PG17 会版本不匹配。
+
+### password 里的尖括号
+
+- 症状：连接失败 / 密码错误。
+- 原因：文档里的 `<password>` 是占位符，实际不能带 `< >`。
+- 解决：只写真实密码；特殊字符需 URL 编码。
+
+### Runtime vs Build 变量
+
+- 症状：`/api/config` 返回 `auth: false`，但 AI 是 true。
+- 原因：登录变量填到了 **Build**，不是 Runtime；或者部署时被 `wrangler deploy` 覆盖。
+- 解决：Runtime Variables 设置；Deploy command 加 `--keep-vars`，或写进 `wrangler.jsonc` 的 `vars`。
+
+### Environment secrets
+
+- 症状：workflow 全部 `Missing GitHub secret`。
+- 原因：Secret 加在 Environment 里，但 job 没有声明 `environment:`。
+- 解决：job 加 `environment: TideWhale_Secrets`，或改回 Repository secrets。
+
+### 删除用户被外键阻止
+
+- 症状：Dashboard 删除 Auth 用户失败。
+- 原因：`workspaces.owner_id` 对 `profiles` 是 `ON DELETE RESTRICT`。
+- 解决：`20261122120000_handle_user_delete.sql` 在删除前转移/删除 owned workspace；不要直接删 `profiles`。
+
+### localStorage 全局共享
+
+- 症状：同一浏览器切账号，自选股一样；退出登录也不恢复。
+- 原因：旧 Dashboard 只读写 `data-insider:watchlist:v1`，没有用户 ID，也没接 Supabase。
+- 解决：Phase 1b：登录读取 Personal Workspace，写入 `data-insider:user:<id>:...`，退出全页刷新；首次登录导入一次本地列表。
+
+### 快速修改互相覆盖
+
+- 症状：连续拖拽后云端只保留前一次修改，或出现 409。
+- 原因：两个 PUT 使用同一个 `expectedVersion`。
+- 解决：保存串行化 + dirty 标记；当前请求完成后再用新 version 保存。
+
+### workflow 文件推不上去
+
+- 症状：push 被拒：`refusing to allow a GitHub App to create or update workflow ... without workflows permission`。
+- 原因：自动化账号没有 `workflows` 权限。
+- 解决：在 GitHub 网页手动添加/编辑 `.github/workflows/*.yml`；源码放在 `docs/operations/` 供复制。
+
+---
+
+## 9. 安全检查清单
+
+- [ ] `.env.local` 不提交；`.gitignore` 已包含 `/backups/`、`age-key.txt`、`*.dump*`。
+- [ ] Secret key / 数据库密码 / Resend API Key / Google Client Secret / age 私钥从未进入 Git 或聊天。
+- [ ] 数据库密码如果在聊天/日志中出现过，立即重置，并更新 `.env.local` / GitHub Secrets。
+- [ ] Publishable key 可以公开；Secret key 只在服务端。
+- [ ] 所有用户表启用 RLS；`job_runs` 无 policy，仅 service role。
+- [ ] `watchlist` / `research` / `backtest` 查询都带 workspace 过滤；RLS 兜底。
+- [ ] Auth 写操作校验 Origin；Cookie httpOnly / SameSite / Secure。
+- [ ] Google redirect URI 是 Supabase `/auth/v1/callback`，不是应用 `/auth/callback`。
+- [ ] 备份至少成功解密 + `pg_restore -l` 一次；每季度恢复演练。
+- [ ] R2 `backups/` lifecycle 90 天；私钥离线保存。
+
+---
+
+## 10. 下一步
+
+### Phase 1c
+
+1. 图表设置同步（`user_settings`）：周期 / 间隔 / 指标 / 图表模式；
+2. 价格提醒同步（`price_alerts`）：跨设备；触发仍在页面内；
+3. 研究池同步（`research_pools`）；
+4. 回测库 / 快照同步（`backtest_library` / `backtest_snapshots`）；
+5. 多自选列表切换 UI。
+
+### Phase 2
+
+- 服务端提醒：Cloudflare Cron + jobs Worker + `evaluate_price_alerts` RPC + Resend；
+- 心跳 `job_runs`、幂等 `alert_events.dedupe_key`；
+- Web Push 可选（iOS 需 PWA）。
+
+### Phase 3
+
+- 团队邀请 / 角色 / 分享链接 / 审计 UI；
+- 多语言 TH / VI / JA / KO；
+- Cloudflare 自定义域名与生产 Site URL 收尾；
+- Turnstile / WAF 限流。
+
+---
+
+## 11. 相关文件
+
+| 文件 | 内容 |
+| --- | --- |
+| `supabase/migrations/20261122000000_init.sql` | 22 张表 + RLS + 触发器 |
+| `supabase/migrations/20261122120000_handle_user_delete.sql` | 删除 Auth 用户时处理 workspace |
+| `supabase/migrations/20261122130000_watchlist_sync.sql` | 自选股 RPC |
+| `docs/architecture/persistence-auth.md` | 架构 RFC |
+| `docs/architecture/api-contract.md` | API 契约 |
+| `docs/operations/supabase-setup.md` | 配置手册 |
+| `docs/operations/backup-supabase.workflow.yml` | 备份 workflow 源文件 |
+| `docs/operations/supabase-field-notes.md` | 本文 |

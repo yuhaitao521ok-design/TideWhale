@@ -2,6 +2,8 @@
 
 这份手册按顺序做即可。**不需要写代码**，全部在 Supabase / Google / Resend 后台点选。
 
+> 实战踩坑记录见 [supabase-field-notes.md](supabase-field-notes.md)。
+>
 > 安全约定：`Secret key`、数据库密码、Google Client Secret、Resend API Key、`age` 私钥
 > **不要贴到聊天里**。需要我用的值，放到本地 `.env.local`（已被 gitignore）或 GitHub Secrets；**不要提交/推送 `.env.local`**；
 > 只告诉我“配好了”即可。
