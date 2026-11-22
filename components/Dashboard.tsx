@@ -198,6 +198,10 @@ export default function Dashboard() {
     version: 0,
     skipNext: false,
   });
+  const cloudStateRef = useRef({ watchlist, groups, groupMap });
+  const cloudDirtyRef = useRef(false);
+  const cloudSavingRef = useRef(false);
+  const cloudTimerRef = useRef<number | null>(null);
   const groupMenuRef = useRef<HTMLDivElement>(null);
   const newGroupRef = useRef<HTMLDivElement>(null);
   const addBoxRef = useRef<HTMLDivElement>(null);
@@ -478,22 +482,21 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  useEffect(() => {
-    if (!hydrated || storageMode !== "cloud" || !cloudListId) return;
-    if (cloudRef.current.skipNext) {
-      cloudRef.current.skipNext = false;
-      return;
-    }
+  const flushCloudSave = useCallback(async () => {
+    if (cloudSavingRef.current || !cloudRef.current.listId) return;
+    cloudSavingRef.current = true;
 
-    const timer = window.setTimeout(async () => {
-      try {
+    try {
+      while (cloudDirtyRef.current) {
+        cloudDirtyRef.current = false;
+        const snapshot = cloudStateRef.current;
         const response = await fetch("/api/me/watchlist", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            listId: cloudListId,
+            listId: cloudRef.current.listId,
             expectedVersion: cloudRef.current.version,
-            ...localStateToPayload({ watchlist, groups, groupMap }),
+            ...localStateToPayload(snapshot),
           }),
         });
         const payload = (await response.json().catch(() => ({}))) as {
@@ -504,7 +507,7 @@ export default function Dashboard() {
         if (response.ok && payload.watchlist) {
           cloudRef.current.version = payload.watchlist.watchlist.version;
           setCloudError(null);
-          return;
+          continue;
         }
 
         if (response.status === 409 && payload.watchlist) {
@@ -521,18 +524,41 @@ export default function Dashboard() {
             latest.watchlist.includes(prev) ? prev : latest.watchlist[0] ?? prev,
           );
           setCloudError(t("自选股已在其他设备更新，已同步最新版本"));
-          return;
+          break;
         }
 
         setCloudError(payload.error || t("自选股同步失败"));
-      } catch {
-        setCloudError(t("自选股同步失败"));
+        break;
       }
+    } catch {
+      setCloudError(t("自选股同步失败"));
+    } finally {
+      cloudSavingRef.current = false;
+    }
+  }, [t]);
+
+  useEffect(() => {
+    cloudStateRef.current = { watchlist, groups, groupMap };
+    if (!hydrated || storageMode !== "cloud" || !cloudListId) return;
+    if (cloudRef.current.skipNext) {
+      cloudRef.current.skipNext = false;
+      return;
+    }
+
+    cloudDirtyRef.current = true;
+    if (cloudTimerRef.current) window.clearTimeout(cloudTimerRef.current);
+    cloudTimerRef.current = window.setTimeout(() => {
+      cloudTimerRef.current = null;
+      void flushCloudSave();
     }, 800);
 
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchlist, groups, groupMap, storageMode, cloudListId, hydrated]);
+    return () => {
+      if (cloudTimerRef.current) {
+        window.clearTimeout(cloudTimerRef.current);
+        cloudTimerRef.current = null;
+      }
+    };
+  }, [watchlist, groups, groupMap, storageMode, cloudListId, hydrated, flushCloudSave]);
 
   /* -------------------------------- 数据加载 ------------------------------- */
 
