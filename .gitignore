@@ -36,3 +36,14 @@ yarn-error.log*
 
 # tests
 /.test-dist/
+
+# local database backups / encryption keys
+/backup/
+*.dump
+*.dump.age
+*.dump.age.sha256
+age-key.txt
+
+# supabase local state
+/supabase/.branches
+/supabase/.temp

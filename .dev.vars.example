@@ -7,3 +7,9 @@ QUOTE_LLM_MODEL=deepseek-flash
 PERPLEXITY_API_KEY=
 DEEPSEEK_API_KEY=
 LLM_API_KEY=
+
+# Supabase（wrangler preview 用；生产用 wrangler secret put）
+AUTH_ENABLED=0
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=

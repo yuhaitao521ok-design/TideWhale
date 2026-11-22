@@ -108,6 +108,11 @@ npm run build && npm start
 
 ## 架构与数据源
 
+> 用户系统与数据持久化的设计（Phase 0）见
+> [docs/architecture/persistence-auth.md](docs/architecture/persistence-auth.md)，
+> 接口契约见 [docs/architecture/api-contract.md](docs/architecture/api-contract.md)，
+> Supabase 配置步骤见 [docs/operations/supabase-setup.md](docs/operations/supabase-setup.md)。
+
 ### 目录结构
 
 ```

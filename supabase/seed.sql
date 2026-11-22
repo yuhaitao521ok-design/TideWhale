@@ -1,0 +1,3 @@
+-- Local-only seed file (supabase db reset).
+-- Auth users are created through the Auth API / Supabase Studio; do not insert
+-- passwords manually here. Business seed data can be added per developer.
