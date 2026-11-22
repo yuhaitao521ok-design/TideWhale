@@ -88,6 +88,23 @@ SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@aws-0-ap-northeast-1.pool
 
 > `SUPABASE_SECRET_KEY` 等价于旧的 `service_role`：**只在服务端使用，绝不进浏览器**。
 
+本地跑登录 UI（Phase 1a）：
+
+```bash
+# .env.local
+AUTH_ENABLED=1
+SUPABASE_URL=https://<ref>.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# 登录只用 publishable + 用户 Cookie；SUPABASE_SECRET_KEY 是 jobs/admin 才用
+```
+
+```bash
+npm install
+npm run dev
+```
+
+打开 http://localhost:3000/login 。
+
 ### 2.3 三种执行方式（按你的环境选）
 
 | 方式 | 适合 | 密钥是否离开本机 |
