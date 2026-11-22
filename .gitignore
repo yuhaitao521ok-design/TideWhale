@@ -39,6 +39,7 @@ yarn-error.log*
 
 # local database backups / encryption keys
 /backup/
+/backups/
 *.dump
 *.dump.age
 *.dump.age.sha256
