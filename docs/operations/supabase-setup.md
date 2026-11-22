@@ -254,6 +254,7 @@ supabase db push --remote
 
 - `link` 会要求数据库密码（第 1 步保存的那个）。
 - `db push` 会执行迁移：建表、索引、RLS、触发器、函数。
+- 删除 Auth 用户时，`20261122120000_handle_user_delete.sql` 会先把该用户拥有的 workspace 转给其他成员；没有其他成员则删除 workspace。没有这条迁移时，直接删用户会被 `workspaces.owner_id` 外键阻止。
 - 如果提示 migration 已存在/冲突，先确认这是新项目，不要在有数据的库上强推。
 
 ### 验证迁移
