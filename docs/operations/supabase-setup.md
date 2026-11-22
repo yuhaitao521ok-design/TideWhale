@@ -3,7 +3,7 @@
 这份手册按顺序做即可。**不需要写代码**，全部在 Supabase / Google / Resend 后台点选。
 
 > 安全约定：`Secret key`、数据库密码、Google Client Secret、Resend API Key、`age` 私钥
-> **不要贴到聊天里**。需要我用的值，放到本地 `.env.local`（已被 gitignore）或 GitHub Secrets；
+> **不要贴到聊天里**。需要我用的值，放到本地 `.env.local`（已被 gitignore）或 GitHub Secrets；**不要提交/推送 `.env.local`**；
 > 只告诉我“配好了”即可。
 
 ---
@@ -88,17 +88,71 @@ SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@aws-0-ap-northeast-1.pool
 
 > `SUPABASE_SECRET_KEY` 等价于旧的 `service_role`：**只在服务端使用，绝不进浏览器**。
 
-### 2.3 不用本地 clone 的最简路径
+### 2.3 三种执行方式（按你的环境选）
 
-代码已经在 GitHub `main` 和当前云端工作区 `/workspace` 里，**迁移不需要先 pull 或 push**：
-
-| 方式 | 谁执行 | 你需要做什么 |
+| 方式 | 适合 | 密钥是否离开本机 |
 | --- | --- | --- |
-| **A. 云端工作区（推荐）** | Cline 在 `/workspace` 执行 | 在 VS Code 里编辑 `/workspace/.env.local`，填 `SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_URL`，告诉我“写好了” |
-| **B. 本地执行** | 你自己 | clone 仓库 → 填 `.env.local` → `npx supabase login/link/db push`；**不用 push 代码**，迁移只写 Supabase |
+| **A. Supabase SQL Editor** | 只能聊天 / 不想装 CLI | 不需要 API key，只登录 Dashboard |
+| **B. 本地 CLI** | 有 Node / npm / 终端 | 数据库密码只在本地 |
+| C. 云端工作区 | 能直接访问 `/workspace` | 需要把 DB URL 放进云端 `.env.local` |
 
-方式 A 需要的 `SUPABASE_ACCESS_TOKEN`：Dashboard → **Account → Access Tokens → Generate new token**。
-它只用于 CLI，**不要发到聊天里**；写进 `.env.local` 即可。
+> **绝对不要把 `.env.local` 提交或推送到 GitHub**：里面有 Secret key / 数据库密码，
+> 会进入 Git 历史。误提交请立即在 Supabase 轮换 Secret key 和数据库密码。
+
+#### A. Supabase SQL Editor（当前最推荐）
+
+不需要本地 clone，也不需要把任何 key 发给我。
+
+1. 打开迁移文件（GitHub Raw）：
+   `https://raw.githubusercontent.com/yuhaitao521ok-design/TideWhale/main/supabase/migrations/20261122000000_init.sql`
+2. 全选复制。
+3. Supabase Dashboard → **SQL Editor → New query**，粘贴，点 **Run**。
+4. 如果提示扩展权限：**Database → Extensions** 启用 `pgcrypto`、`citext`，再重跑。
+
+迁移中的建表/索引/触发器都写了 `if not exists` / `drop ... if exists`，重复执行是安全的。
+
+验证（SQL Editor）：
+
+```sql
+select tablename from pg_tables where schemaname = 'public' order by 1;
+select tablename, policyname from pg_policies where schemaname = 'public' order by 1, 2;
+```
+
+再去 **Authentication → Users → Add user** 建一个测试用户，然后：
+
+```sql
+select id, email, display_name from public.profiles;
+select id, name, owner_id from public.workspaces;
+select id, workspace_id, name, is_default from public.watchlists;
+```
+
+应自动出现 1 条 profile、1 个 Personal workspace、1 个默认列表。
+
+> 以后如果改用 CLI：`supabase db push` 可能会认为这条迁移没记录过；因为脚本是幂等的，重跑不会重复建表。
+> 也可以先执行 `npx supabase migration repair --status applied 20261122000000` 补记历史。
+
+#### B. 本地 CLI
+
+```bash
+git clone https://github.com/yuhaitao521ok-design/TideWhale.git
+cd TideWhale
+npx supabase login
+npx supabase link --project-ref wosopgzeikqyfgvhdyzw
+npx supabase db push
+```
+
+- `link` 会提示数据库密码，只在本地终端输入。
+- 如果报 IPv6 / 连接失败，改用 Session pooler：
+
+```bash
+npx supabase db push --db-url "postgresql://postgres.wosopgzeikqyfgvhdyzw:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+```
+
+执行完**不需要 push 回 GitHub**；数据库迁移不改代码。
+
+#### C. 云端工作区（仅当你能访问 `/workspace`）
+
+在云端 `.env.local` 填 `SUPABASE_DB_URL`，让 Cline 执行 `db push`。当前你的使用方式不适用这一项。
 
 ---
 
