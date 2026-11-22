@@ -158,7 +158,7 @@ export function sanitizeGroups(raw: unknown): WatchlistGroup[] {
     if (!name || names.has(name.toLowerCase())) continue;
 
     names.add(name.toLowerCase());
-    groups.push({ id: candidate.id.slice(0, 32) || `g${groups.length}`, name });
+    groups.push({ id: candidate.id.slice(0, 64) || `g${groups.length}`, name });
     if (groups.length >= MAX_GROUPS) break;
   }
 
@@ -196,7 +196,10 @@ export function createGroup(
   if (groups.some((group) => group.name.toLowerCase() === trimmed.toLowerCase())) return null;
 
   const group: WatchlistGroup = {
-    id: `g${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+    id:
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `g${now.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
     name: trimmed,
   };
 

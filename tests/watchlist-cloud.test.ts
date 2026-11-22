@@ -1,0 +1,68 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  cloudToLocalState,
+  isUuid,
+  localStateToPayload,
+  normalizeGroupIds,
+  type CloudWatchlistPayload,
+} from "@/lib/watchlist-cloud";
+
+const GROUP_A = "11111111-1111-4111-8111-111111111111";
+const GROUP_B = "22222222-2222-4222-8222-222222222222";
+
+test("isUuid：识别数据库 group id", () => {
+  assert.equal(isUuid(GROUP_A), true);
+  assert.equal(isUuid("gabc123"), false);
+});
+
+test("cloudToLocalState：按 sortOrder 还原顺序与分组，忽略重复/非法标的", () => {
+  const payload: CloudWatchlistPayload = {
+    workspaceId: "ws",
+    watchlist: {
+      id: "list",
+      name: "My Watchlist",
+      version: 3,
+      items: [
+        { symbol: "MSFT", groupId: GROUP_B, sortOrder: 1 },
+        { symbol: "AAPL", groupId: GROUP_A, sortOrder: 0 },
+        { symbol: "AAPL", groupId: null, sortOrder: 2 },
+        { symbol: "bad symbol", groupId: null, sortOrder: 3 },
+      ],
+      groups: [
+        { id: GROUP_A, name: "Tech", sortOrder: 0 },
+        { id: GROUP_B, name: "Software", sortOrder: 1 },
+      ],
+    },
+  };
+
+  const state = cloudToLocalState(payload);
+  assert.deepEqual(state.watchlist, ["AAPL", "MSFT"]);
+  assert.deepEqual(state.groups.map((group) => group.name), ["Tech", "Software"]);
+  assert.equal(state.groupMap.AAPL, GROUP_A);
+  assert.equal(state.groupMap.MSFT, GROUP_B);
+});
+
+test("localStateToPayload：保留顺序，丢弃不存在的 group id", () => {
+  const payload = localStateToPayload({
+    watchlist: ["NVDA", "AMD"],
+    groups: [{ id: GROUP_A, name: "Chips" }],
+    groupMap: { NVDA: GROUP_A, AMD: "missing" },
+  });
+
+  assert.deepEqual(payload.groups, [{ id: GROUP_A, name: "Chips", sortOrder: 0 }]);
+  assert.deepEqual(payload.items, [
+    { symbol: "NVDA", groupId: GROUP_A, sortOrder: 0 },
+    { symbol: "AMD", groupId: null, sortOrder: 1 },
+  ]);
+});
+
+test("normalizeGroupIds：把旧 g... id 换成 UUID 并同步 groupMap", () => {
+  const normalized = normalizeGroupIds(
+    [{ id: "glegacy", name: "Legacy" }],
+    { AAPL: "glegacy" },
+  );
+  assert.equal(isUuid(normalized.groups[0].id), true);
+  assert.equal(normalized.groupMap.AAPL, normalized.groups[0].id);
+});
