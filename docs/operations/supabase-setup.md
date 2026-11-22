@@ -128,7 +128,7 @@ select id, workspace_id, name, is_default from public.watchlists;
 
 应自动出现 1 条 profile、1 个 Personal workspace、1 个默认列表。
 
-> 以后如果改用 CLI：`supabase db push` 可能会认为这条迁移没记录过；因为脚本是幂等的，重跑不会重复建表。
+> 以后如果改用 CLI：`supabase db push --remote` 可能会认为这条迁移没记录过；因为脚本是幂等的，重跑不会重复建表。
 > 也可以先执行 `npx supabase migration repair --status applied 20261122000000` 补记历史。
 
 #### B. 本地 CLI
@@ -138,21 +138,22 @@ git clone https://github.com/yuhaitao521ok-design/TideWhale.git
 cd TideWhale
 npx supabase login
 npx supabase link --project-ref wosopgzeikqyfgvhdyzw
-npx supabase db push
+npx supabase migration list --remote
+npx supabase db push --remote
 ```
 
 - `link` 会提示数据库密码，只在本地终端输入。
 - 如果报 IPv6 / 连接失败，改用 Session pooler：
 
 ```bash
-npx supabase db push --db-url "postgresql://postgres.wosopgzeikqyfgvhdyzw:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+npx supabase db push "--remote=postgresql://postgres.wosopgzeikqyfgvhdyzw:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
 ```
 
 执行完**不需要 push 回 GitHub**；数据库迁移不改代码。
 
 #### C. 云端工作区（仅当你能访问 `/workspace`）
 
-在云端 `.env.local` 填 `SUPABASE_DB_URL`，让 Cline 执行 `db push`。当前你的使用方式不适用这一项。
+在云端 `.env.local` 填 `SUPABASE_DB_URL`，让 Cline 执行 `db push --remote`。当前你的使用方式不适用这一项。
 
 ---
 
@@ -237,6 +238,9 @@ npx supabase db push --db-url "postgresql://postgres.wosopgzeikqyfgvhdyzw:<passw
 
 本项目已经带好 `supabase/config.toml` 和 `supabase/migrations/20261122000000_init.sql`。
 
+> Supabase CLI 3.x 的 `migration list` / `db push` **默认目标是本地数据库**（127.0.0.1:54322）。
+> 要操作云端项目，必须加 `--remote`；本地报 `ECONNREFUSED 54322` 不是配置错误，是没启动本地 Docker 栈。
+
 ```bash
 # 安装 CLI（任选其一）
 npm install -g supabase
@@ -244,7 +248,8 @@ npm install -g supabase
 
 supabase login
 supabase link --project-ref <project-ref>
-supabase db push
+supabase migration list --remote
+supabase db push --remote
 ```
 
 - `link` 会要求数据库密码（第 1 步保存的那个）。
@@ -396,7 +401,7 @@ Pro 是原地升级，不需要迁移数据。
 
 | 问题 | 处理 |
 | --- | --- |
-| `supabase db push` 连不上 | 用 Session pooler（5432），确认密码；IPv6 直连在 CI 不可用 |
+| `supabase db push` 连不上 | CLI 3.x 默认操作本地库，云端要加 `--remote`；IPv6 失败时用 Session pooler URL 传给 `--remote=<url>` |
 | 注册后没有 profile | 看 Postgres Logs 的 `handle_new_user` 报错；确认迁移已执行 |
 | 找不到 anon / service_role | 新版项目用 Publishable key / Secret key；Legacy 里才有旧 key，不需要 |
 | 收不到验证邮件 | 检查 Resend 域名验证、SMTP 密码、Supabase Auth Logs；Free 内置 SMTP 只发组织成员 |
