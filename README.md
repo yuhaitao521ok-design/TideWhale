@@ -8,27 +8,54 @@
 
 ![tech](https://img.shields.io/badge/Next.js-15-black) ![tech](https://img.shields.io/badge/TypeScript-5-blue) ![tech](https://img.shields.io/badge/Tailwind%20CSS-4-38bdf8)
 
-## 功能
+## 目录
+
+- [功能亮点](#功能亮点)
+- [快速开始](#快速开始)
+- [架构与数据源](#架构与数据源)
+- [行情看板（首页）](#行情看板首页)
+- [功能页](#功能页)
+- [界面、主题与多语言](#界面主题与多语言)
+- [部署](#部署)
+- [开发指南](#开发指南)
+- [常见问题（FAQ）](#常见问题faq)
+- [免责声明](#免责声明)
+
+## 功能亮点
+
+### 行情与图表
 
 - **8 种周期**：1D / 5D / 1M / 3M / 6M / 1Y / 5Y / MAX，自动选择合适的数据粒度（分钟 / 日 / 周 / 月）
 - **可切换 K 线间隔**：每个周期可从 1/2/5/15/30/60/90 分钟、5 日线、日线、周线、月线、季线中选择数据源实际支持的粒度，选择按周期记忆
-- **自选股**：默认 8 只热门标的，最多 **50 只**，支持搜索添加（含中文别名）、移除；列表超出可视高度时在侧栏内滚动，支持**标签分组**、**鼠标拖动排序**与**按涨跌幅排序**，顺序 / 分组 / 排序状态持久化到 localStorage
-- **实时刷新**：报价 30 秒轮询、分时图 60 秒轮询，可一键暂停；自选股列表带迷你走势
-- **盘前 / 盘后 / 夜盘**：自动识别当前交易时段（盘前 / 交易中 / 盘后 / 夜盘 / 已收盘），盘前盘后价格与涨跌幅直接生效在报价、自选股与排序上；1D 分时图带盘前盘后阴影与淡化 K 线
 - **专业走势图**：纯 SVG 实现（无图表库依赖），支持折线 / 蜡烛（K 线）一键切换、十字光标、跟随鼠标的悬浮明细（自动避让边界，含当根 K 线涨跌额与涨跌幅）、成交量、昨收参考线
 - **图表缩放**：鼠标滚轮以指针为中心放大 / 缩小 K 线（最少 12 根），Shift + 滚轮平移，双击或点右上角「已放大」按钮复位；缩放后指标、提醒线、盘前盘后阴影都跟着重算
 - **技术指标**：一键添加 MA / EMA / MACD / RSI / BOLL，支持自定义参数；MA、EMA、BOLL 叠加主图，MACD、RSI 为副图，指标配置持久化
-- **价格提醒**：为任意标的设定「涨到 / 跌破」目标价，价格穿越时弹出页面提示 +（可选）浏览器通知，提醒线与状态持久化到 localStorage
-- **市场全景（右栏）**：板块热力图（11 个 SPDR 行业 ETF，按涨跌幅上色）+ 跨资产（VIX / 美债 10 年 / 美元指数 / 黄金 / 原油 / BTC）+ **恐惧贪婪指数**（CNN Business：0–100 分数、五档刻度与指针、近 30 日走势、昨收 / 一周 / 一月 / 一年前对比），点击板块可直接看走势
 - **技术面摘要**：图表下方自动给出结论（偏多 / 中性 / 偏空）+ 均线排列、RSI、BOLL 位置、量比、ATR、52 周位置、连涨连跌（固定参数、无需手动加指标）
+- **盘前 / 盘后 / 夜盘**：自动识别当前交易时段（盘前 / 交易中 / 盘后 / 夜盘 / 已收盘），盘前盘后价格与涨跌幅直接生效在报价、自选股与排序上；1D 分时图带盘前盘后阴影与淡化 K 线
+- **价格提醒**：为任意标的设定「涨到 / 跌破」目标价，价格穿越时弹出页面提示 +（可选）浏览器通知，提醒线与状态持久化到 localStorage
+- **CSV 导出**：把当前周期 + 间隔的 OHLCV 数据导出为 CSV（含交易所当地时间与 UTC，方便 Excel / Python 分析）
+
+### 自选股与市场数据
+
+- **自选股**：默认 8 只热门标的，最多 **50 只**，支持搜索添加（含中文别名）、移除；列表超出可视高度时在侧栏内滚动，支持**标签分组**、**鼠标拖动排序**与**按涨跌幅排序**，顺序 / 分组 / 排序状态持久化到 localStorage
+- **实时刷新**：报价 30 秒轮询、分时图 60 秒轮询，可一键暂停；自选股列表带迷你走势
+- **自选股概览**：一键查看自选股的上涨/下跌家数、平均涨跌幅、最强与最弱标的
 - **全球指数概览**：美股（标普 500 / 纳指 100 / 道指 30 / 罗素 2000）+ 亚太（恒生 / 上证 / 沪深 300 / 日经 225 / KOSPI / STI）共 10 个指标，宽卡片 + 迷你走势 + 涨跌幅条，点击即可查看走势；独立 `/api/indices` 接口，单指标失败不影响其它
+- **市场全景（右栏）**：板块热力图（11 个 SPDR 行业 ETF，按涨跌幅上色）+ 跨资产（VIX / 美债 10 年 / 美元指数 / 黄金 / 原油 / BTC）+ **恐惧贪婪指数**（CNN Business：0–100 分数、五档刻度与指针、近 30 日走势、昨收 / 一周 / 一月 / 一年前对比），点击板块可直接看走势
 - **基本面数据**：市值、市盈率 / 预期市盈率、EPS、股息率、Beta、平均成交量、1 年目标价，以及带现价游标的 52 周区间条
 - **关键指标**：昨收、今日高低、成交量、区间涨跌 / 高低、52 周区间
-- **自选股概览**：一键查看自选股的上涨/下跌家数、平均涨跌幅、最强与最弱标的
-- **CSV 导出**：把当前周期 + 间隔的 OHLCV 数据导出为 CSV（含交易所当地时间与 UTC，方便 Excel / Python 分析）
+
+### 数据源与 AI
+
 - **多数据源自动降级**：Yahoo → Nasdaq →（可选）大模型兜底报价，页面明确标注来源
 - **AI 解读（可选）**：配置 `LLM_API_KEY`（或 `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY`）后才会显示入口与面板；默认 Perplexity `sonar` 联网检索生成中文解读、要点、风险与引用链接。provider 可配：`LLM_PROVIDER`（AI 解读，默认 perplexity）、`QUOTE_LLM_PROVIDER`（报价兜底，默认 deepseek），也支持任意 OpenAI 兼容服务（如小米 MiMo，配 `LLM_BASE_URL`）
+
+### 新闻聚合
+
 - **新闻聚合（`/news`）**：美国大公司突发 + 国际市场要闻 + SEC 8-K 官方备案，11 个免 Key 源并发抓取、跨源标题去重、置顶突发按重要度排序；支持分类筛选、关键词搜索、60 秒自动刷新、点击标的直接跳行情；**标题与摘要自动翻译为当前界面语言（简体 / 繁體），原文链接保持不变**
+
+### 界面与体验
+
 - **深色行情终端风格**，移动端 / 桌面端自适应
 - **亮 / 暗双主题**：跟随系统并可手动切换，选择持久化到 localStorage
 - **界面风格参考 [OpenRouter](https://openrouter.ai)**：Roboto / Roboto Mono 字体、细边框卡片、靛紫强调色、克制的留白与字号层级
@@ -49,111 +76,100 @@ npm run dev
 npm run build && npm start
 ```
 
-## 常见问题（FAQ）
-
-### 🔴 Cloudflare 部署报 `Could not find compiled Open Next config, did you run the build command?`
-
-**现象**：Workers Builds 日志里 Build 步骤是 `Success`，但 Deploy 阶段（`npx wrangler deploy`）出现 `OpenNext project detected` 后立刻失败。
-
-**原因**：`wrangler deploy` 检测到 OpenNext 项目会自动转调 `opennextjs-cloudflare deploy`，这条命令**只上传、不构建**，必须依赖 `.open-next/worker.js`、`.open-next/.build/open-next.config.edge.mjs` 这些产物。如果 Build command 设成了 `npm run build`（只跑 `next build`，只产 `.next`），产物不存在，就会报这个错。
-
-**解决**（Workers & Pages → `data-insider` → Settings → Build）：
-
-| 字段 | 必须填 |
-| --- | --- |
-| Build command | `npm run build:cf` |
-| Deploy command | `npx wrangler deploy` |
-| Preview command | `npx wrangler preview`（不想让 PR 部署预览就留空） |
-
-保存后点 **Retry deployment**。成功的日志会长这样：`OpenNext build complete` → `Worker saved in .open-next/worker.js` → `Building list of assets...`。
-
-> 不想依赖 Build / Deploy 两步共享产物，也可以把 Deploy command 设成 `npm run deploy:cf`（内部自带一次 `opennextjs-cloudflare build`，代价是多构建约 1 分钟）。
->
-> 本地自查：`mv .open-next/.build /tmp/x && npx wrangler deploy` 能 100% 复现；把目录挪回来就恢复（会继续走到提示需要 `CLOUDFLARE_API_TOKEN` 的那一步）。
-
-### 🟥 PR / 非生产分支的 preview build 每次都在 deploy 阶段失败（`module with name '_headers' ...` / `[code: 10021]`）
-
-**现象**：`main` 的生产构建是绿的，但每个 PR（非生产分支）的 `Workers Builds: data-insider` 预览构建都在 Build 成功后几秒内变成 failure，PR 上还会看到一个一直停在 `in_progress` 的同名 check（Cloudflare 的重复 check，不影响结论）—— 也就是「preview build 永远跑不完 / 每次都失败」。
-
-**原因**：Workers Builds 的预览构建走 `npx wrangler preview`（Worker Previews，open beta）。这条命令会把静态资源目录里的 `_headers` / `_redirects` 当成 **Worker 模块**上传，Previews API 直接拒绝：
-
-```
-✘ A request to the Cloudflare API (.../previews/<preview-name>/deployments) failed.
-  module with name '_headers' must have content type 'text/plain' [code: 10021]
-```
-
-生产部署走的是 `wrangler deploy`，这两个文件会放进 assets 配置，所以 `main` 从来不受影响 —— 这就是「只有 preview build 永远失败」的原因。本项目 `public/_headers`（`/_next/static/*`、`/fonts/*` 长缓存）正好会触发它；上游 issue：[workers-sdk#15791](https://github.com/cloudflare/workers-sdk/issues/15791)（修复 PR #16086 未合并，wrangler 4.152 / 4.162 都还是老行为）。
-
-**仓库已做的处理**：`npm run build:cf` 末尾会执行 `scripts/cf-preview-assets.mjs`。当它在 Workers Builds 里检测到 `WORKERS_CI_BRANCH` 不是生产分支（默认 `main`，可用 `PRODUCTION_BRANCH` 覆盖）时，从 `.open-next/assets` 移除 `_headers` / `_redirects`，预览请求里只剩 `worker.js`；生产分支与本地构建完全照旧，`public/_headers` 的长缓存头在生产仍然生效。
-
-**如果仍然失败**（顺序执行，都不需要改代码）：
-1. 把 Workers Builds 的 **Preview command** 改成 `npx wrangler versions upload`：稳定命令，同样走 assets 配置，产出 Version URL（`<version>-data-insider.<subdomain>.workers.dev`）而不是 Preview URL。
-2. 在控制台完成 Worker Previews 的一次性开启：Workers & Pages → `data-insider` → Settings → Builds → 「Set up Worker Previews」，确认 Preview command 是 `npx wrangler preview`（老 Worker 没做过这一步时预览部署会被拒）。
-3. 不想要 PR 预览部署：清空 Preview command，PR 只构建、不部署，生产不受影响。
-
-### Cloudflare 在 PR / 非生产分支报 `Your Wrangler configuration is missing a previews block`
-
-Worker 开了 Observability + Preview URL 时，非生产分支走 Preview 部署（`npx wrangler preview`），要求 `wrangler.jsonc` 显式声明 `previews.observability`。仓库已内置该块；如果仍失败，可在 Workers Builds 里**清空 Preview command**（PR 只构建、不部署预览，生产不受影响），或把 Preview command 改成 `npx wrangler versions upload`。
-
-### `npm run build` 和 `npm run build:cf` 有什么区别？
-
-- `npm run build`：只跑 `next build`，产出 `.next`，**只适合本机 `npm start` / Vercel**
-- `npm run build:cf`：先 `next build`，再用 OpenNext 转成 Worker 结构（`.open-next/worker.js` + 静态资源），最后跑 `scripts/cf-preview-assets.mjs` 清理预览构建不需要的路由文件，**部署 Cloudflare 必须用这个**
-
-### 改了界面文案，繁体 / 英文没生效？
-
-所有文案都要走 `t("中文原文")` 并补到 `lib/i18n.ts` 的 `ZH_HANT` / `EN` 词典，然后跑：
-
-```bash
-npm run check:i18n   # 覆盖率必须 100%，会列出缺失词条与没接入 t() 的中文
-```
-
-### 本地怎么跑完整校验（提交前）
-
-```bash
-npm run typecheck   # tsc --noEmit
-npm test            # esbuild 打包 tests/*.test.ts + node --test
-npm run check:i18n  # 三语覆盖检查
-npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
-```
-
-### 行情 / 指数空白或总是显示 Nasdaq 来源？
-
-Yahoo 可能限流或临时不可用，项目会自动降级到 Nasdaq（见「数据源与降级策略」）。部署到云上后先用 `/api/quotes?symbols=AAPL` 验证；两个源都被封时，建议在 `lib/market.ts` 再接一个带 Key 的数据源（Finnhub / Twelve Data / Polygon）作为第三层兜底。
-
-## 环境变量
+### 环境变量
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
-| `PERPLEXITY_API_KEY` | 否 | 配置后启用「AI 解读」，并在所有行情源失败时作为兜底报价 |
-| `PERPLEXITY_MODEL` | 否 | 默认 `sonar` |
+| `LLM_API_KEY` | 否 | 通用大模型 Key，对所有 provider 生效；不填时才回退到各 provider 的专用 Key |
+| `LLM_PROVIDER` | 否 | AI 解读 provider：`perplexity`（默认）/ `deepseek` / `custom` |
+| `LLM_MODEL` | 否 | AI 解读模型，默认 `sonar`（deepseek 默认 `deepseek-flash`） |
+| `LLM_BASE_URL` | 否 | OpenAI 兼容的 chat completions 地址；`custom` 必填，也可覆盖内置端点 |
+| `PERPLEXITY_API_KEY` | 否 | Perplexity 专用 Key（`LLM_API_KEY` 未设置时使用） |
+| `DEEPSEEK_API_KEY` | 否 | DeepSeek 专用 Key |
+| `CUSTOM_LLM_API_KEY` | 否 | 自定义 OpenAI 兼容服务的 Key |
+| `QUOTE_LLM_PROVIDER` | 否 | 报价兜底 provider，默认 `deepseek` |
+| `QUOTE_LLM_MODEL` | 否 | 报价兜底模型，默认 `deepseek-flash` |
+| `QUOTE_LLM_BASE_URL` | 否 | 报价兜底的 OpenAI 兼容地址（不继承 `LLM_BASE_URL`） |
 | `NEWS_TRANSLATE_PROVIDER` | 否 | 新闻标题 / 摘要翻译渠道：`google`（默认，免 Key）/ `mymemory` / `llm`（复用 LLM Key）/ `off` |
 
 不配置 AI Key 时，行情功能完全可用，页面不会显示 AI 入口与面板，主界面更简洁。
 
-## API
+### 常用脚本
 
-| 路由 | 说明 |
+| 命令 | 说明 |
 | --- | --- |
-| `GET /api/quotes?symbols=AAPL,MSFT` | 批量报价 + 迷你走势（一次最多 60 个代码，服务端缓存 15s）；每条报价带 `session`（pre/regular/post/overnight/closed）与 `extended`（盘前盘后成交） |
-| `GET /api/chart?symbol=AAPL&range=1M&interval=1d` | 指定周期 + 间隔的走势与报价；`range` 取 `1D/5D/1M/3M/6M/1Y/5Y/MAX`，`interval` 见下文「K 线间隔」 |
-| `GET /api/markets` | 右栏市场全景：板块 11 个 + 跨资产 6 个（Yahoo → Nasdaq 板块 / Sina 黄金原油 兜底，缓存 30s） |
-| `GET /api/fear-greed` | CNN Business 恐惧贪婪指数：当前分数 / 档位、昨收与周 / 月 / 年对比、近 30 日走势（缓存 60s，失败只影响本卡片） |
-| `GET /api/indices` | 全球指数概览（美股 4 + 亚太 6），Yahoo → Nasdaq（美股）/ Sina（亚太与美股备用）多级兜底，缓存 30s |
-| `GET /api/news?q=Nvidia` | 新闻聚合：美国大公司与国际市场快讯 + SEC 8-K 快讯；`q` 走跨源搜索（Google News 7 天 + SEC 全文检索），`lang=zh-Hans/zh-Hant` 翻译标题与摘要，`refresh=1` 强制刷新；缓存 90s / 宽限 15 分钟 |
-| `GET /api/search?q=英伟达` | 代码 / 公司名搜索（Yahoo 不可用时回退到内置热门列表） |
-| `GET /api/fundamentals?symbol=AAPL` | 基本面指标（Yahoo `quoteSummary`，失败时退到 Nasdaq summary + dividends；缓存 10 分钟） |
-| `GET /api/insight?symbol=AAPL&range=1M` | AI 解读（默认 Perplexity，provider 可切换；未配置 Key 返回 501） |
-| `GET /api/config` | 前端探测 AI 功能是否可用 |
+| `npm run dev` | 本地开发（http://localhost:3000） |
+| `npm run build` / `npm start` | Node 生产构建（本机 / Vercel） |
+| `npm run build:cf` | OpenNext 构建，**部署 Cloudflare 必须用这个** |
+| `npm run preview:cf` / `npm run deploy:cf` | 本地 Workers 预览 / 直接部署 |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | esbuild 打包 `tests/*.test.ts` + `node --test` |
+| `npm run check:i18n` | 三语覆盖率检查（`-- --strict` 有缺失即失败） |
 
-示例：
+## 架构与数据源
 
-```bash
-curl 'http://localhost:3000/api/chart?symbol=NVDA&range=3M&interval=1d' | jq '.meta, (.points | length)'
-curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.interval, (.points | length)'
+### 目录结构
+
+```
+app/
+  layout.tsx / globals.css          全局布局、元信息与 Tailwind 主题
+  page.tsx                          行情看板（自选股 / 图表 / 指数 / 全景）
+  news/ earnings/ research/         新闻 / 财报站 / 量化研究
+  backtest/ institutions/           回测 / 机构持仓
+  api/
+    quotes/ chart/ batch-chart/     报价、单只走势、批量日线
+    markets/ indices/ fear-greed/   市场全景、全球指数、恐惧贪婪
+    fundamentals/ search/ insight/  基本面、搜索、AI 解读
+    config/                         前端功能探测
+    news/                           新闻聚合
+    earnings/calendar/ detail/      财报日历与详情
+    institutions/13f/ ownership/    13F、机构持股、名人相关性
+    institutions/correlation/
+components/
+  Dashboard.tsx PriceChart.tsx     主面板、SVG 走势图
+  Sparkline.tsx SearchBox.tsx      迷你走势、搜索下拉
+  IntervalSelect.tsx IndicatorControls.tsx
+  IndexOverview.tsx SectorHeatmap.tsx CrossAssetPanel.tsx
+  FearGreedCard.tsx TechnicalSummaryCard.tsx FundamentalsCard.tsx
+  PriceAlerts.tsx AlertToasts.tsx SessionBadge.tsx
+  GroupPicker.tsx GroupSummary.tsx 自选股分组与分组表现
+  SiteHeader.tsx SiteFooter.tsx MobileTabBar.tsx
+  LocaleProvider.tsx LocaleSwitcher.tsx ThemeToggle.tsx NavStyleSwitcher.tsx
+  PageShell.tsx BackToTop.tsx InsightPanel.tsx
+  news/ NewsDashboard.tsx NewsFeed.tsx NewsAside.tsx
+  earnings/ EarningsDashboard.tsx
+  research/ ResearchDashboard.tsx SymbolPool.tsx FactorTable.tsx FactorGuide.tsx
+            CorrelationMatrix.tsx MomentumHeatmap.tsx TrendAlignment.tsx
+            RiskReturnScatter.tsx PortfolioPanel.tsx MonthlyReturnGrid.tsx
+  backtest/ BacktestDashboard.tsx StrategyPicker.tsx SymbolPicker.tsx
+            SymbolLibrary.tsx BatchResults.tsx EquityChart.tsx DrawdownChart.tsx
+  institutions/ InstitutionsDashboard.tsx CongressTrades.tsx
+lib/
+  types.ts 共享类型 / 周期配置           http.ts 路由公共工具
+  market.ts 数据源编排 + 冷却            yahoo.ts / nasdaq.ts / sina.ts 适配器
+  cache.ts LRU 缓存 / 去重 / SWR         quote.ts 涨跌口径 / 美东时间
+  session.ts 交易时段                     yahoo-auth.ts Yahoo crumb
+  chart.ts K 线几何                       indicators.ts 指标计算
+  technical.ts 技术面摘要                 csv.ts CSV 导出
+  format.ts 数字时间格式化                scroll.ts 锚点滚动
+  local-suggest.ts 本地搜索建议           nav-style.ts / back-to-top.ts 导航与回到顶部
+  watchlist.ts 自选股                     alerts.ts 价格提醒
+  markets.ts / market-panels.ts 右栏      indices.ts / index-groups.ts 指数
+  fear-greed.ts 纯函数 / cnn.ts 取数      fundamentals.ts 基本面
+  news-sources.ts / news-parse.ts        新闻源、解析、分类、评分
+  news-translate.ts / news.ts            新闻翻译与编排
+  earnings.ts 财报                        institutions.ts 13F
+  congress.ts / congress-parse.ts        国会 PTR 取数与解析
+  ai.ts / llm.ts AI 解读与兜底报价         i18n.ts / i18n-content.ts 多语言
+  quant.ts / research-factors.ts 量化      backtest*.ts 回测引擎 / 标的库 / 策略
+public/
+  fonts/                            自托管 Roboto / Roboto Mono
+  _headers                          Cloudflare 静态资源缓存规则
+wrangler.jsonc                      Cloudflare Worker 配置（OpenNext）
+open-next.config.ts                 OpenNext 适配器配置
 ```
 
-## 数据源与降级策略
+### 数据源与降级策略
 
 ```
 /api/quotes  ──▶ Yahoo v7/spark（1 次请求拿全部代码）
@@ -185,7 +201,39 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 - Nasdaq 的成交时间（如 `Oct 28, 2026 9:33 AM ET`）由 `parseEasternTimestamp()` 解析为 UTC（自动处理夏令时），页面因此能显示真实的「美东时间」而不是 `--`。
 - Yahoo / Nasdaq 均为公开非官方接口，字段可能变更，请勿用于生产交易决策。
 
-## K 线间隔
+### API 接口
+
+| 路由 | 说明 |
+| --- | --- |
+| `GET /api/quotes?symbols=AAPL,MSFT` | 批量报价 + 迷你走势（一次最多 60 个代码，服务端缓存 15s）；每条报价带 `session`（pre/regular/post/overnight/closed）与 `extended`（盘前盘后成交） |
+| `GET /api/chart?symbol=AAPL&range=1M&interval=1d` | 指定周期 + 间隔的走势与报价；`range` 取 `1D/5D/1M/3M/6M/1Y/5Y/MAX`，`interval` 见下文「周期与 K 线间隔」 |
+| `GET /api/markets` | 右栏市场全景：板块 11 个 + 跨资产 6 个（Yahoo → Nasdaq 板块 / Sina 黄金原油 兜底，缓存 30s） |
+| `GET /api/fear-greed` | CNN Business 恐惧贪婪指数：当前分数 / 档位、昨收与周 / 月 / 年对比、近 30 日走势（缓存 60s，失败只影响本卡片） |
+| `GET /api/indices` | 全球指数概览（美股 4 + 亚太 6），Yahoo → Nasdaq（美股）/ Sina（亚太与美股备用）多级兜底，缓存 30s |
+| `GET /api/news?q=Nvidia` | 新闻聚合：美国大公司与国际市场快讯 + SEC 8-K 快讯；`q` 走跨源搜索（Google News 7 天 + SEC 全文检索），`lang=zh-Hans/zh-Hant` 翻译标题与摘要，`refresh=1` 强制刷新；缓存 90s / 宽限 15 分钟 |
+| `GET /api/search?q=英伟达` | 代码 / 公司名搜索（Yahoo 不可用时回退到内置热门列表） |
+| `GET /api/fundamentals?symbol=AAPL` | 基本面指标（Yahoo `quoteSummary`，失败时退到 Nasdaq summary + dividends；缓存 10 分钟） |
+| `GET /api/insight?symbol=AAPL&range=1M` | AI 解读（默认 Perplexity，provider 可切换；未配置 Key 返回 501） |
+| `GET /api/config` | 前端探测 AI 功能是否可用 |
+| `GET /api/batch-chart?symbols=AAPL,MSFT&range=1Y` | 批量日线（研究页按 8 只一批，最多 16 个；带 `adjClose`，按区间 + 代码缓存） |
+| `GET /api/earnings/calendar?date=2026-02-20` | 财报日历（不传 `date` 用默认窗口），Nasdaq 公开接口 |
+| `GET /api/earnings/detail?symbol=AAPL` | EPS 实际 / 预期、未来季度与三大报表 |
+| `GET /api/institutions/13f?investor=berkshire` | 名人 13F（`?summary=1` 精简、`&refresh=1` 绕过 6 小时缓存） |
+| `GET /api/institutions/ownership?symbol=AAPL` | 机构持股、持仓变动与内部人买卖 |
+| `GET /api/institutions/correlation?investor=berkshire&quarters=8` | 名人组合相关性（最近 8 季 13F 反推） |
+
+示例：
+
+```bash
+curl 'http://localhost:3000/api/chart?symbol=NVDA&range=3M&interval=1d' | jq '.meta, (.points | length)'
+curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.interval, (.points | length)'
+```
+
+## 行情看板（首页）
+
+首页由左侧自选股、中间走势图、右侧市场全景组成；手机端改为单列 + 底部标签栏（见 [响应式布局](#响应式布局与移动端)）。
+
+### 周期与 K 线间隔
 
 图表工具栏的「间隔」下拉会根据当前周期列出数据源支持的粒度，选择按周期记忆（localStorage）。
 
@@ -216,7 +264,35 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 - 非法组合会被 API 拒绝（400），并返回该周期允许的间隔列表
 - 分时/小时线只能使用 Yahoo；Yahoo 限流时会明确提示「该间隔仅 Yahoo 提供」，日线及以上可自动走 Nasdaq 兜底
 
-## 技术指标
+### 走势图：折线 / K 线
+
+图表工具栏最左侧是「折线 / K线」二选一：折线模式保留渐变面积图，K 线模式按 OHLC 绘制实体 + 影线（收盘 ≥ 开盘为绿，反之为红）。
+
+- 蜡烛几何由 `lib/chart.ts` 的 `buildCandles()` 计算，实体宽度按点密度自适应（1–14px），十字线与悬浮明细在两种模式下都可用
+- 悬浮明细头部按当前数据点显示涨跌幅徽标（红/绿 + 方向箭头），价格旁边显示涨跌额；基准是**上一根收盘价**，分时首根用昨收、其它周期首根用当根开盘价（`lib/chart.ts:barChange()`）
+- 缺少 OHLC 的分钟级数据点会用收盘价兜底，不会出现空洞；价格轴自动把当根最高 / 最低价纳入区间
+- 选择结果写入 `localStorage`（`data-insider:chart-mode:v1`），刷新后保持
+
+### 图表缩放与平移
+
+任意周期都可以缩放 / 平移：
+
+| 操作 | 效果 |
+| --- | --- |
+| **滚轮向上 / 向下** | 以鼠标指针为锚点放大 / 缩小（可视 12 根为下限） |
+| **按住图表左右拖拽** | 平移视窗（拖动时光标变抓手，拖拽期间不弹悬浮明细） |
+| **Shift + 滚轮** | 平移（跨度不变） |
+| **移动端双指捏合** | 捏合中心为锚点缩放（`touch-action: none`，避免和页面手势打架） |
+| **双击图表** 或右上角「重置」 | 复位到全量 |
+
+- 放大时右上角显示**当前可视区间 + 根数**（如 `08-01 ~ 09-15 · 24/60`）
+- 缩放只改变可视下标区间并重新计算几何（不是 viewBox 拉伸），线宽、字号不会变形
+- 叠加指标（BOLL）、副图（MACD / RSI）、成交量、提醒线、盘前盘后阴影、悬浮明细的指标数值都按同一窗口切片
+- 换周期 / 换间隔 / 换标的会自动复位；数据点少于 24 根时不启用缩放
+- 视窗变化会清掉旧的悬浮状态，避免下标越界（早期版本的崩溃点）
+- 拖拽加固：鼠标按下会 `preventDefault` + 容器 `select-none`（避免第二次拖拽变成「拖动选中的文字」）；`pointerup / pointercancel` 同时在 `window` 上监听，拖到图表外松手也能正确收尾；鼠标按下时会清掉残留的鼠标指针，捏合只认 **两个 touch/pen 指针**，不会被误判
+
+### 技术指标
 
 图表右上角的「+ 指标」按钮可添加以下指标（同一类型只保留一个实例）：
 
@@ -234,7 +310,17 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 - 若当前周期数据点不足（例如 1M 只有约 22 个点，而 MACD 需要 34 个），图表上方会提示并给出「切换到更长周期」按钮
 - 计算全部在浏览器完成（`lib/indicators.ts`），不新增接口请求，也不依赖第三方指标库
 
-## 盘前 / 盘后 / 夜盘
+### 技术面摘要
+
+图表下方常驻一张「技术面」卡片，**不需要手动添加指标**，参数固定（MA5/20/60、RSI14、BOLL20、ATR14）：
+
+- 顶部：结论徽标（偏多 / 中性 / 偏空）+ 分值（−100 ~ +100）+ 一条以 0 为中点的条形
+- 明细：均线排列、RSI 状态、BOLL 位置（含带宽）、量比（对比 20 日均量）、ATR 波动率、距 52 周高/低、连涨连跌
+- 与图表指标的区别：图表指标是逐点数值（要自己判读），摘要给的是**结论**，且包含指标菜单里没有的 ATR、量比、连涨天数、52 周位置
+- 数据点不足 20 根时提示「切换更长周期」，切周期会自动重算
+- 计算在 `lib/technical.ts`（复用 `lib/indicators.ts` 的 sma / rsi / bollinger），零额外请求
+
+### 盘前 / 盘后 / 夜盘
 
 页面会自动判断交易所当前所处的时段，并用不同颜色的徽标标出来：
 
@@ -254,25 +340,104 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 - **徽标位置**：页面顶部状态条、行情卡片标题旁（含美东时间与成交量）、自选股每行（仅盘前/盘后/夜盘时显示）。
 - 记住：盘前盘后成交量小、价格跳动大，仅供盘感参考。
 
-## 功能页（多页面）
+### 自选股面板
+
+左侧自选股列表在桌面端是 sticky 侧栏，内容超出可视高度时**在列表内部滚动**（表头与页脚固定，滚动条为细样式 `scroll-thin`）。
+
+- **上限 50 只**：达到上限后搜索添加会弹出「自选股已满」提示（不再静默丢弃），标题旁的数量徽标会变成 `50/50` 并高亮；移除一只即可继续添加
+- **分段请求**：自选股超过 25 只时，前端把 `/api/quotes` 拆成多段并发请求，某一段失败不影响其它段的数据展示，缺失的代码 1.2 秒后单独补拉
+- **拖动排序**：按住任意标的上下拖动即可调整顺序（移动超过 6px 才算拖动，不影响单击切换标的）；拖动时源项半透明、目标位置高亮，松手后立即生效并写入 localStorage
+- **行内快速添加**：标题栏「＋」展开输入框，填代码或公司名时**实时显示候选**（代码 / 公司名 / 交易所 · 类型）：
+  - 候选里会标出**是否已在自选股**以及**所属分组**（如 `已在 · 科技`），新标的显示「加入」，避免重复添加
+  - 点候选或 ↓↑ + 回车即可按当前选中的分组加入；直接输入合法代码回车仍可强制添加
+  - 候选 = `/api/search` 结果 + **本地内置清单**（常见美股 / 指数 / 板块，含中文别名）合并去重；即使搜索接口超时或限流，输入 `AAPL`、`苹果`、`恒生` 也能立刻看到结果
+  - 搜索请求 8 秒超时会中断并提示「搜索超时」，不会一直卡在「搜索中…」；接口报错时提示「搜索接口暂时不可用」，仍可直接回车添加
+- **标签分组**：标题栏「分组」新建分类（最多 12 个、名称 ≤ 12 字），点行内代码旁的标签把标的归类；分组标题可折叠、重命名、删除（删除后标的回到「未分组」不会丢）；**把标的拖到别的分组的行上会同时换组并调整位置**，拖到分组标题则归入该组末尾；「按涨跌幅排序」在每个分组内部生效
+- 左栏底部的「分组表现」会按分组统计平均涨跌幅与成员数量（只统计有报价的标的）
+- 分组在桌面端展示（移动端列表仍是横向滚动，但标签照常显示）。分组与归属分别存在 `data-insider:watchlist-groups:v1` / `data-insider:watchlist-group-map:v1`
+- **按涨跌幅排序**：表头的「涨跌幅 ↕」按钮循环切换 `手动 → 涨跌幅降序 ↓ → 涨跌幅升序 ↑ → 手动`，没有报价的标的始终排在最后；排序状态也持久化
+- 在自动排序状态下拖动任意标的，会把当前展示顺序**固化**为新的手动顺序并退出自动排序，避免「刚排好又被刷新打乱」
+- 拖动期间冻结列表顺序（轮询刷新不会让列表在指针下跳动）；触摸设备保留原生滚动，不做拖拽
+- 相关逻辑在 `lib/watchlist.ts`（`sortWatchlist` / `moveItem` / `dropIndexAt`），纯函数便于测试
+
+### 全球指数概览
+
+页面顶部的宽卡片区域，一次展示 10 个指标（数据来自 `/api/indices`，30 秒刷新，与自选股请求完全独立）：
+
+| 分组 | 指标 | 代码 |
+| --- | --- | --- |
+| 美股 | 标普 500 / 纳斯达克 100 / 道琼斯 30 / 罗素 2000 | `SPY` / `QQQ` / `DIA` / `IWM` |
+| 亚太 | 恒生指数 / 上证指数 / 沪深 300 / 日经 225 / 韩国综合 / 新加坡 STI | `^HSI` / `000001.SS` / `000300.SS` / `^N225` / `^KS11` / `^STI` |
+
+每张卡片包含：中文名 + 代码、现价、涨跌幅、当日迷你走势，底部还有一条随涨跌幅伸缩的彩色条；有数据就会显示，拿不到则显示 `--`（不影响其它卡片）。点击卡片即可把该指标切为当前标的查看走势。
+
+#### 数据源与兜底
+
+```
+/api/indices ──▶ Yahoo spark（一次拿全部 10 个，含迷你走势）
+                   │ 429 / 5xx / 漏数据
+                   ├─▶ 美股 4 个：Nasdaq info（按 ETF assetclass，瞬时错误自动重试一次）
+                   └─▶ 亚太 + 美股兜底：Sina 快照（gb_spy / int_hangseng / sh000001 …）
+```
+
+- **DIA 曾长期刷不出来**：旧实现把指数混在自选股的批量请求里，Nasdaq 对部分 ETF 返回 `Error while calling vendor` 时该卡片就一直是空的，只有点击（触发图表请求）才会补上。现在指数走独立接口，并且有 Nasdaq → Sina 两级兜底，DIA 稳定有数据。
+- `lib/sina.ts` 把新浪返回的 GBK 文本解析成统一 `Quote`（美股 `gb_*`、全球指数 `int_*`、A 股指数 `sh*` 三种字段格式），时间从北京时间转 ISO。
+- Sina 只用于兜底 **恒生 / 上证 / 沪深 300 / 美股 4 个 ETF**（与 Yahoo 点位完全一致）；KOSPI、STI、日经只有 Yahoo 能提供，Yahoo 不可用时这几张卡片显示 `--`。
+- 特别说明：Sina 的 `int_nikkei` 长期停在旧值（与 Yahoo `^N225` 相差约 30%），因此日经**不使用** Sina 兜底，宁可留空也不显示错误点位。
+- 所有 Yahoo 请求共用一个并发闸门（最多 2 并发 + 150ms 间隔），避免一次页面加载的突发请求触发 429。
+
+### 市场全景（右栏）
+
+右栏由跨资产、板块热力与恐惧贪婪指数三块组成，各自独立请求与缓存，任何一块失败都不影响其它区域：
+
+| 模块 | 内容 | 数据来源 |
+| --- | --- | --- |
+| **跨资产** | VIX、美债 10 年（按百分比显示）、美元指数、黄金、原油 WTI、比特币，带迷你走势；**点击任意一行即切换为该标的走势**，选中行高亮 | Yahoo spark（一次批量）；Yahoo 不可用时黄金 / 原油退到 Sina，其余留 `--`。走势同样只有 Yahoo 提供，失败时图表下方会说明原因 |
+| **板块热力** | 11 个 SPDR 行业 ETF（XLK/XLC/XLY/XLP/XLF/XLV/XLI/XLE/XLB/XLU/XLRE），底色按涨跌幅深浅着色，点击切换为该标的 | Yahoo spark；不可用时退到 Nasdaq |
+| **恐惧贪婪指数** | CNN Business 的 0–100 情绪分数 + 五档档位（极度恐惧 / 恐惧 / 中性 / 贪婪 / 极度贪婪）、五段刻度条与指针、近 30 日走势、昨收 / 一周 / 一月 / 一年前对比 | CNN 公开 dataviz 接口（无需 Key），独立 `/api/fear-greed`（缓存 60s，旧值最多留 1 小时），前端 5 分钟轮询并跟随「自动刷新」开关；失败只影响本卡片 |
+
+- 板块 / 跨资产合并成一个 `/api/markets` 请求（17 个代码，30 秒刷新），失败时右栏显示「点击重试」，不影响主行情；恐惧贪婪指数单独请求（5 分钟轮询，共用行情页的「自动刷新」开关），任何一边失败都不会拖垮另一边
+- 配色用 `color-mix(in srgb, var(--positive|--negative) N%, transparent)`，深浅随涨跌幅线性变化（±3% 封顶）
+
+> 实现约束（纯函数 / 取数分层、按天去重、5 分钟轮询、异常值处理）见 [代码约定 · 恐惧贪婪指数](#恐惧贪婪指数cnn)。
+
+### 基本面数据
+
+图表下方的「基本面」卡片展示市值、市盈率（TTM）、预期市盈率、EPS（TTM）、股息率、Beta、平均成交量、1 年目标价，以及带现价游标的 52 周区间条。
+
+- 数据来自 `/api/fundamentals`：优先 Yahoo `quoteSummary`（需要 crumb，服务端自动完成 A3 Cookie 握手并缓存 30 分钟）
+- Yahoo 不可用时退回 Nasdaq `/quote/{symbol}/summary` + `/dividends`（拿到市值、PE、股息率、52 周区间等）；该接口没有原生 EPS 字段，会用「现价 ÷ 市盈率」等价推算，并在数值后标 `*`
+- 结果按代码缓存 10 分钟，切换标的时才重新请求
+
+### 价格提醒
+
+图表工具栏的「提醒」按钮打开当前标的的提醒面板：
+
+- 选择「涨到 / 跌破」+ 目标价即可新增（默认填入现价），提醒以虚线画在主图上
+- 轮询拿到新报价时比较「上一次观察状态」和当前状态，**只在不满足 → 满足的瞬间触发一次**，避免打开页面就误报
+- 触发后右下角弹出 toast，并在已授权时发送浏览器通知；面板里显示「已触发」的时间和现价，点「重开」可重新生效
+- 全部提醒（含触发状态）保存在 `data-insider:alerts:v1`，纯前端实现，不新增接口请求
+
+## 功能页
+
+### 功能页总览
 
 除首页行情看板外，另有五个独立功能页，顶部导航栏统一入口：
 
 | 页面 | 路由 | 内容 |
 | --- | --- | --- |
-| 行情 | `/` | 原有看板（自选股 / 图表 / 指数 / 市场全景），支持 `?symbol=AAPL` 直达 |
+| 行情 | `/` | 首页看板（自选股 / 图表 / 指数 / 市场全景），支持 `?symbol=AAPL` 直达 |
 | 新闻 | `/news` | **美国大公司突发 + 国际要闻 + SEC 8-K 官方备案**：11 个免 Key 源（CNBC / MarketWatch / Nasdaq / BBC / Guardian / Al Jazeera / Google News / SEC EDGAR）并发抓取，跨源标题相似度去重，按「来源权重 + 突发词 + 相关标的 + 时效 − 低价值内容」评分排序；置顶突发卡、按美东日期分组、来源徽标与相对时间、相关标的一键跳行情；右栏 SEC 8-K 快讯（事项中文标签：财报业绩 / 破产接管 / 完成收购 / 高管变动…）、热门标的、新闻源健康度；分类 tab（全部 / 突发 / 公司 / 市场 / 宏观 / 国际 / 官方 8-K）、关键词搜索（Google News 7 天窗口 + SEC 全文检索）、60 秒自动刷新 |
 | 财报站 | `/earnings` | 财报日历（按日期、市值/代码/EPS 排序，标盘前盘后）、EPS 实际 vs 预期、未来季度预期、三大报表（利润表 / 资产负债表 / 现金流） |
 | 量化研究 | `/research` | **自由标的池（搜索/输入代码随时增删，无数量上限，localStorage 持久化，按 8 只分批拉取；收益优先使用复权收盘价）**：因子表（共振分、动量 1M/3M/6M、年化波动、夏普、索提诺、最大回撤、回撤持续天数、胜率、Beta、年化 Alpha、区间收益，可排序、可逐只移除）、**因子说明**（27 个因子的含义 / 怎么读 / 参考区间 / 计算口径 + 「怎么看这张表」5 步 + 相关性矩阵阅读说明，点表头 i 直接定位高亮）、**相关性矩阵**（按共同交易日对齐、样本 ≥20 个交易日才计入、average-linkage 层次聚类 + 最优叶序排序、平均相关性用 Fisher z、分散度 / 有效配对覆盖度 / 最高最低相关对、悬停看共同交易日数、导出 CSV、逐行移除）、动量热力图、趋势结构（价>MA20 / 价>MA60 / 1M>0 / 6M>0 与共振分）、收益-风险象限、**等权组合 vs SPY**（净值曲线、年化 / 波动 / 夏普 / 回撤与分散化收益）、单只风险统计（含下行波动、卡玛、VaR/CVaR、偏度、峰度、跟踪误差、信息比率、上涨/下跌捕获、最长回撤与修复天数）、月度收益表、回撤水下图、60 日滚动相关性 |
 | 回测 | `/backtest` | **20 种策略可多选联动**（均线交叉 / EMA 交叉 / MACD 金叉 / PPO 金叉 / TRIX 金叉 / RSI 反转 / 随机指标 / 威廉 %R / CCI / BOLL 突破 / BOLL 均值回归 / 凯尔特纳 / 唐奇安（海龟）/ 价格站上均线 / 双动量 / 绝对动量 / ROC / ADX 趋势 / 连跌反转 / 量价突破 / 突破回踩），**每个策略悬停即显示「在做什么 / 优点 / 缺点」**（说明卡片固定高度，悬停与切换策略时列表不抖动），联动方式可选「任一信号 / 全部共振」；自定义**初始资金**；**回测区间 3月 / 6月 / 1年 / 5年 / 全部**，**K 线周期可选小时线 / 日线 / 周线 / 月线**（默认日线，按区间自动过滤数据不足的组合，年化与夏普按所选周期换算）；代码输入带搜索建议，**搜索过的代码自动进入「标的库」**（最近在前，最多 40 只；支持多分组归属、分组拖动排序与整组批量回测，**每只标的可设仓位百分比、不足 100% 自动显示现金并给出仓位加权贡献**，详见下文「回测标的库与组合回测」）；净值曲线左轴金额、右轴股价、底部时间轴，含渐变填充、初始资金参考线、买卖点标记与悬浮明细；12 项指标 + 逐笔交易（股数 / 盈亏 / 收益率 / 持有天数 / 出场原因） |
 | 机构持仓 | `/institutions` | **默认进入「调仓总览」Dashboard**（全部 30 位名人卡片（29 位 13F + 1 位国会披露）：**默认选中最新报告期，可切换最近 4 个季度**，每个季度选项标注已披露人数；头部显示已加载 / 已披露 / 净买入净卖出人数 / 合计净额；卡片展示所选季度净买入/净卖出、近 3 季迷你趋势、Top 加仓/减仓与数量，未披露该季的名人标注「本期未披露」并展示最新一期，不计入净额 / 人数 / Top 10；支持按净买入/净卖出筛选、按净额/名称排序，点击卡片直接进入详情；顶部另有跨机构 **加仓 / 减仓标的 Top 10**，按所选季度股数变动 × 季末价估算合计金额并显示参与机构数）；切到「名人 13F」标签（内置 30 位，含巴菲特 / 达利欧 / 索罗斯 / 西蒙斯 / 格里芬 / 德鲁肯米勒 / 霍华德·马克斯 / 张磊 / 段永平 / 李录等，支持按中英文名或基金名搜索）：左侧（移动端为横向滑动条）投资人列表，右侧投资人概览（总市值 / 持仓数 / 前十大集中度 / 报告期 / 提交日）、**前十大持仓可视化**（权重条）、**近期调仓**（最近 3 个季度对比上季 13F 的加仓 / 减仓 Top 10，含新建仓 / 清仓标签、加仓/减仓市值与近 3 季净买入/净卖出趋势）、**持仓明细**（按名称或 CUSIP 过滤、市值升/降序、占比条、股数/市值、较上季变动）；切到「按标的」可看机构持股比例、持仓变动统计、内部人买卖，带常用标的快捷切换与 400ms 防抖；**名人相关性**标签用最近 8 季 13F 反推的组合收益计算两两 Pearson 相关系数，提供相关性热力图、正/负相关 Top 5 与指标用法说明 |
 
-新增接口：`/api/news`、`/api/earnings/calendar`、`/api/earnings/detail`、`/api/batch-chart`、`/api/institutions/ownership`、`/api/institutions/13f`。
+接口说明：
 
 - 13F 详情 / 总览：`GET /api/institutions/13f?investor=berkshire`、`?summary=1`（总览用精简摘要，每季保留前 10 条调仓）；带 `&refresh=1` 会绕过服务端 6 小时缓存重新请求 SEC（前端「刷新 / 刷新全部」走这个参数）
 - 名人相关性：`GET /api/institutions/correlation?investor=berkshire&quarters=8`，同样支持 `&refresh=1`
 - 国会披露：`GET /api/institutions/13f?investor=pelosi`（同一个路由按 `source` 分流），返回 PTR 解析出的逐笔交易、按季度汇总与原始披露文件链接；`?summary=1` 只保留季度汇总与最近 4 份文件
-
 - 财报 / 机构持仓走 Nasdaq 公开接口；名人 13F 走 SEC EDGAR（`data.sec.gov` + Archives XML，服务端解析并缓存 6 小时，需自定义 User-Agent）
 - 量化研究 / 回测全部在浏览器本地计算（`lib/quant.ts`、`lib/research-factors.ts` 因子词典、`lib/backtest.ts`、`lib/backtest-frame.ts`）；研究页按 8 只一批走 `/api/batch-chart` 并按「区间 + 代码」缓存，回测行情按所选周期（小时 / 日 / 周 / 月）走同一个 `/api/chart` 缓存
 - 研究页收益优先使用**复权收盘价**（Yahoo `adjclose`），拆股 / 分红不会制造假收益；Nasdaq 兜底没有复权数据，退回原始收盘价（页面已注明）。回测仍按原始 OHLC 成交，不受影响
@@ -286,18 +451,7 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 - 同一份 13F 的同一 CUSIP 可能因不同申报主体（`otherManager`）拆成多条，服务端会按 CUSIP + 期权方向聚合成一条持仓，避免重复展示
 - 名人相关性 = 用相邻季度 13F 的「申报市值 ÷ 股数」反推个券价格变化，按上季市值加权得到组合季度收益，再算两两 Pearson 相关系数（最近 8 个季度）；只含美股多头，现金/债券/做空/非美持仓未体现，样本有限，相关性不代表因果
 
-### 国会披露（佩洛西 / STOCK Act PTR）
-
-国会成员**不提交 13F**，所以佩洛西没有 SEC 持仓申报，只有众议院 Clerk 的**定期交易报告（PTR）**：
-
-- 索引：`https://disclosures-clerk.house.gov/public_disc/financial-pdfs/{2026}FD.xml`（按姓名 + 选区筛出 `FilingType=P` 的申报）
-- 正文：`https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/{year}/{DocID}.pdf`（很多是加密 PDF，空口令即可打开）
-- 解析：`lib/congress.ts` 用 `unpdf`（pdfjs 的 serverless 封装）抽出带坐标的文本项，`lib/congress-parse.ts` 按行聚类 + 按表头 x 分列，再解析 `P / S / S (partial) / E` 交易、资产名、ticker、金额区间；资产名与金额折行、跨页续行、页间表头都会被拼接/跳过
-- 口径：金额是**披露档位**（如 `$50,001 - $100,000`），展示区间并额外用中值做排序与季度汇总；没有股数、没有持仓快照，所以持仓数 / 集中度 / 13F 净额、跨机构 Top 10、名人相关性**都不含国会成员**（`FUND_INVESTORS` 只保留 `source=13f`），避免两种口径混算
-- 缓存：索引与整份结果各缓存 6 小时，最多解析最近 6 份 PTR；扫描件（无文本层）会标记「解析失败」但不影响其它文件
-- 页面：总览卡片带「国会披露」徽标，详情页把「前十大持仓 / 持仓明细」换成**国会交易明细**（日期 / 类型 / 标的 / 资产 / 持有人 / 金额区间 + 原始 PTR 链接），「近期调仓」按交易日期所在季度汇总
-
-## 新闻聚合（`/news`）
+### 新闻聚合（`/news`）
 
 页面目标：**美国大公司每日突发消息** + **国际突发**，全部来自公开、免 Key 的接口，不依赖任何新闻 API 服务。
 
@@ -340,7 +494,7 @@ SEC 8-K 口径：
 
 维护提示：新增源只需在 `NEWS_SOURCES` 里加一条（`kind: "rss"` + `url` + `category` + `weight` + `limit`），无需改解析或前端；源站改版导致字段缺失时，该源会显示为失败而不影响其它源。
 
-### 标题与摘要翻译（跟随界面语言）
+#### 标题与摘要翻译（跟随界面语言）
 
 新闻正文来自英文源站，标题与摘要会在服务端翻译成当前界面语言（简体 / 繁體），英文界面保持原文。
 
@@ -359,7 +513,7 @@ SEC 8-K 口径：
 - 前端会显示翻译状态（已翻译 / 部分未翻译 / 翻译服务不可用），标题悬停可看英文原文
 - 本地实测：简体 / 繁體冷启动约 2–3 秒（含抓取 1.2s），标题覆盖约 99%；命中缓存后约 0.5 秒；英文界面不触发翻译
 
-## 回测标的库与组合回测
+### 回测标的库与组合回测
 
 回测页左侧的「标的库」把**最近回测**升级成可管理的列表：
 
@@ -377,7 +531,40 @@ SEC 8-K 口径：
 - 纯函数在 `lib/backtest-library.ts`（标的增删 / 分组 / 归属 / 仓位分配 / 过滤）与 `lib/backtest-batch.ts`（结果行 / 排序 / 仓位加权 / 分批 / 并发），均有单元测试
 - 左侧栏加宽到 360px（`lg`）/ 400px（`xl`），给仓位输入框留出空间
 
-## 市场全景（右栏）与三栏布局
+### 国会披露（佩洛西 / STOCK Act PTR）
+
+国会成员**不提交 13F**，所以佩洛西没有 SEC 持仓申报，只有众议院 Clerk 的**定期交易报告（PTR）**：
+
+- 索引：`https://disclosures-clerk.house.gov/public_disc/financial-pdfs/{2026}FD.xml`（按姓名 + 选区筛出 `FilingType=P` 的申报）
+- 正文：`https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/{year}/{DocID}.pdf`（很多是加密 PDF，空口令即可打开）
+- 解析：`lib/congress.ts` 用 `unpdf`（pdfjs 的 serverless 封装）抽出带坐标的文本项，`lib/congress-parse.ts` 按行聚类 + 按表头 x 分列，再解析 `P / S / S (partial) / E` 交易、资产名、ticker、金额区间；资产名与金额折行、跨页续行、页间表头都会被拼接/跳过
+- 口径：金额是**披露档位**（如 `$50,001 - $100,000`），展示区间并额外用中值做排序与季度汇总；没有股数、没有持仓快照，所以持仓数 / 集中度 / 13F 净额、跨机构 Top 10、名人相关性**都不含国会成员**（`FUND_INVESTORS` 只保留 `source=13f`），避免两种口径混算
+- 缓存：索引与整份结果各缓存 6 小时，最多解析最近 6 份 PTR；扫描件（无文本层）会标记「解析失败」但不影响其它文件
+- 页面：总览卡片带「国会披露」徽标，详情页把「前十大持仓 / 持仓明细」换成**国会交易明细**（日期 / 类型 / 标的 / 资产 / 持有人 / 金额区间 + 原始 PTR 链接），「近期调仓」按交易日期所在季度汇总
+
+## 界面、主题与多语言
+
+### 界面与主题
+
+顶部导航（桌面端）由「行情」下拉（配 AI Key 时多一个「AI 解读」）与五个功能页入口（新闻 / 财报站 / 量化研究 / 回测 / 机构持仓）组成，按 OpenRouter 风格：14px 中等字重 + 图标，hover 浅底 + 底部强调色下划线。**hover / 点击「行情」展开下拉**，包含：
+
+| 下拉项 | 跳转 | 说明 |
+| --- | --- | --- |
+| 个股行情 | `#chart` | 走势图与关键指标 |
+| 全球指数 | `#indices` | 美股 · 亚太 |
+| 自选股 | `#watchlist` | 分组与快速添加 |
+| 市场全景 | `#panorama` | 跨资产与板块热力 |
+
+点击下拉项会平滑滚动并收起菜单（沿用 `scrollToSectionWithRetry`，自动减去吸顶头部高度）。原「自选股 / 全景」两个顶层入口已移除。
+
+界面参考 [OpenRouter](https://openrouter.ai) 的设计语言：
+
+- **字体**：Roboto（UI）+ Roboto Mono（价格、涨跌幅、指标），自托管于 `public/fonts`，不依赖外部字体 CDN
+- **色板**：中性灰底 + 1px 细边框 + 靛紫 `#6366f1` 强调色（暗色模式为 `#818cf8`），涨跌沿用美股习惯（绿涨红跌）
+- **组件**：12px 圆角卡片、分段式周期切换、分隔线网格指标区、行式自选股列表
+- **亮 / 暗双主题**：默认跟随系统，右上角可手动切换，选择写入 `localStorage`；`app/layout.tsx` 中的首帧脚本避免主题闪烁
+
+### 响应式布局与移动端
 
 屏幕宽度自适应，尽量用满可视区（不再固定 1440 居中留白）：
 
@@ -389,8 +576,6 @@ SEC 8-K 口径：
 | <768px | 单列 + **底部标签栏**（行情 / 自选股 / 全景） |
 
 图表高度也随断点放大：手机 260px → 平板 340px → 桌面 440px → 大屏 480px（加了 MACD / RSI 副图时会自动再加高）。
-
-### 移动端 / 平板适配
 
 - **底部标签栏**（<768px）：行情 / 自选股 / 全景三个锚点，点击平滑滚动并高亮；已为 `env(safe-area-inset-bottom)` 留出 iOS 安全区（其中「行情」直达图表区 `#chart`）
 - **点击即看**：手机端在**自选股 / 指数条 / 板块热力 / 跨资产**里点任一标的，都会自动选中并平滑滚动到图表区；桌面端因为两/三栏同屏，不做跳转
@@ -407,269 +592,7 @@ SEC 8-K 口径：
   - 缩放按钮 **− / +** 放在图表上方的工具栏里（不再压住右侧价格刻度），图表下方有一行手势提示，文案会随语言切换
 - 平板（≥768px）即进入两栏布局，右栏（跨资产 / 板块热力）自动落到主内容下方
 
-
-| 模块 | 内容 | 数据来源 |
-| --- | --- | --- |
-| **跨资产** | VIX、美债 10 年（按百分比显示）、美元指数、黄金、原油 WTI、比特币，带迷你走势；**点击任意一行即切换为该标的走势**，选中行高亮 | Yahoo spark（一次批量）；Yahoo 不可用时黄金 / 原油退到 Sina，其余留 `--`。走势同样只有 Yahoo 提供，失败时图表下方会说明原因 |
-| **板块热力** | 11 个 SPDR 行业 ETF（XLK/XLC/XLY/XLP/XLF/XLV/XLI/XLE/XLB/XLU/XLRE），底色按涨跌幅深浅着色，点击切换为该标的 | Yahoo spark；不可用时退到 Nasdaq |
-| **恐惧贪婪指数** | CNN Business 的 0–100 情绪分数 + 五档档位（极度恐惧 / 恐惧 / 中性 / 贪婪 / 极度贪婪）、五段刻度条与指针、近 30 日走势、昨收 / 一周 / 一月 / 一年前对比 | CNN 公开 dataviz 接口（无需 Key），独立 `/api/fear-greed`（缓存 60s，旧值最多留 1 小时），前端 5 分钟轮询并跟随「自动刷新」开关；失败只影响本卡片 |
-
-- 板块 / 跨资产合并成一个 `/api/markets` 请求（17 个代码，30 秒刷新），失败时右栏显示「点击重试」，不影响主行情；恐惧贪婪指数单独请求（5 分钟轮询，共用行情页的「自动刷新」开关），任何一边失败都不会拖垮另一边
-- 配色用 `color-mix(in srgb, var(--positive|--negative) N%, transparent)`，深浅随涨跌幅线性变化（±3% 封顶）
-
-## 技术面摘要
-
-图表下方常驻一张「技术面」卡片，**不需要手动添加指标**，参数固定（MA5/20/60、RSI14、BOLL20、ATR14）：
-
-- 顶部：结论徽标（偏多 / 中性 / 偏空）+ 分值（−100 ~ +100）+ 一条以 0 为中点的条形
-- 明细：均线排列、RSI 状态、BOLL 位置（含带宽）、量比（对比 20 日均量）、ATR 波动率、距 52 周高/低、连涨连跌
-- 与图表指标的区别：图表指标是逐点数值（要自己判读），摘要给的是**结论**，且包含指标菜单里没有的 ATR、量比、连涨天数、52 周位置
-- 数据点不足 20 根时提示「切换更长周期」，切周期会自动重算
-- 计算在 `lib/technical.ts`（复用 `lib/indicators.ts` 的 sma / rsi / bollinger），零额外请求
-
-## 全球指数概览
-
-页面顶部的宽卡片区域，一次展示 10 个指标（数据来自 `/api/indices`，30 秒刷新，与自选股请求完全独立）：
-
-| 分组 | 指标 | 代码 |
-| --- | --- | --- |
-| 美股 | 标普 500 / 纳斯达克 100 / 道琼斯 30 / 罗素 2000 | `SPY` / `QQQ` / `DIA` / `IWM` |
-| 亚太 | 恒生指数 / 上证指数 / 沪深 300 / 日经 225 / 韩国综合 / 新加坡 STI | `^HSI` / `000001.SS` / `000300.SS` / `^N225` / `^KS11` / `^STI` |
-
-每张卡片包含：中文名 + 代码、现价、涨跌幅、当日迷你走势，底部还有一条随涨跌幅伸缩的彩色条；有数据就会显示，拿不到则显示 `--`（不影响其它卡片）。点击卡片即可把该指标切为当前标的查看走势。
-
-### 数据源与兜底
-
-```
-/api/indices ──▶ Yahoo spark（一次拿全部 10 个，含迷你走势）
-                   │ 429 / 5xx / 漏数据
-                   ├─▶ 美股 4 个：Nasdaq info（按 ETF assetclass，瞬时错误自动重试一次）
-                   └─▶ 亚太 + 美股兜底：Sina 快照（gb_spy / int_hangseng / sh000001 …）
-```
-
-- **DIA 曾长期刷不出来**：旧实现把指数混在自选股的批量请求里，Nasdaq 对部分 ETF 返回 `Error while calling vendor` 时该卡片就一直是空的，只有点击（触发图表请求）才会补上。现在指数走独立接口，并且有 Nasdaq → Sina 两级兜底，DIA 稳定有数据。
-- `lib/sina.ts` 把新浪返回的 GBK 文本解析成统一 `Quote`（美股 `gb_*`、全球指数 `int_*`、A 股指数 `sh*` 三种字段格式），时间从北京时间转 ISO。
-- Sina 只用于兜底 **恒生 / 上证 / 沪深 300 / 美股 4 个 ETF**（与 Yahoo 点位完全一致）；KOSPI、STI、日经只有 Yahoo 能提供，Yahoo 不可用时这几张卡片显示 `--`。
-- 特别说明：Sina 的 `int_nikkei` 长期停在旧值（与 Yahoo `^N225` 相差约 30%），因此日经**不使用** Sina 兜底，宁可留空也不显示错误点位。
-- 所有 Yahoo 请求共用一个并发闸门（最多 2 并发 + 150ms 间隔），避免一次页面加载的突发请求触发 429。
-
-## 自选股面板
-
-左侧自选股列表在桌面端是 sticky 侧栏，内容超出可视高度时**在列表内部滚动**（表头与页脚固定，滚动条为细样式 `scroll-thin`）。
-
-- **上限 50 只**：达到上限后搜索添加会弹出「自选股已满」提示（不再静默丢弃），标题旁的数量徽标会变成 `50/50` 并高亮；移除一只即可继续添加
-- **分段请求**：自选股超过 25 只时，前端把 `/api/quotes` 拆成多段并发请求，某一段失败不影响其它段的数据展示，缺失的代码 1.2 秒后单独补拉
-- **拖动排序**：按住任意标的上下拖动即可调整顺序（移动超过 6px 才算拖动，不影响单击切换标的）；拖动时源项半透明、目标位置高亮，松手后立即生效并写入 localStorage
-- **行内快速添加**：标题栏「＋」展开输入框，填代码或公司名时**实时显示候选**（代码 / 公司名 / 交易所 · 类型）：
-  - 候选里会标出**是否已在自选股**以及**所属分组**（如 `已在 · 科技`），新标的显示「加入」，避免重复添加
-  - 点候选或 ↓↑ + 回车即可按当前选中的分组加入；直接输入合法代码回车仍可强制添加
-  - 候选 = `/api/search` 结果 + **本地内置清单**（常见美股 / 指数 / 板块，含中文别名）合并去重；即使搜索接口超时或限流，输入 `AAPL`、`苹果`、`恒生` 也能立刻看到结果
-  - 搜索请求 8 秒超时会中断并提示「搜索超时」，不会一直卡在「搜索中…」；接口报错时提示「搜索接口暂时不可用」，仍可直接回车添加
-- **标签分组**：标题栏「分组」新建分类（最多 12 个、名称 ≤ 12 字），点行内代码旁的标签把标的归类；分组标题可折叠、重命名、删除（删除后标的回到「未分组」不会丢）；**把标的拖到别的分组的行上会同时换组并调整位置**，拖到分组标题则归入该组末尾；「按涨跌幅排序」在每个分组内部生效
-- 左栏底部的「分组表现」会按分组统计平均涨跌幅与成员数量（只统计有报价的标的）
-- 分组在桌面端展示（移动端列表仍是横向滚动，但标签照常显示）。分组与归属分别存在 `data-insider:watchlist-groups:v1` / `data-insider:watchlist-group-map:v1`
-- **按涨跌幅排序**：表头的「涨跌幅 ↕」按钮循环切换 `手动 → 涨跌幅降序 ↓ → 涨跌幅升序 ↑ → 手动`，没有报价的标的始终排在最后；排序状态也持久化
-- 在自动排序状态下拖动任意标的，会把当前展示顺序**固化**为新的手动顺序并退出自动排序，避免「刚排好又被刷新打乱」
-- 拖动期间冻结列表顺序（轮询刷新不会让列表在指针下跳动）；触摸设备保留原生滚动，不做拖拽
-- 相关逻辑在 `lib/watchlist.ts`（`sortWatchlist` / `moveItem` / `dropIndexAt`），纯函数便于测试
-
-## K 线（蜡烛图）切换
-
-图表工具栏最左侧是「折线 / K线」二选一：折线模式保留渐变面积图，K 线模式按 OHLC 绘制实体 + 影线（收盘 ≥ 开盘为绿，反之为红）。
-
-- 蜡烛几何由 `lib/chart.ts` 的 `buildCandles()` 计算，实体宽度按点密度自适应（1–14px），十字线与悬浮明细在两种模式下都可用
-- 悬浮明细头部按当前数据点显示涨跌幅徽标（红/绿 + 方向箭头），价格旁边显示涨跌额；基准是**上一根收盘价**，分时首根用昨收、其它周期首根用当根开盘价（`lib/chart.ts:barChange()`）
-- 缺少 OHLC 的分钟级数据点会用收盘价兜底，不会出现空洞；价格轴自动把当根最高 / 最低价纳入区间
-- 选择结果写入 `localStorage`（`data-insider:chart-mode:v1`），刷新后保持
-
-## 图表缩放与平移
-
-任意周期都可以缩放 / 平移：
-
-| 操作 | 效果 |
-| --- | --- |
-| **滚轮向上 / 向下** | 以鼠标指针为锚点放大 / 缩小（可视 12 根为下限） |
-| **按住图表左右拖拽** | 平移视窗（拖动时光标变抓手，拖拽期间不弹悬浮明细） |
-| **Shift + 滚轮** | 平移（跨度不变） |
-| **移动端双指捏合** | 捏合中心为锚点缩放（`touch-action: none`，避免和页面手势打架） |
-| **双击图表** 或右上角「重置」 | 复位到全量 |
-
-- 放大时右上角显示**当前可视区间 + 根数**（如 `08-01 ~ 09-15 · 24/60`）
-- 缩放只改变可视下标区间并重新计算几何（不是 viewBox 拉伸），线宽、字号不会变形
-- 叠加指标（BOLL）、副图（MACD / RSI）、成交量、提醒线、盘前盘后阴影、悬浮明细的指标数值都按同一窗口切片
-- 换周期 / 换间隔 / 换标的会自动复位；数据点少于 24 根时不启用缩放
-- 视窗变化会清掉旧的悬浮状态，避免下标越界（早期版本的崩溃点）
-- 拖拽加固：鼠标按下会 `preventDefault` + 容器 `select-none`（避免第二次拖拽变成「拖动选中的文字」）；`pointerup / pointercancel` 同时在 `window` 上监听，拖到图表外松手也能正确收尾；鼠标按下时会清掉残留的鼠标指针，捏合只认 **两个 touch/pen 指针**，不会被误判
-
-## 价格提醒
-
-图表工具栏的「提醒」按钮打开当前标的的提醒面板：
-
-- 选择「涨到 / 跌破」+ 目标价即可新增（默认填入现价），提醒以虚线画在主图上
-- 轮询拿到新报价时比较「上一次观察状态」和当前状态，**只在不满足 → 满足的瞬间触发一次**，避免打开页面就误报
-- 触发后右下角弹出 toast，并在已授权时发送浏览器通知；面板里显示「已触发」的时间和现价，点「重开」可重新生效
-- 全部提醒（含触发状态）保存在 `data-insider:alerts:v1`，纯前端实现，不新增接口请求
-
-## 基本面数据
-
-图表下方的「基本面」卡片展示市值、市盈率（TTM）、预期市盈率、EPS（TTM）、股息率、Beta、平均成交量、1 年目标价，以及带现价游标的 52 周区间条。
-
-- 数据来自 `/api/fundamentals`：优先 Yahoo `quoteSummary`（需要 crumb，服务端自动完成 A3 Cookie 握手并缓存 30 分钟）
-- Yahoo 不可用时退回 Nasdaq `/quote/{symbol}/summary` + `/dividends`（拿到市值、PE、股息率、52 周区间等）；该接口没有原生 EPS 字段，会用「现价 ÷ 市盈率」等价推算，并在数值后标 `*`
-- 结果按代码缓存 10 分钟，切换标的时才重新请求
-
-
-
-本项目使用 **`@opennextjs/cloudflare`（OpenNext 适配器）** 部署为 Worker + Static Assets，不是 Cloudflare Pages / `next-on-pages`，**不需要**把 API 路由改成 Edge Runtime。
-
-仓库中已包含：
-
-- `wrangler.jsonc`：Worker 入口 `.open-next/worker.js`、`nodejs_compat`、静态资源 `ASSETS` 绑定
-- `open-next.config.ts`：OpenNext 构建配置（当前无 ISR，默认配置即可）
-- `public/_headers`：`/_next/static/*` 与 `/fonts/*` 长缓存
-- `package.json` 脚本：`build:cf` / `preview:cf` / `deploy:cf` / `upload:cf`
-
-### Workers Builds 面板怎么填
-
-| 字段 | 填写 |
-| --- | --- |
-| Build command | `npm run build:cf`（必须是这个，否则 deploy 阶段必挂） |
-| Deploy command | `npx wrangler deploy` |
-| Preview command | `npx wrangler preview` |
-
-> ⚠️ 默认的 `npm run build` **不对**：它只执行 `next build`，产出 `.next`，不会生成 Cloudflare 需要的 `.open-next/worker.js`，随后的 `wrangler deploy` 会失败。必须改用 `npm run build:cf`（内部会先跑 `next build`，再执行 OpenNext 转换）。Deploy 阶段报 `Could not find compiled Open Next config` 就是踩了这个坑，排查步骤见 [常见问题（FAQ）](#常见问题faq)。
->
-> `npx wrangler preview` 是 Wrangler 4 的有效命令（open beta），用于非生产分支创建 Preview URL；如果想生成 Version URL，可改成 `npx wrangler versions upload`。
->
-> **Preview 部署必须有 `previews` 块**：Worker 开了 Observability + Preview URL 时，Workers Builds 会要求 `wrangler.jsonc` 里显式声明 `previews.observability`，否则会在部署前直接失败并提示 “Your Wrangler configuration is missing a `previews` block”。仓库已内置该块（采样率 1、invocation logs 持久化、traces 关闭），本地可用 `npx wrangler deploy --dry-run` 提前校验。如果不希望 PR 触发预览部署，可把 Workers Builds 的 Preview command 清空（或关掉「非生产分支预览部署」），PR 就只构建、不部署。
->
-> **`wrangler preview` 会把 `_headers` 当 Worker 模块上传**：`public/_headers` 会被 OpenNext 复制进 `.open-next/assets`，而 `wrangler preview`（open beta）把它当模块上传，Previews API 会返回 `[code: 10021]`，导致非生产分支的预览构建**每次**都在 deploy 阶段失败（生产 `wrangler deploy` 不受影响）。`npm run build:cf` 末尾的 `scripts/cf-preview-assets.mjs` 会在预览分支自动移除该文件；细节与备选方案见 [常见问题（FAQ）](#常见问题faq)。
-
-
-
-### 环境变量
-
-在 Worker 的 **Settings → Variables and Secrets** 添加（仅运行时需要，构建阶段不需要）：
-
-| 变量 | 类型 | 说明 |
-| --- | --- | --- |
-| `PERPLEXITY_API_KEY` | Secret | 可选，启用 AI 解读与兜底报价 |
-| `PERPLEXITY_MODEL` | Text | 可选，默认 `sonar` |
-| `NEWS_TRANSLATE_PROVIDER` | Text | 可选，新闻翻译渠道：`google`（默认）/ `mymemory` / `llm` / `off` |
-
-### 本地与命令行
-
-```bash
-cp .dev.vars.example .dev.vars   # 填入 PERPLEXITY_API_KEY（可留空）
-npm run preview:cf               # 构建并在本地 Workers 运行时预览
-npm run deploy:cf                # 构建并直接部署（需 wrangler login 或 CLOUDFLARE_API_TOKEN）
-```
-
-### 注意事项
-
-- 建议使用 **Workers Paid** 计划：免费套餐单请求 10ms CPU，`MAX` 周期解析较大的 JSON 时可能超限；付费为 30s。
-- `lib/cache.ts` 是 per-isolate 内存缓存，Workers 上实例更多，命中率低于单实例 Node；如需跨实例缓存，可按 OpenNext 文档接 R2 incremental cache。
-- 云厂商出口 IP 可能被 Yahoo / Nasdaq 限流。部署后先访问 `/api/quotes?symbols=AAPL` 验证；若两个源都被封，建议在 `lib/market.ts` 再接入一个带 Key 的数据源（Finnhub / Twelve Data / Polygon）作为第三层兜底。
-- Workers 免费计划子请求上限 50/请求，本项目正常情况 ≤ 12 个。
-
-## 部署到 Vercel
-
-1. 将仓库导入 Vercel，框架会自动识别为 Next.js；
-2. 在 Project Settings → Environment Variables 添加 `PERPLEXITY_API_KEY`（可选）；
-3. Deploy。
-
-也可以部署到任何支持 Node.js 20+ 的平台（需 Node Runtime；Cloudflare Workers 请使用上面的 OpenNext 方案）。
-
-## 目录结构
-
-```
-app/
-  page.tsx              页面入口
-  layout.tsx            全局布局 / 元信息
-  globals.css           Tailwind v4 主题与动效
-  news/page.tsx         新闻聚合页（美国大公司 + 国际 + SEC 8-K）
-  api/
-    quotes/route.ts     批量报价
-    chart/route.ts      周期走势
-    news/route.ts       新闻聚合（RSS / Atom + SEC 全文检索）
-    search/route.ts     代码搜索
-    fundamentals/route.ts 基本面（市值 / 估值 / 分红）
-    insight/route.ts    AI 解读（provider 可切换）
-    config/route.ts     功能开关探测
-    fear-greed/route.ts CNN 恐惧贪婪指数
-components/
-  Dashboard.tsx         主面板（状态、轮询、自选股、导航）
-  PriceChart.tsx        SVG 走势图（折线 / K 线）
-  Sparkline.tsx         迷你走势
-  SearchBox.tsx         搜索下拉
-  InsightPanel.tsx      AI 解读卡片
-  IndicatorControls.tsx 指标添加 / 参数设置
-  IntervalSelect.tsx     K 线间隔下拉
-  IndexOverview.tsx     全球指数概览（美股 + 亚太，10 张卡片）
-  SessionBadge.tsx      交易时段徽标（盘前 / 交易中 / 盘后 / 夜盘）
-  GroupPicker.tsx       自选股分组选择器（行内弹层）
-  SectorHeatmap.tsx     板块热力图
-  CrossAssetPanel.tsx   跨资产面板
-  FearGreedCard.tsx     恐惧贪婪指数（CNN Business）
-  TechnicalSummaryCard.tsx 技术面摘要卡片
-  GroupSummary.tsx      分组表现（左栏底部）
-  PriceAlerts.tsx       价格提醒弹层
-  AlertToasts.tsx       提醒 toast
-  FundamentalsCard.tsx  基本面卡片
-  ThemeToggle.tsx       亮/暗主题切换
-  news/
-    NewsDashboard.tsx   新闻页（分类 / 搜索 / 自动刷新 / 布局）
-    NewsFeed.tsx        新闻流（按美东日期分组 + 卡片）
-    NewsAside.tsx       SEC 8-K 快讯 / 热门标的 / 源状态
-  backtest/
-    BacktestDashboard.tsx 回测页（状态 / 参数 / 快照对比）
-    SymbolPicker.tsx      代码输入 + 搜索建议
-    SymbolLibrary.tsx     回测标的库（最近回测 / 分组 / 整组回测）
-    BatchResults.tsx      组合回测结果表（排序 / 点行切换）
-    StrategyPicker.tsx    策略多选与说明
-    EquityChart.tsx       净值曲线
-    DrawdownChart.tsx     回撤水下图
-lib/
-  types.ts              共享类型 + 周期配置
-  chart.ts              K 线几何计算
-  alerts.ts             价格提醒（穿越判定 / 校验 / 持久化）
-  watchlist.ts          自选股排序 / 拖拽移动 / 落点计算
-  backtest-library.ts   回测标的库（最近回测 / 自定义分组 / 归属 / 仓位分配）
-  backtest-batch.ts     组合回测结果行 / 排序 / 仓位加权 / 分批与并发控制
-  index-groups.ts       全球指数定义（代码 / 中文名 / 货币）
-  markets.ts            板块热力 + 跨资产（右栏）数据编排
-  fear-greed.ts         CNN 恐惧贪婪指数解析 / 分档（纯函数，客户端安全）
-  news-sources.ts       新闻源 / 公司别名 / 8-K 事项词典（纯常量）
-  news-parse.ts          新闻解析 / 分类 / 去重 / 评分 / SEC 8-K 解析（纯函数）
-  news-translate.ts      新闻标题 / 摘要翻译（Google / MyMemory / LLM + 缓存）
-  news.ts                新闻编排：并发抓取 + 缓存 + 搜索 + 本地化
-  cnn.ts                CNN 恐惧贪婪指数适配器（取数 + 缓存）
-  congress.ts           国会披露（众议院 Clerk PTR）取数 + PDF 文本抽取
-  congress-parse.ts     国会 PTR 表格解析 / 索引解析 / 季度聚合（纯函数）
-  technical.ts          技术面摘要计算（均线 / RSI / BOLL / 量比 / ATR / 连涨）
-  indices.ts            指数编排（Yahoo → Nasdaq / Sina 兜底）
-  sina.ts               新浪财经指数与美股 ETF 兜底适配器
-  quote.ts              涨跌口径归一化 + 美东时间解析
-  session.ts            交易时段识别（盘前 / 盘后 / 夜盘）与文案
-  yahoo-auth.ts         Yahoo crumb 授权（基本面 / 盘前盘后共用）
-  fundamentals.ts       基本面数据编排（Yahoo crumb + Nasdaq 兜底）
-  indicators.ts         MACD / RSI / BOLL 计算与校验
-  yahoo.ts              Yahoo Finance 适配器
-  nasdaq.ts             Nasdaq 兜底适配器
-  llm.ts                大模型接入层（Perplexity + OpenAI 兼容）
-  ai.ts                 AI 业务层：AI 解读 / 兜底报价
-  market.ts             数据源编排 + 冷却
-  cache.ts              LRU 缓存 / 去重 / SWR
-  format.ts             数字与时间格式化
-  http.ts               路由公共工具
-public/
-  fonts/                自托管 Roboto / Roboto Mono
-  _headers              Cloudflare 静态资源缓存规则
-wrangler.jsonc          Cloudflare Worker 配置（OpenNext）
-open-next.config.ts     OpenNext 适配器配置
-```
-
-## 多语言（简体 / 繁體 / English）
+### 多语言（简体 / 繁體 / English）
 
 头部右侧的地球按钮可切换语言，三个选项：
 
@@ -685,7 +608,99 @@ open-next.config.ts     OpenNext 适配器配置
 - 当前已覆盖：导航 / 页面标题、自选股面板（含分组、添加框、搜索建议）、图表工具栏与坐标悬浮、全球指数、板块热力、跨资产、技术面、基本面、价格提醒、搜索框、页脚等主要文案
 - 前端界面文案已 100% 接入（`npm run check:i18n` 可验证）；服务端返回的错误文本目前仍是中文，前端按错误码展示时会保留原文
 
-### 约定（新增功能必须遵守）
+## 部署
+
+### Cloudflare Workers（OpenNext）
+
+本项目使用 **`@opennextjs/cloudflare`（OpenNext 适配器）** 部署为 Worker + Static Assets，不是 Cloudflare Pages / `next-on-pages`，**不需要**把 API 路由改成 Edge Runtime。
+
+仓库中已包含：
+
+- `wrangler.jsonc`：Worker 入口 `.open-next/worker.js`、`nodejs_compat`、静态资源 `ASSETS` 绑定
+- `open-next.config.ts`：OpenNext 构建配置（当前无 ISR，默认配置即可）
+- `public/_headers`：`/_next/static/*` 与 `/fonts/*` 长缓存
+- `package.json` 脚本：`build:cf` / `preview:cf` / `deploy:cf` / `upload:cf`
+
+#### Workers Builds 面板怎么填
+
+| 字段 | 填写 |
+| --- | --- |
+| Build command | `npm run build:cf`（必须是这个，否则 deploy 阶段必挂） |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler preview` |
+
+> ⚠️ Build command 必须是 `npm run build:cf`（`npm run build` 只产 `.next`）。OpenNext 产物缺失、预览 `_headers` 报错、`previews` 块缺失等排查见 [常见问题（FAQ）](#常见问题faq)。
+
+#### Cloudflare 环境变量
+
+在 Worker 的 **Settings → Variables and Secrets** 添加（仅运行时需要，构建阶段不需要）：
+
+| 变量 | 类型 | 说明 |
+| --- | --- | --- |
+| `LLM_API_KEY` | Secret | 可选，通用大模型 Key（对所有 provider 生效） |
+| `LLM_PROVIDER` | Text | 可选，AI 解读 provider：`perplexity`（默认）/ `deepseek` / `custom` |
+| `LLM_MODEL` | Text | 可选，AI 解读模型，默认 `sonar` |
+| `LLM_BASE_URL` | Text | 可选，OpenAI 兼容地址；`custom` 必填 |
+| `PERPLEXITY_API_KEY` | Secret | 可选，Perplexity 专用 Key |
+| `DEEPSEEK_API_KEY` | Secret | 可选，DeepSeek 专用 Key |
+| `CUSTOM_LLM_API_KEY` | Secret | 可选，自定义 OpenAI 兼容服务 Key |
+| `QUOTE_LLM_PROVIDER` | Text | 可选，报价兜底 provider，默认 `deepseek` |
+| `QUOTE_LLM_MODEL` | Text | 可选，报价兜底模型，默认 `deepseek-flash` |
+| `QUOTE_LLM_BASE_URL` | Text | 可选，报价兜底地址 |
+| `NEWS_TRANSLATE_PROVIDER` | Text | 可选，新闻翻译渠道：`google`（默认）/ `mymemory` / `llm` / `off` |
+
+#### 本地与命令行
+
+```bash
+cp .dev.vars.example .dev.vars   # 填入 PERPLEXITY_API_KEY（可留空）
+npm run preview:cf               # 构建并在本地 Workers 运行时预览
+npm run deploy:cf                # 构建并直接部署（需 wrangler login 或 CLOUDFLARE_API_TOKEN）
+```
+
+#### 注意事项
+
+- 建议使用 **Workers Paid** 计划：免费套餐单请求 10ms CPU，`MAX` 周期解析较大的 JSON 时可能超限；付费为 30s。
+- `lib/cache.ts` 是 per-isolate 内存缓存，Workers 上实例更多，命中率低于单实例 Node；如需跨实例缓存，可按 OpenNext 文档接 R2 incremental cache。
+- 云厂商出口 IP 可能被 Yahoo / Nasdaq 限流。部署后先访问 `/api/quotes?symbols=AAPL` 验证；若两个源都被封，建议在 `lib/market.ts` 再接入一个带 Key 的数据源（Finnhub / Twelve Data / Polygon）作为第三层兜底。
+- Workers 免费计划子请求上限 50/请求，本项目正常情况 ≤ 12 个。
+
+### 部署后确认新版本真的生效
+
+- Workers Builds 的 check run 变 `completed / success` 后，边缘还有 30–60 秒传播与缓存，别立刻下结论。
+- 用一个**只有新版本才有的探针**判断，并加随机 query 绕缓存：
+
+  ```powershell
+  Invoke-WebRequest -UseBasicParsing "https://data-insider.yuhaitao521ok.workers.dev/api/fear-greed?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+  ```
+
+  本次探针是响应头 `X-Data-Source: cnn`；首页 SSR HTML 只能证明组件存在，不能证明版本（数据区是客户端加载的）。
+
+- 构建命令必须是 `npm run build:cf`；`npm run build` 只产 `.next`，随后的 `wrangler deploy` 会报 `Could not find compiled Open Next config`。
+
+### Vercel / 其他平台
+
+1. 将仓库导入 Vercel，框架会自动识别为 Next.js；
+2. 在 Project Settings → Environment Variables 添加 `PERPLEXITY_API_KEY`（可选）；
+3. Deploy。
+
+也可以部署到任何支持 Node.js 20+ 的平台（需 Node Runtime；Cloudflare Workers 请使用上面的 OpenNext 方案）。
+
+## 开发指南
+
+### 本地怎么跑完整校验（提交前）
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm test            # esbuild 打包 tests/*.test.ts + node --test
+npm run check:i18n  # 三语覆盖检查
+npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
+```
+
+### 代码约定
+
+以下约定适用于所有新增功能与改动（AI 助手同样遵守）：
+
+#### 多语言文案
 
 **任何新功能、新面板、新提示都必须同时提供 简体 / 繁體 / English 三套文案**：
 
@@ -694,6 +709,18 @@ open-next.config.ts     OpenNext 适配器配置
 - 来自配置/数据的标签（周期、间隔、指标名、板块与指数名、交易时段）在渲染处包一层 `t()`
 - 提交前运行 `npm test`（单元测试：AI 解析 / 回测引擎 / 21 个策略的边界健壮性 / 指标层异常周期 / 13F 解析等）与 `npm run check:i18n`，要求 **0 缺失 + 覆盖率 100%**；CI 可用 `npm run check:i18n -- --strict`（有缺失直接失败）
 - 这条约定同时写在 `.github/copilot-instructions.md` 里，后续开发（包括 AI 助手）会默认遵守
+
+#### 恐惧贪婪指数（CNN）
+
+- `lib/fear-greed.ts` 只放纯函数 / 类型（客户端会 import）；**不要**在里面 import fetch / `cached`，取数放 `lib/cnn.ts`，否则服务端代码会被打进客户端 bundle。
+- CNN 的 `fear_and_greed_historical.data` 盘中会给多个点：按天去重（保留最后一个），并以最新点回溯 30 天，不能简单 `slice(-30)`（30 个自然日通常只有 21 个交易日）。
+- 轮询 5 分钟即可，并且要跟随行情页的「自动刷新」开关；固定 60 秒既浪费又违背「可一键暂停」。
+- 展示用 1 位小数，指针位置 `clamp(0,100)`；`NaN` 归档「中性」，不要当作极度恐惧。
+- CNN 对缺少 UA / Referer 的请求返回 418；云端出口 IP 可能被地区风控，失败只影响这张卡片（卡片内重试），不要并入 `/api/markets`。
+
+#### 编辑与验证
+
+**分批编辑大文件后立刻 typecheck**：本次用多次 `editor` 替换重写组件时，第二次替换把三元的 `) : (` 一起删掉，直接报 `TS2657 / TS1005`。分批改 JSX / TSX 时：**每次写完先 `npm run typecheck`**，不要攒到最后。
 
 ### 协作流程（每次改动必须遵守）
 
@@ -714,11 +741,7 @@ open-next.config.ts     OpenNext 适配器配置
 - 需要平台后台操作（Cloudflare Dashboard 构建命令、Vercel 设置、DNS、Secrets、账单）
 - 本地闸门多次修复仍不通过
 
-## 踩坑记录（Git · Windows 终端 · 部署）
-
-> 下面都是实际踩过的坑，开工 / 合并 / 部署前扫一眼，能少返工。
-
-### Git 与协作
+### Git 与分支
 
 1. **开工前先同步，别在旧 main 上写代码**
 
@@ -790,52 +813,66 @@ open-next.config.ts     OpenNext 适配器配置
   gh pr create ... --body-file $path
   ```
 
-### 部署后确认新版本真的生效
+## 常见问题（FAQ）
 
-- Workers Builds 的 check run 变 `completed / success` 后，边缘还有 30–60 秒传播与缓存，别立刻下结论。
-- 用一个**只有新版本才有的探针**判断，并加随机 query 绕缓存：
+> 部署与使用中最常遇到的问题；实现约定见 [开发指南](#开发指南)。
 
-  ```powershell
-  Invoke-WebRequest -UseBasicParsing "https://data-insider.yuhaitao521ok.workers.dev/api/fear-greed?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
-  ```
+### 🔴 Cloudflare 部署报 `Could not find compiled Open Next config, did you run the build command?`
 
-  本次探针是响应头 `X-Data-Source: cnn`；首页 SSR HTML 只能证明组件存在，不能证明版本（数据区是客户端加载的）。
+**现象**：Workers Builds 日志里 Build 步骤是 `Success`，但 Deploy 阶段（`npx wrangler deploy`）出现 `OpenNext project detected` 后立刻失败。
 
-- 构建命令必须是 `npm run build:cf`；`npm run build` 只产 `.next`，随后的 `wrangler deploy` 会报 `Could not find compiled Open Next config`。
+**原因**：`wrangler deploy` 检测到 OpenNext 项目会自动转调 `opennextjs-cloudflare deploy`，这条命令**只上传、不构建**，必须依赖 `.open-next/worker.js`、`.open-next/.build/open-next.config.edge.mjs` 这些产物。如果 Build command 设成了 `npm run build`（只跑 `next build`，只产 `.next`），产物不存在，就会报这个错。
 
-### 恐惧贪婪指数（CNN）的实现约定
+**解决**（Workers & Pages → `data-insider` → Settings → Build）：
 
-- `lib/fear-greed.ts` 只放纯函数 / 类型（客户端会 import）；**不要**在里面 import fetch / `cached`，取数放 `lib/cnn.ts`，否则服务端代码会被打进客户端 bundle。
-- CNN 的 `fear_and_greed_historical.data` 盘中会给多个点：按天去重（保留最后一个），并以最新点回溯 30 天，不能简单 `slice(-30)`（30 个自然日通常只有 21 个交易日）。
-- 轮询 5 分钟即可，并且要跟随行情页的「自动刷新」开关；固定 60 秒既浪费又违背「可一键暂停」。
-- 展示用 1 位小数，指针位置 `clamp(0,100)`；`NaN` 归档「中性」，不要当作极度恐惧。
-- CNN 对缺少 UA / Referer 的请求返回 418；云端出口 IP 可能被地区风控，失败只影响这张卡片（卡片内重试），不要并入 `/api/markets`。
+| 字段 | 必须填 |
+| --- | --- |
+| Build command | `npm run build:cf` |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler preview`（不想让 PR 部署预览就留空） |
 
-### 分批编辑大文件后立刻 typecheck
+保存后点 **Retry deployment**。成功的日志会长这样：`OpenNext build complete` → `Worker saved in .open-next/worker.js` → `Building list of assets...`。
 
-本次用多次 `editor` 替换重写组件时，第二次替换把三元的 `) : (` 一起删掉，直接报 `TS2657 / TS1005`。分批改 JSX / TSX 时：**每次写完先 `npm run typecheck`**，不要攒到最后。
+> 不想依赖 Build / Deploy 两步共享产物，也可以把 Deploy command 设成 `npm run deploy:cf`（内部自带一次 `opennextjs-cloudflare build`，代价是多构建约 1 分钟）。
+>
+> 本地自查：`mv .open-next/.build /tmp/x && npx wrangler deploy` 能 100% 复现；把目录挪回来就恢复（会继续走到提示需要 `CLOUDFLARE_API_TOKEN` 的那一步）。
 
-## 界面与主题
+### 🟥 PR / 非生产分支的 preview build 每次都在 deploy 阶段失败（`module with name '_headers' ...` / `[code: 10021]`）
 
-顶部导航（桌面端）由「行情」下拉（配 AI Key 时多一个「AI 解读」）与五个功能页入口（新闻 / 财报站 / 量化研究 / 回测 / 机构持仓）组成，按 OpenRouter 风格：14px 中等字重 + 图标，hover 浅底 + 底部强调色下划线。**hover / 点击「行情」展开下拉**，包含：
+**现象**：`main` 的生产构建是绿的，但每个 PR（非生产分支）的 `Workers Builds: data-insider` 预览构建都在 Build 成功后几秒内变成 failure，PR 上还会看到一个一直停在 `in_progress` 的同名 check（Cloudflare 的重复 check，不影响结论）—— 也就是「preview build 永远跑不完 / 每次都失败」。
 
-| 下拉项 | 跳转 | 说明 |
-| --- | --- | --- |
-| 个股行情 | `#chart` | 走势图与关键指标 |
-| 全球指数 | `#indices` | 美股 · 亚太 |
-| 自选股 | `#watchlist` | 分组与快速添加 |
-| 市场全景 | `#panorama` | 跨资产与板块热力 |
+**原因**：Workers Builds 的预览构建走 `npx wrangler preview`（Worker Previews，open beta）。这条命令会把静态资源目录里的 `_headers` / `_redirects` 当成 **Worker 模块**上传，Previews API 直接拒绝：
 
-点击下拉项会平滑滚动并收起菜单（沿用 `scrollToSectionWithRetry`，自动减去吸顶头部高度）。原「自选股 / 全景」两个顶层入口已移除。
+```
+✘ A request to the Cloudflare API (.../previews/<preview-name>/deployments) failed.
+  module with name '_headers' must have content type 'text/plain' [code: 10021]
+```
 
-**14px 中等字重 + 图标**，hover 时浅底圆角 + 底部强调色下划线（`scale-x-0 → 100` 过渡），点击「行情 / 自选股 / 全景」分别跳到图表、自选股、市场全景；页面顶部的「美股行情」大标题已移除（避免比导航字号还大）。
+生产部署走的是 `wrangler deploy`，这两个文件会放进 assets 配置，所以 `main` 从来不受影响 —— 这就是「只有 preview build 永远失败」的原因。本项目 `public/_headers`（`/_next/static/*`、`/fonts/*` 长缓存）正好会触发它；上游 issue：[workers-sdk#15791](https://github.com/cloudflare/workers-sdk/issues/15791)（修复 PR #16086 未合并，wrangler 4.152 / 4.162 都还是老行为）。
 
-界面参考 [OpenRouter](https://openrouter.ai) 的设计语言：
+**仓库已做的处理**：`npm run build:cf` 末尾会执行 `scripts/cf-preview-assets.mjs`。当它在 Workers Builds 里检测到 `WORKERS_CI_BRANCH` 不是生产分支（默认 `main`，可用 `PRODUCTION_BRANCH` 覆盖）时，从 `.open-next/assets` 移除 `_headers` / `_redirects`，预览请求里只剩 `worker.js`；生产分支与本地构建完全照旧，`public/_headers` 的长缓存头在生产仍然生效。
 
-- **字体**：Roboto（UI）+ Roboto Mono（价格、涨跌幅、指标），自托管于 `public/fonts`，不依赖外部字体 CDN
-- **色板**：中性灰底 + 1px 细边框 + 靛紫 `#6366f1` 强调色（暗色模式为 `#818cf8`），涨跌沿用美股习惯（绿涨红跌）
-- **组件**：12px 圆角卡片、分段式周期切换、分隔线网格指标区、行式自选股列表
-- **亮 / 暗双主题**：默认跟随系统，右上角可手动切换，选择写入 `localStorage`；`app/layout.tsx` 中的首帧脚本避免主题闪烁
+**如果仍然失败**（顺序执行，都不需要改代码）：
+1. 把 Workers Builds 的 **Preview command** 改成 `npx wrangler versions upload`：稳定命令，同样走 assets 配置，产出 Version URL（`<version>-data-insider.<subdomain>.workers.dev`）而不是 Preview URL。
+2. 在控制台完成 Worker Previews 的一次性开启：Workers & Pages → `data-insider` → Settings → Builds → 「Set up Worker Previews」，确认 Preview command 是 `npx wrangler preview`（老 Worker 没做过这一步时预览部署会被拒）。
+3. 不想要 PR 预览部署：清空 Preview command，PR 只构建、不部署，生产不受影响。
+
+### Cloudflare 在 PR / 非生产分支报 `Your Wrangler configuration is missing a previews block`
+
+Worker 开了 Observability + Preview URL 时，非生产分支走 Preview 部署（`npx wrangler preview`），要求 `wrangler.jsonc` 显式声明 `previews.observability`。仓库已内置该块；如果仍失败，可在 Workers Builds 里**清空 Preview command**（PR 只构建、不部署预览，生产不受影响），或把 Preview command 改成 `npx wrangler versions upload`。
+
+### `npm run build` 和 `npm run build:cf` 有什么区别？
+
+- `npm run build`：只跑 `next build`，产出 `.next`，**只适合本机 `npm start` / Vercel**
+- `npm run build:cf`：先 `next build`，再用 OpenNext 转成 Worker 结构（`.open-next/worker.js` + 静态资源），最后跑 `scripts/cf-preview-assets.mjs` 清理预览构建不需要的路由文件，**部署 Cloudflare 必须用这个**
+
+### 行情 / 指数空白或总是显示 Nasdaq 来源？
+
+Yahoo 可能限流或临时不可用，项目会自动降级到 Nasdaq（见「数据源与降级策略」）。部署到云上后先用 `/api/quotes?symbols=AAPL` 验证；两个源都被封时，建议在 `lib/market.ts` 再接一个带 Key 的数据源（Finnhub / Twelve Data / Polygon）作为第三层兜底。
+
+### 改了界面文案，繁体 / 英文没生效？
+
+所有界面文案都要走 `t("中文原文")` 并补到 `lib/i18n.ts` 的 `ZH_HANT` / `EN` 词典，漏词条会静默回退中文。提交前跑 `npm run check:i18n`（要求 0 缺失、覆盖率 100%）。完整约定见 [多语言](#多语言简体--繁體--english) 与 [代码约定](#代码约定)。
 
 ## 免责声明
 
