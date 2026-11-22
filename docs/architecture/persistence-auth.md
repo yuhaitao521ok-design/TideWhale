@@ -61,7 +61,7 @@ Cloudflare Worker（Next.js / OpenNext）
 
 访问约定：
 
-1. 浏览器只带 Cookie 调 Worker，不持有 Supabase `service_role`。
+1. 浏览器只带 Cookie 调 Worker，不持有 Supabase Secret key（原 `service_role`）。
 2. Worker 用 `@supabase/ssr` 读取用户 JWT，调用 PostgREST 时带 `Authorization`，RLS 生效。
 3. 定时任务/管理操作使用 service role，放在独立模块，`import "server-only"` 隔离。
 4. 所有用户数据表都带 `workspace_id` 或 `user_id`，服务端查询显式过滤，RLS 兜底。
@@ -254,15 +254,15 @@ Phase 0 不接入运行时，只写样例：
 ```bash
 AUTH_ENABLED=0                 # 0 = 保持现状；1 = Phase 1 打开登录入口
 SUPABASE_URL=                  # https://<ref>.supabase.co
-SUPABASE_ANON_KEY=             # 服务端 createServerClient 用
-SUPABASE_SERVICE_ROLE_KEY=     # 仅 jobs/admin；绝不下发浏览器
+SUPABASE_PUBLISHABLE_KEY=      # sb_publishable_...；服务端 createServerClient 用
+SUPABASE_SECRET_KEY=           # sb_secret_...；仅 jobs/admin，绝不下发浏览器
 SUPABASE_DB_URL=               # session pooler，本地迁移/备份用
 ```
 
 约定：
 
 - `AUTH_ENABLED=0` 时，所有现有页面、API、localStorage 行为不变。
-- `service_role` 只允许被 `lib/db/admin.ts`（Phase 1 新建）引用，并加 `import "server-only"`。
+- Secret key（原 `service_role`）只允许被 `lib/db/admin.ts`（Phase 1 新建）引用，并加 `import "server-only"`。
 - Worker 生产密钥用 `wrangler secret put`；本地放 `.env.local` / `.dev.vars`，不提交。
 
 ---
