@@ -2,7 +2,7 @@
 
 这份手册按顺序做即可。**不需要写代码**，全部在 Supabase / Google / Resend 后台点选。
 
-> 安全约定：`service_role` key、数据库密码、Google Client Secret、Resend API Key、`age` 私钥
+> 安全约定：`Secret key`、数据库密码、Google Client Secret、Resend API Key、`age` 私钥
 > **不要贴到聊天里**。需要我用的值，放到本地 `.env.local`（已被 gitignore）或 GitHub Secrets；
 > 只告诉我“配好了”即可。
 
@@ -11,7 +11,7 @@
 ## 0. 总览：你需要做的 6 件事
 
 1. 建 Supabase 项目（Tokyo / Free）。
-2. 复制 3 个值：Project URL、anon key、service_role key；再拿数据库连接串。
+2. 复制 Project URL、Publishable key、Secret key；再拿数据库连接串。
 3. 配 Auth：Site URL、Redirect URLs、Email、Google。
 4. 配 Resend SMTP（不然朋友收不到验证/重置邮件）。
 5. 用 Supabase CLI 把 `supabase/migrations/` 推到云上。
@@ -37,19 +37,30 @@
 
 ## 2. 复制连接信息
 
-### 2.1 API keys
+### 2.1 先认识新版 API Keys
 
-路径：**Project Settings → API**（或 Data API）
+Supabase 正在弃用 `anon` / `service_role`（计划 2026 年底），新项目只显示：
 
-| 名称 | 用途 | 是否敏感 |
-| --- | --- | --- |
-| Project URL | `SUPABASE_URL` | 否 |
-| `anon` / publishable key | 服务端 `createServerClient` | 较低（仍不要公开滥用） |
-| `service_role` / secret key | jobs / 管理操作 | **高度敏感** |
+| 控制台名称 | 前缀 | 用途 | 环境变量 |
+| --- | --- | --- | --- |
+| **Publishable key** | `sb_publishable_...` | 浏览器 / 客户端可用，受 RLS 限制 | `SUPABASE_PUBLISHABLE_KEY` |
+| **Secret keys** | `sb_secret_...` | 服务端 / jobs，**绕过 RLS** | `SUPABASE_SECRET_KEY` |
+| **JWT Keys** | — | Auth 签发 / 校验用户 JWT；第一期不用改 | — |
+| Legacy API keys | `anon` / `service_role` | 旧项目兼容；新项目忽略 | — |
+
+路径：**Project Settings → API Keys**，或 Dashboard 顶部的 **Connect** 对话框。
+
+- Publishable key：直接复制。
+- Secret keys：点 **Create new secret key**，名字 `tidewhale-server`，复制一次（只显示一次）。
+- JWT Keys：**不要轮换**，否则已有登录会话会失效。
+- 新版 key 不是 JWT：SDK 会放在 `apikey` 头；不要手动塞到 `Authorization: Bearer`。
+
+Project URL 在 **Project Settings → Data API → Project URL**，或 Connect 对话框里。
 
 ### 2.2 数据库连接串
 
-路径：**Project Settings → Database → Connection pooling**
+Dashboard 顶部 **Connect** → **Connection string** → **Session pooler**；
+或 **Project Settings → Database → Connection string**。
 
 - 选 **Session mode**（端口 `5432`），不是 Transaction mode（`6543`）。
 - 复制 host / user / password / database：
@@ -61,19 +72,33 @@
 > 为什么要 Session pooler：GitHub Actions / 本地 CLI 是 IPv4，Supabase 直连数据库通常是 IPv6；
 > Session pooler 兼容 IPv4，且 `pg_dump` 需要 session 模式。
 
-把这些写进本地 `.env.local`（不要提交）：
+把这些写进 `.env.local`（不要提交）：
 
 ```bash
 AUTH_ENABLED=0
 SUPABASE_URL=https://<ref>.supabase.co
-SUPABASE_ANON_KEY=<anon key>
-SUPABASE_SERVICE_ROLE_KEY=<service_role key>
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+SUPABASE_SECRET_KEY=sb_secret_...
 SUPABASE_DB_HOST=aws-0-ap-northeast-1.pooler.supabase.com
 SUPABASE_DB_USER=postgres.<ref>
 SUPABASE_DB_PASSWORD=<database password>
 SUPABASE_DB_NAME=postgres
 SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres
 ```
+
+> `SUPABASE_SECRET_KEY` 等价于旧的 `service_role`：**只在服务端使用，绝不进浏览器**。
+
+### 2.3 不用本地 clone 的最简路径
+
+代码已经在 GitHub `main` 和当前云端工作区 `/workspace` 里，**迁移不需要先 pull 或 push**：
+
+| 方式 | 谁执行 | 你需要做什么 |
+| --- | --- | --- |
+| **A. 云端工作区（推荐）** | Cline 在 `/workspace` 执行 | 在 VS Code 里编辑 `/workspace/.env.local`，填 `SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_URL`，告诉我“写好了” |
+| **B. 本地执行** | 你自己 | clone 仓库 → 填 `.env.local` → `npx supabase login/link/db push`；**不用 push 代码**，迁移只写 Supabase |
+
+方式 A 需要的 `SUPABASE_ACCESS_TOKEN`：Dashboard → **Account → Access Tokens → Generate new token**。
+它只用于 CLI，**不要发到聊天里**；写进 `.env.local` 即可。
 
 ---
 
@@ -293,7 +318,7 @@ pg_restore --clean --if-exists --no-owner --no-privileges \
 - Google / Resend 是否已配好
 - 备份 workflow 是否跑成功
 
-**不要发**：service_role key、数据库密码、Google Client Secret、Resend API Key、age 私钥。
+**不要发**：Secret key、数据库密码、Google Client Secret、Resend API Key、age 私钥。
 
 如果某一步卡住，把**报错截图/文字**发我（先确认截图里没有 secret）。
 
@@ -319,6 +344,7 @@ Pro 是原地升级，不需要迁移数据。
 | --- | --- |
 | `supabase db push` 连不上 | 用 Session pooler（5432），确认密码；IPv6 直连在 CI 不可用 |
 | 注册后没有 profile | 看 Postgres Logs 的 `handle_new_user` 报错；确认迁移已执行 |
+| 找不到 anon / service_role | 新版项目用 Publishable key / Secret key；Legacy 里才有旧 key，不需要 |
 | 收不到验证邮件 | 检查 Resend 域名验证、SMTP 密码、Supabase Auth Logs；Free 内置 SMTP 只发组织成员 |
 | Google 登录报 redirect_uri_mismatch | Google 里填的是 `https://<ref>.supabase.co/auth/v1/callback` |
 | 项目一周没动被暂停 | Dashboard → Resume；正式使用前升 Pro |
