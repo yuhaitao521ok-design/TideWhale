@@ -31,6 +31,12 @@ import { scrollToSectionWithRetry } from "@/lib/scroll";
 import { matchLocalSuggestions, mergeSuggestions } from "@/lib/local-suggest";
 import { CROSS_ASSET_DEFINITIONS } from "@/lib/market-panels";
 import {
+  cloudToLocalState,
+  localStateToPayload,
+  normalizeGroupIds,
+  type CloudWatchlistPayload,
+} from "@/lib/watchlist-cloud";
+import {
   ALERTS_KEY,
   MAX_ALERTS,
   createAlert,
@@ -102,6 +108,7 @@ const WATCHLIST_LAYOUT_KEY = "data-insider:watchlist-layout:v1";
 const GROUPS_KEY = "data-insider:watchlist-groups:v1";
 const GROUP_MAP_KEY = "data-insider:watchlist-group-map:v1";
 const GROUP_COLLAPSED_KEY = "data-insider:watchlist-groups-collapsed:v1";
+const WATCHLIST_IMPORTED_PREFIX = "data-insider:watchlist-imported:";
 const POLL_MS = 30_000;
 const INTRADAY_POLL_MS = 60_000;
 
@@ -181,6 +188,16 @@ export default function Dashboard() {
   const [focusMode, setFocusMode] = useState(false);
   /** 手机端自选股：横向滑动 / 竖向列表 */
   const [watchlistStacked, setWatchlistStacked] = useState(false);
+  /** guest = 浏览器本地；cloud = 当前登录用户的 Supabase watchlist */
+  const [storageMode, setStorageMode] = useState<"guest" | "cloud">("guest");
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudListId, setCloudListId] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const cloudRef = useRef<{ listId: string | null; version: number; skipNext: boolean }>({
+    listId: null,
+    version: 0,
+    skipNext: false,
+  });
   const groupMenuRef = useRef<HTMLDivElement>(null);
   const newGroupRef = useRef<HTMLDivElement>(null);
   const addBoxRef = useRef<HTMLDivElement>(null);
@@ -332,7 +349,13 @@ export default function Dashboard() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlist));
+      const scope = storageMode === "cloud" && cloudUserId ? cloudUserId : null;
+      const key = (base: string) =>
+        scope ? base.replace("data-insider:", `data-insider:user:${scope}:`) : base;
+      // Only the synced watchlist keys are scoped per user in Phase 1b. Other
+      // local settings stay global until their own cloud phase, so switching
+      // accounts never makes existing local settings disappear.
+      window.localStorage.setItem(key(WATCHLIST_KEY), JSON.stringify(watchlist));
       window.localStorage.setItem(RANGE_KEY, range);
       window.localStorage.setItem(AUTO_KEY, autoRefresh ? "1" : "0");
       window.localStorage.setItem(INDICATORS_KEY, JSON.stringify(indicators));
@@ -340,8 +363,8 @@ export default function Dashboard() {
       window.localStorage.setItem(CHART_MODE_KEY, chartMode);
       window.localStorage.setItem(WATCHLIST_SORT_KEY, sortMode);
       window.localStorage.setItem(WATCHLIST_LAYOUT_KEY, watchlistStacked ? "stack" : "scroll");
-      window.localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
-      window.localStorage.setItem(GROUP_MAP_KEY, JSON.stringify(groupMap));
+      window.localStorage.setItem(key(GROUPS_KEY), JSON.stringify(groups));
+      window.localStorage.setItem(key(GROUP_MAP_KEY), JSON.stringify(groupMap));
       window.localStorage.setItem(GROUP_COLLAPSED_KEY, JSON.stringify(collapsedGroups));
       window.localStorage.setItem(ALERTS_KEY, JSON.stringify(alerts));
     } catch {
@@ -361,7 +384,155 @@ export default function Dashboard() {
     collapsedGroups,
     alerts,
     hydrated,
+    storageMode,
+    cloudUserId,
   ]);
+
+  /* ------------------------------ 云端自选股同步 ---------------------------- */
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+
+    async function loadCloudWatchlist() {
+      try {
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+        const session = (await sessionRes.json().catch(() => ({}))) as {
+          authEnabled?: boolean;
+          user?: { id: string } | null;
+        };
+        if (cancelled) return;
+        if (!session.authEnabled || !session.user) return;
+
+        const response = await fetch("/api/me/watchlist", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          watchlist?: CloudWatchlistPayload | null;
+          error?: string;
+        };
+        if (cancelled) return;
+
+        if (!response.ok || !payload.watchlist) {
+          setCloudError(payload.error || t("自选股同步失败"));
+          return;
+        }
+
+        let remote = payload.watchlist;
+        const importedKey = `${WATCHLIST_IMPORTED_PREFIX}${session.user.id}`;
+        const hasRemote = remote.watchlist.items.length > 0 || remote.watchlist.groups.length > 0;
+        const hasLocal = watchlist.length > 0 || groups.length > 0;
+
+        // First login: copy the current browser list into the new personal workspace once.
+        if (!hasRemote && hasLocal && !window.localStorage.getItem(importedKey)) {
+          const normalized = normalizeGroupIds(groups, groupMap);
+          const putResponse = await fetch("/api/me/watchlist", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              listId: remote.watchlist.id,
+              expectedVersion: remote.watchlist.version,
+              ...localStateToPayload({
+                watchlist,
+                groups: normalized.groups,
+                groupMap: normalized.groupMap,
+              }),
+            }),
+          });
+          const putPayload = (await putResponse.json().catch(() => ({}))) as {
+            watchlist?: CloudWatchlistPayload | null;
+            error?: string;
+          };
+          if (cancelled) return;
+          if (!putResponse.ok || !putPayload.watchlist) {
+            setCloudError(putPayload.error || t("自选股同步失败"));
+            return;
+          }
+          remote = putPayload.watchlist;
+          window.localStorage.setItem(importedKey, "1");
+        }
+
+        const local = cloudToLocalState(remote);
+        cloudRef.current = {
+          listId: remote.watchlist.id,
+          version: remote.watchlist.version,
+          skipNext: true,
+        };
+        setCloudListId(remote.watchlist.id);
+        setCloudUserId(session.user.id);
+        setStorageMode("cloud");
+        setWatchlist(local.watchlist);
+        setGroups(local.groups);
+        setGroupMap(local.groupMap);
+        setSelected((prev) =>
+          local.watchlist.includes(prev) ? prev : local.watchlist[0] ?? prev,
+        );
+        setCloudError(null);
+      } catch {
+        if (!cancelled) setCloudError(t("自选股同步失败"));
+      }
+    }
+
+    void loadCloudWatchlist();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated || storageMode !== "cloud" || !cloudListId) return;
+    if (cloudRef.current.skipNext) {
+      cloudRef.current.skipNext = false;
+      return;
+    }
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/me/watchlist", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            listId: cloudListId,
+            expectedVersion: cloudRef.current.version,
+            ...localStateToPayload({ watchlist, groups, groupMap }),
+          }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          watchlist?: CloudWatchlistPayload | null;
+          error?: string;
+        };
+
+        if (response.ok && payload.watchlist) {
+          cloudRef.current.version = payload.watchlist.watchlist.version;
+          setCloudError(null);
+          return;
+        }
+
+        if (response.status === 409 && payload.watchlist) {
+          const latest = cloudToLocalState(payload.watchlist);
+          cloudRef.current = {
+            listId: payload.watchlist.watchlist.id,
+            version: payload.watchlist.watchlist.version,
+            skipNext: true,
+          };
+          setWatchlist(latest.watchlist);
+          setGroups(latest.groups);
+          setGroupMap(latest.groupMap);
+          setSelected((prev) =>
+            latest.watchlist.includes(prev) ? prev : latest.watchlist[0] ?? prev,
+          );
+          setCloudError(t("自选股已在其他设备更新，已同步最新版本"));
+          return;
+        }
+
+        setCloudError(payload.error || t("自选股同步失败"));
+      } catch {
+        setCloudError(t("自选股同步失败"));
+      }
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchlist, groups, groupMap, storageMode, cloudListId, hydrated]);
 
   /* -------------------------------- 数据加载 ------------------------------- */
 
@@ -1490,6 +1661,14 @@ export default function Dashboard() {
                     ? `${watchlist.length}/${MAX_WATCHLIST}`
                     : watchlist.length}
                 </span>
+                {cloudError && (
+                  <span
+                    title={cloudError}
+                    className="rounded-full bg-negative-soft px-1.5 text-[9.5px] leading-4 text-negative-text"
+                  >
+                    {t("同步失败")}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1">
                 <button

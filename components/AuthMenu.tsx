@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import type { SessionUser } from "@/lib/auth/session";
@@ -15,7 +14,6 @@ type SessionResponse = {
 /** Header account menu. Hidden when AUTH_ENABLED is off. */
 export default function AuthMenu() {
   const { t } = useI18n();
-  const router = useRouter();
   const [authEnabled, setAuthEnabled] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -85,7 +83,8 @@ export default function AuthMenu() {
       // The local state still clears; the user can retry if needed.
     }
     setUser(null);
-    router.refresh();
+    // Full reload so the dashboard leaves the user-scoped cache and shows guest data.
+    window.location.assign("/");
   }
 
   return (

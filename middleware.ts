@@ -52,5 +52,6 @@ export const config = {
     "/forgot-password",
     "/reset-password",
     "/api/auth/:path*",
+    "/api/me/:path*",
   ],
 };

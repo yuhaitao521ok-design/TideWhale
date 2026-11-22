@@ -914,6 +914,9 @@ const ZH_HANT: Record<string, string> = {
   "邮箱": "電子郵件",
   "重置密码": "重設密碼",
   "重置密码邮件已发送，请查收": "重設密碼郵件已寄出，請查收",
+  "自选股同步失败": "自選股同步失敗",
+  "同步失败": "同步失敗",
+  "自选股已在其他设备更新，已同步最新版本": "自選股已在其他裝置更新，已同步最新版本",
 };
 
 /** 英文词典（key 为简体原文） */
@@ -1800,6 +1803,9 @@ const EN: Record<string, string> = {
   "邮箱": "Email",
   "重置密码": "Reset password",
   "重置密码邮件已发送，请查收": "Password reset email sent. Check your inbox.",
+  "自选股同步失败": "Could not sync watchlist",
+  "同步失败": "Sync failed",
+  "自选股已在其他设备更新，已同步最新版本": "Watchlist changed on another device. Latest version loaded.",
 };
 
 const DICTIONARIES: Record<Locale, Record<string, string>> = {
