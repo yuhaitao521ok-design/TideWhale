@@ -85,6 +85,21 @@ Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
 }
 ```
 
+#### 已实现（Phase 1c）：`GET` / `PATCH /api/me/settings`
+
+Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实现：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/settings` | `{ settings: { version, data } }`；迁移尚未应用时返回 501 `settings_unavailable`（前端静默跳过） |
+| PATCH | `/api/me/settings` | `{ sections: { chart: { updatedAt, value } }, expectedVersion? }`，服务端按 section 合并 |
+
+- `data` 目前只接受 `chart` 分区：`{ range, mode, intervals, indicators }`，服务端用与前端相同的 `lib/user-settings.ts` 再 sanitize 一次（非法周期/间隔组合直接丢弃）。
+- `updatedAt` 是 epoch 毫秒，客户端据此决定云端/本地谁赢；相同时间戳不写回，避免两台设备来回覆盖。
+- 版本冲突：409 + `code: "version_conflict"`，并带回最新 `settings`。
+- 体积上限：单个 section 序列化后超过 16KB 返回 400 `settings_too_large`。
+- RPC：`get_my_settings()`、`patch_my_settings(p_sections, p_expected_version)`，均 `SECURITY INVOKER`，RLS 仍然生效。
+
 ---
 
 ## 4. 工作区与成员
