@@ -785,6 +785,34 @@ npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
 
 6. **清理与验证必须串行**：同一个工具调用里的多条命令可能并行执行，验证会读到清理前的快照（这次出现「分支已删但 `git branch` 还显示」的假象）。把清理和最终校验放进同一条命令按顺序跑。
 
+### Git Graph 里多出来的分支名（远端分支已删，本地引用没清）
+
+**症状**：PR 合并后 GitHub 已经自动删掉 head branch，但 VS Code Git Graph / GitLens 里那个分支名（例如 `cline/f49r36sr`）还挂在一个提交旁边，看起来像「本地还有分支 / 还有没提交的东西」；而 `git status` 其实是 `nothing to commit, working tree clean`。
+
+**原因**：`refs/remotes/origin/*` 只是上一次 `git fetch` 留下的本地快照，GitHub 删远端分支不会通知你的仓库。Git Graph 画标签读的是 `git for-each-ref refs/remotes refs/heads`，所以过期的远端跟踪引用（stale remote-tracking ref）会继续标在它指向的那个提交上；图里省掉 `origin/` 前缀，看着就像本地分支。
+
+**代码没有丢**：那个提交是合并提交（merge commit）的第二个父提交，已经进入 `main` 历史，`git log` 照样能看到；需要清掉的只是这条引用。
+
+先确认没有真实的本地分支和未提交改动：
+
+```powershell
+git status -sb                                                  # ## main...origin/main = 干净
+git for-each-ref --format='%(refname) %(objectname:short)' refs/remotes refs/heads
+git branch -a --contains <commit>                               # 只列出 main / origin/main 即可
+```
+
+清理引用：
+
+```powershell
+git fetch --all --prune
+```
+
+输出里会出现一行 `- [deleted] (none) -> origin/cline/xxx`，刷新 Git Graph 后那个标签就消失了。
+
+- **根治**：`git config --global fetch.prune true`，之后每次 fetch（含 VS Code 自动 fetch）都会顺手清理已删除的远端分支引用。
+- **别做**：不要为了它 `git branch -D`（本来就没有本地分支），更不要 reset / rebase 去「去掉」那个提交 —— 它已经在 `main` 历史里。
+- **顺带**：Git Graph 顶部的 `Working Changes` 只是分组标题，不代表有改动；判断有没有未提交内容只看 `git status`。
+
 ### Cline 检查点不是分支（GitLens 里那一堆线）
 
 - `cline checkpoint session=...`、`untracked files on cline checkpoint`、`index on main: ...` 是 Cline 的 `refs/cline/checkpoints/*`，用于「Restore Checkpoint」，**不是分支**。
