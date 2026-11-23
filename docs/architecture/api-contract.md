@@ -232,6 +232,21 @@ PUT body：
 - 触发由 jobs Worker 写 `alert_events`；`dedupe_key = alert_id + 触发分钟`。
 - 通知渠道由 `notification_preferences` 决定；邮件带退订 token。
 
+#### 已实现（Phase 1c）：`GET` / `PUT /api/me/alerts`
+
+Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD（`/api/me/alerts/:id`）与服务端评估留到 Phase 2：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/alerts` | `{ alerts: CloudAlert[] }`；迁移未应用时 501 `alerts_unavailable`（前端静默跳过） |
+| PUT | `/api/me/alerts` | `{ alerts }` 全量替换：删除缺失项（级联删 `alert_events`），按 `id` upsert |
+
+- `CloudAlert = { id(uuid), symbol, direction, targetPrice, status, triggeredAt, triggeredPrice, createdAt }`；前端旧 id（base36）首次同步时映射为 uuid。
+- 上限 30 条、序列化 16KB；非法 uuid / symbol / 方向 / 价格 → 400 `invalid_alerts`。
+- RPC：`get_my_alerts()`、`replace_my_alerts(p_alerts)`，`SECURITY INVOKER`；`on conflict ... where user_id = auth.uid()` 防止跨账号覆盖。
+- 冲突策略：全量替换（last-write-wins）。`last_checked_price` / `last_checked_at` 由 Phase 2 的 jobs Worker 维护，本阶段不写。
+- 客户端合并：同 `symbol + direction + price` 视为同一条，云端优先（带触发状态），本地独有的提醒追加后统一上行。
+
 ---
 
 ## 7. 研究与回测

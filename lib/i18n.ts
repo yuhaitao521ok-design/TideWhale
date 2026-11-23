@@ -919,6 +919,7 @@ const ZH_HANT: Record<string, string> = {
   "自选股已在其他设备更新，已同步最新版本": "自選股已在其他裝置更新，已同步最新版本",
   "设置同步失败": "設定同步失敗",
   "设置已在其他设备更新，已同步最新版本": "設定已在其他裝置更新，已同步最新版本",
+  "价格提醒同步失败": "價格提醒同步失敗",
 };
 
 /** 英文词典（key 为简体原文） */
@@ -1810,6 +1811,7 @@ const EN: Record<string, string> = {
   "自选股已在其他设备更新，已同步最新版本": "Watchlist changed on another device. Latest version loaded.",
   "设置同步失败": "Could not sync settings",
   "设置已在其他设备更新，已同步最新版本": "Settings changed on another device. Latest version loaded.",
+  "价格提醒同步失败": "Could not sync price alerts",
 };
 
 const DICTIONARIES: Record<Locale, Record<string, string>> = {
