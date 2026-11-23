@@ -1,7 +1,7 @@
 # Supabase 实战笔记（TideWhale）
 
 - 更新时间：2026-11-23
-- 当前状态：**Phase 1b 完成**（登录 + 自选股按账号云同步 + 自动备份 + Workers Builds 修复）；**Phase 1c 进行中（2/5）**：图表设置、价格提醒已同步；研究池 / 回测库 / 多列表待做
+- 当前状态：**Phase 1b 完成**（登录 + 自选股按账号云同步 + 自动备份 + Workers Builds 修复）；**Phase 1c 进行中（3/5）**：图表设置、价格提醒、回测库与快照已同步；研究池 / 多列表待做
 - 适用项目：Cloudflare Workers（OpenNext）+ Supabase（Tokyo / Free）
 - 重要：本文所有命令中的密码、key 都用占位符；**不要把真实值写进仓库或聊天**
 
@@ -651,7 +651,7 @@ sudo apt install -y postgresql-client-17
 1. ✅ 图表设置同步（`user_settings`）：周期 / 间隔 / 指标 / 图表模式 —— `GET/PATCH /api/me/settings`、`20261123120000_user_settings_sync.sql`；
 2. ✅ 价格提醒同步（`price_alerts`）：跨设备 —— `GET/PUT /api/me/alerts`、`20261123130000_alerts_sync.sql`；触发仍在页面内；
 3. 研究池同步（`research_pools`）；
-4. 回测库 / 快照同步（`backtest_library` / `backtest_snapshots`）；
+4. ✅ 回测库 / 快照同步（`backtest_library` / `backtest_snapshots`）—— `GET/PATCH /api/me/backtest-library`、`GET/PUT /api/me/backtest-snapshots`、`20261123140000_backtest_sync.sql`；
 5. 多自选列表切换 UI。
 
 ### Phase 2
