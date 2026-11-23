@@ -1,7 +1,7 @@
 # Supabase 实战笔记（TideWhale）
 
-- 更新时间：2026-11-22
-- 当前状态：**Phase 1b 完成**（登录 + 自选股按账号云同步 + 自动备份）
+- 更新时间：2026-11-23
+- 当前状态：**Phase 1b 完成**（登录 + 自选股按账号云同步 + 自动备份 + Workers Builds 修复）；**Phase 1c 待开工**
 - 适用项目：Cloudflare Workers（OpenNext）+ Supabase（Tokyo / Free）
 - 重要：本文所有命令中的密码、key 都用占位符；**不要把真实值写进仓库或聊天**
 
@@ -17,6 +17,7 @@
 | `supabase db dump` 报 Docker 连接失败 | [db dump 依赖 Docker](#db-dump-依赖-docker) |
 | `postgresql-client-17` 找不到 | [安装 PostgreSQL 17 客户端](#安装-postgresql-17-客户端) |
 | 部署后 `auth: false` / 变量消失 | [Runtime vs Build 变量](#runtime-vs-build-变量) |
+| Workers Builds 一开始就报 `build token ... deleted or rolled` | README FAQ「build token 被删除或 rolled」 |
 | GitHub Actions 全部 `Missing secret` | [Environment secrets](#environment-secrets) |
 | 删除 Auth 用户失败 | [删除用户被外键阻止](#删除用户被外键阻止) |
 | 两个账号自选股一样 | [localStorage 全局共享](#localstorage-全局共享) |
@@ -35,6 +36,7 @@
 | Phase 1b | 自选股 + 分组 + 排序按账号云同步 | `f46ce94` |
 | 并发修复 | 云端保存串行化，避免快速修改互相覆盖 | `14d5953` |
 | 备份 | R2 自动备份、age 加密、R2 lifecycle、GitHub Environment secrets | `7931454` 等 |
+| 部署运维 | Workers Builds 的 build token 失效排查（被删 / Roll 后新建并 Retry） | `a8fdabf`（#169） |
 
 当前验证：
 

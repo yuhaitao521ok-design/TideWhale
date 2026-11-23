@@ -91,8 +91,22 @@ npm run build && npm start
 | `QUOTE_LLM_MODEL` | 否 | 报价兜底模型，默认 `deepseek-flash` |
 | `QUOTE_LLM_BASE_URL` | 否 | 报价兜底的 OpenAI 兼容地址（不继承 `LLM_BASE_URL`） |
 | `NEWS_TRANSLATE_PROVIDER` | 否 | 新闻标题 / 摘要翻译渠道：`google`（默认，免 Key）/ `mymemory` / `llm`（复用 LLM Key）/ `off` |
+| `AUTH_ENABLED` | 否 | `1` 打开登录 / 注册 / 账号菜单与云同步；`0`（默认）保持匿名模式，行为与未接入账号时完全一致 |
+| `SUPABASE_URL` | 开启登录时必填 | `https://<ref>.supabase.co` |
+| `SUPABASE_PUBLISHABLE_KEY` | 开启登录时必填 | `sb_publishable_...`，服务端与浏览器都可持有 |
+| `SUPABASE_SECRET_KEY` | 否 | `sb_secret_...`，**仅服务端**（jobs / admin），绝不下发浏览器 |
 
 不配置 AI Key 时，行情功能完全可用，页面不会显示 AI 入口与面板，主界面更简洁。
+
+### 账号与云同步（可选）
+
+`AUTH_ENABLED=1` 并配好 Supabase 后，页面右上角出现账号菜单，支持邮箱密码、Google 登录、忘记 / 重置密码：
+
+- **登录后**：自选股、分组、组内顺序按账号保存到 Supabase（`/api/me/watchlist`，带版本号乐观锁），换设备 / 换浏览器直接同步；
+- **未登录**：与以前完全一样，走 localStorage，匿名可用，不强制登录；
+- **`AUTH_ENABLED=0`（默认）**：登录入口隐藏，`/api/me/*` 统一返回 404 `auth_disabled`，页面与 API 行为不变。
+
+Supabase 项目、Google 登录、邮件模板、备份的配置步骤见 [docs/operations/supabase-setup.md](docs/operations/supabase-setup.md)，踩坑记录见 [supabase-field-notes.md](docs/operations/supabase-field-notes.md)。
 
 ### 常用脚本
 
@@ -131,6 +145,10 @@ app/
     earnings/calendar/ detail/      财报日历与详情
     institutions/13f/ ownership/    13F、机构持股、名人相关性
     institutions/correlation/
+    auth/                           signup / login / google / logout / forgot / update-password / session
+    me/watchlist/                   当前用户默认自选列表（GET / PUT，409 version_conflict）
+  (auth)/                           登录 / 注册 / 忘记密码 / 重置密码
+  auth/callback/                    Google OAuth 与邮件链接回调
 components/
   Dashboard.tsx PriceChart.tsx     主面板、SVG 走势图
   Sparkline.tsx SearchBox.tsx      迷你走势、搜索下拉
@@ -140,6 +158,7 @@ components/
   PriceAlerts.tsx AlertToasts.tsx SessionBadge.tsx
   GroupPicker.tsx GroupSummary.tsx 自选股分组与分组表现
   SiteHeader.tsx SiteFooter.tsx MobileTabBar.tsx
+  AuthMenu.tsx                      账号菜单（未启用登录时不渲染）
   LocaleProvider.tsx LocaleSwitcher.tsx ThemeToggle.tsx NavStyleSwitcher.tsx
   PageShell.tsx BackToTop.tsx InsightPanel.tsx
   news/ NewsDashboard.tsx NewsFeed.tsx NewsAside.tsx
@@ -160,6 +179,7 @@ lib/
   format.ts 数字时间格式化                scroll.ts 锚点滚动
   local-suggest.ts 本地搜索建议           nav-style.ts / back-to-top.ts 导航与回到顶部
   watchlist.ts 自选股                     alerts.ts 价格提醒
+  auth/ Supabase 客户端 / Cookie 会话 / 校验  watchlist-cloud.ts 云端 ↔ localStorage 转换
   markets.ts / market-panels.ts 右栏      indices.ts / index-groups.ts 指数
   fear-greed.ts 纯函数 / cnn.ts 取数      fundamentals.ts 基本面
   news-sources.ts / news-parse.ts        新闻源、解析、分类、评分
@@ -171,6 +191,7 @@ lib/
 public/
   fonts/                            自托管 Roboto / Roboto Mono
   _headers                          Cloudflare 静态资源缓存规则
+supabase/migrations/                Phase 0 schema / 删用户修复 / 自选同步 RPC
 wrangler.jsonc                      Cloudflare Worker 配置（OpenNext）
 open-next.config.ts                 OpenNext 适配器配置
 ```
@@ -656,6 +677,12 @@ SEC 8-K 口径：
 | `QUOTE_LLM_MODEL` | Text | 可选，报价兜底模型，默认 `deepseek-flash` |
 | `QUOTE_LLM_BASE_URL` | Text | 可选，报价兜底地址 |
 | `NEWS_TRANSLATE_PROVIDER` | Text | 可选，新闻翻译渠道：`google`（默认）/ `mymemory` / `llm` / `off` |
+| `AUTH_ENABLED` | Text | 可选，`1` 打开登录 / 注册 / 云同步；`0` 或未设置时保持匿名模式 |
+| `SUPABASE_URL` | Text | 开启登录时必填，`https://<ref>.supabase.co` |
+| `SUPABASE_PUBLISHABLE_KEY` | Text | 开启登录时必填，`sb_publishable_...` |
+| `SUPABASE_SECRET_KEY` | Secret | 可选，`sb_secret_...`，仅服务端（jobs / admin）使用 |
+
+> 这些是**运行时**变量：配好后访问 `/api/config`，`auth` 字段应为 `true`；如果是 `false`，先确认 `AUTH_ENABLED=1` 与三个 `SUPABASE_*` 都加在 Worker 的 **Variables and Secrets**（而不是仅 Build variables），详见 [supabase-field-notes.md](docs/operations/supabase-field-notes.md)。
 
 #### 本地与命令行
 
@@ -671,6 +698,7 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 - `lib/cache.ts` 是 per-isolate 内存缓存，Workers 上实例更多，命中率低于单实例 Node；如需跨实例缓存，可按 OpenNext 文档接 R2 incremental cache。
 - 云厂商出口 IP 可能被 Yahoo / Nasdaq 限流。部署后先访问 `/api/quotes?symbols=AAPL` 验证；若两个源都被封，建议在 `lib/market.ts` 再接入一个带 Key 的数据源（Finnhub / Twelve Data / Polygon）作为第三层兜底。
 - Workers 免费计划子请求上限 50/请求，本项目正常情况 ≤ 12 个。
+- `AUTH_ENABLED=0` 时页面与 API 行为与匿名版完全一致（`/api/me/*` 返回 404 `auth_disabled`）；打开登录后 Worker 会多出 Supabase 的若干子请求（登录态校验 + 自选读写），仍在免费额度内。
 
 ### 部署后确认新版本真的生效
 
