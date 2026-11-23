@@ -326,6 +326,11 @@ Cloudflare Dashboard → **R2 → Create bucket**：
 - 保存 `Access Key ID` / `Secret Access Key`（只显示一次）
 - 记下 Account ID（R2 首页/URL 里）
 
+> ⚠️ 建完 R2 token 后，**不要**顺手去清理 Profile → API tokens 里的其它 token，这两类凭据都不能动：
+>
+> - **build token**（Worker → Settings → Build → **API token**，名字形如 `data-insider build token` / `Workers Builds - <日期>`）是 Workers Builds 部署用的。删除或 Roll 之后，所有 Cloudflare 构建都会在初始化阶段失败：`The build token selected for this build has been deleted or rolled`，且下拉里仍会显示旧名字，重新选中无效，必须在 Worker 里新建。排查见 README 的 FAQ。
+> - **`tidewhale-backup`**（就是本节建的 R2 token，会出现在 Profile → API tokens 列表里）。删掉它等于 `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` 立刻失效，每天的备份 workflow 会开始报错。它只在 GitHub Secrets 里使用，**不需要**填进 Cloudflare 的 Build variables。
+
 ### 6.3 生成 age 密钥
 
 本地（不要提交）：
