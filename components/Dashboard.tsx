@@ -47,6 +47,15 @@ import {
   type SettingsData,
 } from "@/lib/user-settings";
 import {
+  cloudToLocalAlerts,
+  localAlertsToPayload,
+  mergeAlerts,
+  normalizeAlertIds,
+  parseAlertsCache,
+  sameAlertPayload,
+  serializeAlertsCache,
+} from "@/lib/alerts-cloud";
+import {
   ALERTS_KEY,
   MAX_ALERTS,
   createAlert,
@@ -162,6 +171,19 @@ function cacheChartSettings(userId: string, sections: SettingsData): void {
   }
 }
 
+/** Per-user local cache of synced price alerts (Phase 1c). */
+function alertsCacheKey(userId: string): string {
+  return `data-insider:user:${userId}:alerts:v1`;
+}
+
+function cacheAlerts(userId: string, alerts: PriceAlert[]): void {
+  try {
+    window.localStorage.setItem(alertsCacheKey(userId), serializeAlertsCache(alerts));
+  } catch {
+    // 忽略写入失败
+  }
+}
+
 export default function Dashboard() {
   const { t } = useI18n();
   const [hydrated, setHydrated] = useState(false);
@@ -239,6 +261,15 @@ export default function Dashboard() {
     intervals: {},
     indicators: [],
   });
+  /** 云端价格提醒（Phase 1c）：ready 表示已完成首次合并 */
+  const alertsSyncRef = useRef<{
+    ready: boolean;
+    saving: boolean;
+    skipNext: boolean;
+    timer: number | null;
+  }>({ ready: false, saving: false, skipNext: false, timer: null });
+  const alertsDirtyRef = useRef(false);
+  const alertsSnapshotRef = useRef<PriceAlert[]>([]);
   const groupMenuRef = useRef<HTMLDivElement>(null);
   const newGroupRef = useRef<HTMLDivElement>(null);
   const addBoxRef = useRef<HTMLDivElement>(null);
@@ -754,6 +785,118 @@ export default function Dashboard() {
     hydrated,
     flushCloudSettings,
   ]);
+
+  /* ---------------------------- 云端价格提醒同步 ---------------------------- */
+
+  const flushCloudAlerts = useCallback(async () => {
+    if (alertsSyncRef.current.saving || !alertsSyncRef.current.ready || !cloudUserId) return;
+    alertsSyncRef.current.saving = true;
+
+    try {
+      while (alertsDirtyRef.current) {
+        alertsDirtyRef.current = false;
+        const payload = localAlertsToPayload(alertsSnapshotRef.current);
+        const response = await fetch("/api/me/alerts", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ alerts: payload }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          alerts?: unknown;
+          error?: string;
+        };
+
+        if (response.ok) {
+          const saved = cloudToLocalAlerts(data.alerts);
+          cacheAlerts(cloudUserId, saved);
+          setCloudError(null);
+          continue;
+        }
+
+        if (response.status === 501) break;
+        setCloudError(data.error || t("价格提醒同步失败"));
+        break;
+      }
+    } catch {
+      setCloudError(t("价格提醒同步失败"));
+    } finally {
+      alertsSyncRef.current.saving = false;
+    }
+  }, [cloudUserId, t]);
+
+  // 登录后第一次合并：云端优先，本地独有的提醒补一次上行（首次登录导入）。
+  useEffect(() => {
+    if (!hydrated || storageMode !== "cloud" || !cloudUserId) return;
+    if (alertsSyncRef.current.ready) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/alerts", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          alerts?: unknown;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (response.status === 501) return; // 迁移尚未应用：静默跳过
+        if (!response.ok) {
+          setCloudError(payload.error || t("价格提醒同步失败"));
+          return;
+        }
+
+        const cloud = cloudToLocalAlerts(payload.alerts);
+        const cached = parseAlertsCache(window.localStorage.getItem(alertsCacheKey(cloudUserId)));
+        // 该账号在这台设备上的缓存优先；没有缓存时用当前（匿名的）提醒做首次导入。
+        const localSource = cached.length > 0 ? cached : alerts;
+        const merged = normalizeAlertIds(mergeAlerts(localSource, cloud)).alerts;
+
+        alertsSyncRef.current.ready = true;
+        alertsSnapshotRef.current = merged;
+        cacheAlerts(cloudUserId, merged);
+        setAlerts(merged);
+        alertsSyncRef.current.skipNext = true;
+
+        if (!sameAlertPayload(localAlertsToPayload(merged), localAlertsToPayload(cloud))) {
+          alertsDirtyRef.current = true;
+          void flushCloudAlerts();
+        }
+      } catch {
+        if (!cancelled) setCloudError(t("价格提醒同步失败"));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, storageMode, cloudUserId]);
+
+  // 提醒变化后 800ms 防抖写回；界面内的触发状态也会一起同步。
+  useEffect(() => {
+    alertsSnapshotRef.current = alerts;
+    if (!hydrated || storageMode !== "cloud" || !cloudUserId || !alertsSyncRef.current.ready) {
+      return;
+    }
+    cacheAlerts(cloudUserId, alerts);
+    if (alertsSyncRef.current.skipNext) {
+      alertsSyncRef.current.skipNext = false;
+      return;
+    }
+
+    alertsDirtyRef.current = true;
+    if (alertsSyncRef.current.timer) window.clearTimeout(alertsSyncRef.current.timer);
+    alertsSyncRef.current.timer = window.setTimeout(() => {
+      alertsSyncRef.current.timer = null;
+      void flushCloudAlerts();
+    }, 800);
+
+    return () => {
+      if (alertsSyncRef.current.timer) {
+        window.clearTimeout(alertsSyncRef.current.timer);
+        alertsSyncRef.current.timer = null;
+      }
+    };
+  }, [alerts, storageMode, cloudUserId, hydrated, flushCloudAlerts]);
 
   /* -------------------------------- 数据加载 ------------------------------- */
 
