@@ -920,6 +920,8 @@ const ZH_HANT: Record<string, string> = {
   "设置同步失败": "設定同步失敗",
   "设置已在其他设备更新，已同步最新版本": "設定已在其他裝置更新，已同步最新版本",
   "价格提醒同步失败": "價格提醒同步失敗",
+  "回测数据同步失败": "回測資料同步失敗",
+  "回测库已在其他设备更新，已同步最新版本": "回測庫已在其他裝置更新，已同步最新版本",
 };
 
 /** 英文词典（key 为简体原文） */
@@ -1812,6 +1814,8 @@ const EN: Record<string, string> = {
   "设置同步失败": "Could not sync settings",
   "设置已在其他设备更新，已同步最新版本": "Settings changed on another device. Latest version loaded.",
   "价格提醒同步失败": "Could not sync price alerts",
+  "回测数据同步失败": "Could not sync backtest data",
+  "回测库已在其他设备更新，已同步最新版本": "Backtest library changed on another device. Latest version loaded.",
 };
 
 const DICTIONARIES: Record<Locale, Record<string, string>> = {

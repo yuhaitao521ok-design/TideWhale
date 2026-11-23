@@ -275,6 +275,20 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - 分享 / 回放从 R2 读取，按需签名 URL（有效期 5 分钟）。
 - 回测计算仍在浏览器完成（`lib/backtest.ts`），服务端只存输入与摘要。
 
+#### 已实现（Phase 1c）：回测库与快照同步
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/backtest-library` | `{ library: { version, data } }`；`data` 是 v2 标的库 `{ symbols, groups, assignment, weights }` |
+| PATCH | `/api/me/backtest-library` | `{ data, expectedVersion }`；服务端用 `sanitizeLibrary` 再清洗，32KB 上限，冲突 409 |
+| GET | `/api/me/backtest-snapshots` | `{ snapshots: [{ id, label, result, createdAt }] }` |
+| PUT | `/api/me/backtest-snapshots` | `{ snapshots }` 全量替换（≤6 组、≤512KB），按 id upsert，删除缺失项 |
+
+- RPC（`20261123140000_backtest_sync.sql`）：`my_workspace_id()`（个人 workspace，owner 优先、成员兜底）、`get_my_backtest_library()` / `replace_my_backtest_library(p_data, p_expected_version)`、`get_my_backtest_snapshots()` / `replace_my_backtest_snapshots(p_snapshots)`，均 `SECURITY INVOKER`。
+- 快照的 `result` 里放 `{ symbol, range, interval, params, equity, stats, createdAt }`，`name` 列存展示名 `label`；本地旧 id（`<epoch>-<symbol>`）首次同步映射为 uuid。
+- 迁移未应用时两个路由都返回 501，前端静默跳过。
+- 冲突策略：标的库用 `version` 乐观锁（409 时前端应用服务端最新值）；快照整表替换（last-write-wins），同 `symbol + label + createdAt` 视为同一组、云端优先。
+
 ---
 
 ## 8. 分享

@@ -64,6 +64,15 @@ import {
   type BatchBacktestRow,
 } from "@/lib/backtest-batch";
 import {
+  mergeSnapshots,
+  normalizeSnapshotIds,
+  parseSnapshotsCache,
+  payloadToSnapshots,
+  sameSnapshotPayload,
+  serializeSnapshotsCache,
+  snapshotsToPayload,
+} from "@/lib/backtest-cloud";
+import {
   DEFAULT_WATCHLIST,
   INTERVAL_CONFIG,
   RANGE_CONFIG,
@@ -75,6 +84,41 @@ import {
 const SYMBOL_RE = /^[A-Z0-9.^=-]{1,12}$/;
 
 const CAPITALS = [1_000, 10_000, 100_000];
+
+/** Per-user caches for the Phase 1c backtest sync. */
+function libraryCacheKey(userId: string): string {
+  return `data-insider:user:${userId}:backtest-library:v2`;
+}
+
+function snapshotsCacheKey(userId: string): string {
+  return `data-insider:user:${userId}:backtest-snapshots:v1`;
+}
+
+function readLibraryCache(userId: string): BacktestLibrary | null {
+  try {
+    const raw = window.localStorage.getItem(libraryCacheKey(userId));
+    if (!raw) return null;
+    return sanitizeLibrary(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function writeLibraryCache(userId: string, library: BacktestLibrary): void {
+  try {
+    window.localStorage.setItem(libraryCacheKey(userId), JSON.stringify(library));
+  } catch {
+    // 忽略写入失败
+  }
+}
+
+function writeSnapshotsCache(userId: string, snapshots: BacktestSnapshot[]): void {
+  try {
+    window.localStorage.setItem(snapshotsCacheKey(userId), serializeSnapshotsCache(snapshots));
+  } catch {
+    // 忽略写入失败
+  }
+}
 
 export default function BacktestDashboard() {
   const { t } = useI18n();
@@ -109,6 +153,27 @@ export default function BacktestDashboard() {
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const urlSyncedRef = useRef(false);
+
+  /* -------------------------- Phase 1c 云端同步状态 -------------------------- */
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const libraryRef = useRef<{
+    version: number;
+    ready: boolean;
+    saving: boolean;
+    dirty: boolean;
+    skipNext: boolean;
+    timer: number | null;
+  }>({ version: 0, ready: false, saving: false, dirty: false, skipNext: false, timer: null });
+  const librarySnapshotRef = useRef<BacktestLibrary>(library);
+  const snapshotsRef = useRef<{
+    ready: boolean;
+    saving: boolean;
+    dirty: boolean;
+    skipNext: boolean;
+    timer: number | null;
+  }>({ ready: false, saving: false, dirty: false, skipNext: false, timer: null });
+  const snapshotsSnapshotRef = useRef<BacktestSnapshot[]>([]);
 
   // 读取标的库（没有新键时把旧版「最近回测」迁移过来）
   useEffect(() => {
@@ -151,6 +216,255 @@ export default function BacktestDashboard() {
       // 忽略
     }
   }, [library, libraryReady]);
+
+  /* --------------------------- Phase 1c 云端同步 ---------------------------- */
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data: { authEnabled?: boolean; user?: { id: string } | null }) => {
+        if (cancelled) return;
+        if (data.authEnabled && data.user) setCloudUserId(data.user.id);
+      })
+      .catch(() => {
+        // 未登录 / 接口失败：保持纯本地模式
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const flushLibrary = useCallback(async () => {
+    if (libraryRef.current.saving || !libraryRef.current.ready || !cloudUserId) return;
+    libraryRef.current.saving = true;
+
+    try {
+      while (libraryRef.current.dirty) {
+        libraryRef.current.dirty = false;
+        const snapshot = librarySnapshotRef.current;
+        const response = await fetch("/api/me/backtest-library", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: snapshot, expectedVersion: libraryRef.current.version }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          library?: { version: number; data: unknown } | null;
+          error?: string;
+        };
+
+        if (response.ok && payload.library) {
+          libraryRef.current.version = payload.library.version;
+          writeLibraryCache(cloudUserId, snapshot);
+          setCloudError(null);
+          continue;
+        }
+
+        if (response.status === 409 && payload.library) {
+          const remote = sanitizeLibrary(payload.library.data);
+          libraryRef.current.version = payload.library.version;
+          libraryRef.current.skipNext = true;
+          librarySnapshotRef.current = remote;
+          writeLibraryCache(cloudUserId, remote);
+          setLibrary(remote);
+          setCloudError(t("回测库已在其他设备更新，已同步最新版本"));
+          break;
+        }
+
+        if (response.status === 501) break;
+        setCloudError(payload.error || t("回测数据同步失败"));
+        break;
+      }
+    } catch {
+      setCloudError(t("回测数据同步失败"));
+    } finally {
+      libraryRef.current.saving = false;
+    }
+  }, [cloudUserId, t]);
+
+  // 登录后首次合并：云端有数据就用云端，云端为空则把本地（或该账号缓存）导入一次。
+  useEffect(() => {
+    if (!libraryReady || !cloudUserId) return;
+    if (libraryRef.current.ready) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/backtest-library", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          library?: { version: number; data: unknown } | null;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (response.status === 501) return; // 迁移未应用：静默跳过
+        if (!response.ok || !payload.library) {
+          setCloudError(payload.error || t("回测数据同步失败"));
+          return;
+        }
+
+        const remote = sanitizeLibrary(payload.library.data);
+        libraryRef.current.version = payload.library.version;
+        libraryRef.current.ready = true;
+
+        if (remote.symbols.length > 0) {
+          librarySnapshotRef.current = remote;
+          writeLibraryCache(cloudUserId, remote);
+          libraryRef.current.skipNext = true;
+          setLibrary(remote);
+          return;
+        }
+
+        const cached = readLibraryCache(cloudUserId);
+        const local = cached && cached.symbols.length > 0 ? cached : library;
+        if (local.symbols.length === 0) return;
+
+        librarySnapshotRef.current = local;
+        writeLibraryCache(cloudUserId, local);
+        libraryRef.current.dirty = true;
+        void flushLibrary();
+      } catch {
+        if (!cancelled) setCloudError(t("回测数据同步失败"));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [libraryReady, cloudUserId]);
+
+  // 标的库变化后 800ms 防抖写回；冲突时应用服务端最新版本。
+  useEffect(() => {
+    librarySnapshotRef.current = library;
+    if (!libraryReady || !cloudUserId || !libraryRef.current.ready) return;
+    writeLibraryCache(cloudUserId, library);
+    if (libraryRef.current.skipNext) {
+      libraryRef.current.skipNext = false;
+      return;
+    }
+
+    libraryRef.current.dirty = true;
+    if (libraryRef.current.timer) window.clearTimeout(libraryRef.current.timer);
+    libraryRef.current.timer = window.setTimeout(() => {
+      libraryRef.current.timer = null;
+      void flushLibrary();
+    }, 800);
+
+    return () => {
+      if (libraryRef.current.timer) {
+        window.clearTimeout(libraryRef.current.timer);
+        libraryRef.current.timer = null;
+      }
+    };
+  }, [library, libraryReady, cloudUserId, flushLibrary]);
+
+  const flushSnapshots = useCallback(async () => {
+    if (snapshotsRef.current.saving || !snapshotsRef.current.ready || !cloudUserId) return;
+    snapshotsRef.current.saving = true;
+
+    try {
+      while (snapshotsRef.current.dirty) {
+        snapshotsRef.current.dirty = false;
+        const payload = snapshotsToPayload(snapshotsSnapshotRef.current);
+        const response = await fetch("/api/me/backtest-snapshots", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ snapshots: payload }),
+        });
+        const data = (await response.json().catch(() => ({}))) as {
+          snapshots?: unknown;
+          error?: string;
+        };
+
+        if (response.ok) {
+          writeSnapshotsCache(cloudUserId, snapshotsSnapshotRef.current);
+          setCloudError(null);
+          continue;
+        }
+
+        if (response.status === 501) break;
+        setCloudError(data.error || t("回测数据同步失败"));
+        break;
+      }
+    } catch {
+      setCloudError(t("回测数据同步失败"));
+    } finally {
+      snapshotsRef.current.saving = false;
+    }
+  }, [cloudUserId, t]);
+
+  // 登录后首次合并：同 key（symbol + label + createdAt）云端优先，本地独有的补一次上行。
+  useEffect(() => {
+    if (!cloudUserId) return;
+    if (snapshotsRef.current.ready) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/backtest-snapshots", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          snapshots?: unknown;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (response.status === 501) return; // 迁移未应用：静默跳过
+        if (!response.ok) {
+          setCloudError(payload.error || t("回测数据同步失败"));
+          return;
+        }
+
+        const cloud = payloadToSnapshots(payload.snapshots);
+        const cached = parseSnapshotsCache(
+          window.localStorage.getItem(snapshotsCacheKey(cloudUserId)),
+        );
+        const localSource = cached.length > 0 ? cached : snapshots;
+        const merged = normalizeSnapshotIds(mergeSnapshots(localSource, cloud));
+
+        snapshotsRef.current.ready = true;
+        snapshotsSnapshotRef.current = merged;
+        writeSnapshotsCache(cloudUserId, merged);
+        setSnapshots(merged);
+        snapshotsRef.current.skipNext = true;
+
+        if (!sameSnapshotPayload(snapshotsToPayload(merged), snapshotsToPayload(cloud))) {
+          snapshotsRef.current.dirty = true;
+          void flushSnapshots();
+        }
+      } catch {
+        if (!cancelled) setCloudError(t("回测数据同步失败"));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudUserId]);
+
+  // 快照增删后 800ms 防抖写回。
+  useEffect(() => {
+    snapshotsSnapshotRef.current = snapshots;
+    if (!cloudUserId || !snapshotsRef.current.ready) return;
+    writeSnapshotsCache(cloudUserId, snapshots);
+    if (snapshotsRef.current.skipNext) {
+      snapshotsRef.current.skipNext = false;
+      return;
+    }
+
+    snapshotsRef.current.dirty = true;
+    if (snapshotsRef.current.timer) window.clearTimeout(snapshotsRef.current.timer);
+    snapshotsRef.current.timer = window.setTimeout(() => {
+      snapshotsRef.current.timer = null;
+      void flushSnapshots();
+    }, 800);
+
+    return () => {
+      if (snapshotsRef.current.timer) {
+        window.clearTimeout(snapshotsRef.current.timer);
+        snapshotsRef.current.timer = null;
+      }
+    };
+  }, [snapshots, cloudUserId, flushSnapshots]);
 
   // 只有合法代码才请求（避免删除输入时 404 报错）
   const load = useCallback(
@@ -741,6 +1055,10 @@ export default function BacktestDashboard() {
               }}
             />
           )}
+
+          {cloudError ? (
+            <p className="text-[11px] text-negative-text">{cloudError}</p>
+          ) : null}
 
           {error ? (
             <div className="rounded-xl border border-border bg-card p-5">
