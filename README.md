@@ -102,7 +102,7 @@ npm run build && npm start
 
 `AUTH_ENABLED=1` 并配好 Supabase 后，页面右上角出现账号菜单，支持邮箱密码、Google 登录、忘记 / 重置密码：
 
-- **登录后**：自选股、分组、组内顺序按账号保存到 Supabase（`/api/me/watchlist`，带版本号乐观锁），换设备 / 换浏览器直接同步；
+- **登录后**：自选股、分组、组内顺序（`/api/me/watchlist`）与图表设置（周期 / 间隔 / 指标 / 折线-K 线，`/api/me/settings`）都按账号保存到 Supabase，带版本号乐观锁，换设备 / 换浏览器直接同步；
 - **未登录**：与以前完全一样，走 localStorage，匿名可用，不强制登录；
 - **`AUTH_ENABLED=0`（默认）**：登录入口隐藏，`/api/me/*` 统一返回 404 `auth_disabled`，页面与 API 行为不变。
 

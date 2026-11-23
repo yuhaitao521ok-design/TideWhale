@@ -37,6 +37,16 @@ import {
   type CloudWatchlistPayload,
 } from "@/lib/watchlist-cloud";
 import {
+  chartSection,
+  parseSettingsCache,
+  pickNewerSection,
+  sanitizeSettingsData,
+  serializeSettingsCache,
+  type ChartSettings,
+  type CloudSettingsPayload,
+  type SettingsData,
+} from "@/lib/user-settings";
+import {
   ALERTS_KEY,
   MAX_ALERTS,
   createAlert,
@@ -136,6 +146,22 @@ async function readError(response: Response, fallback: string): Promise<string> 
   }
 }
 
+/** Per-user local cache of the synced settings (Phase 1c). */
+function settingsCacheKey(userId: string): string {
+  return `data-insider:user:${userId}:settings:v1`;
+}
+
+function cacheChartSettings(userId: string, sections: SettingsData): void {
+  try {
+    const key = settingsCacheKey(userId);
+    const existing = parseSettingsCache(window.localStorage.getItem(key));
+    if (sections.chart) existing.chart = sections.chart;
+    window.localStorage.setItem(key, serializeSettingsCache(existing));
+  } catch {
+    // 隐私模式等写入失败场景：忽略，下一次同步仍会重试
+  }
+}
+
 export default function Dashboard() {
   const { t } = useI18n();
   const [hydrated, setHydrated] = useState(false);
@@ -202,6 +228,17 @@ export default function Dashboard() {
   const cloudDirtyRef = useRef(false);
   const cloudSavingRef = useRef(false);
   const cloudTimerRef = useRef<number | null>(null);
+  /** 云端图表设置（Phase 1c）：version 做乐观锁，ready 表示已完成初次合并 */
+  const settingsRef = useRef({ version: 0, ready: false, skipNext: false });
+  const settingsSavingRef = useRef(false);
+  const settingsDirtyRef = useRef(false);
+  const settingsTimerRef = useRef<number | null>(null);
+  const chartSettingsRef = useRef<ChartSettings>({
+    range: "1M",
+    mode: "line",
+    intervals: {},
+    indicators: [],
+  });
   const groupMenuRef = useRef<HTMLDivElement>(null);
   const newGroupRef = useRef<HTMLDivElement>(null);
   const addBoxRef = useRef<HTMLDivElement>(null);
@@ -559,6 +596,164 @@ export default function Dashboard() {
       }
     };
   }, [watchlist, groups, groupMap, storageMode, cloudListId, hydrated, flushCloudSave]);
+
+  /* ---------------------------- 云端图表设置同步 ---------------------------- */
+
+  const applyChartSettings = useCallback((next: ChartSettings) => {
+    setRange(next.range);
+    setChartMode(next.mode);
+    setIntervalByRange(next.intervals);
+    setIndicators(next.indicators);
+  }, []);
+
+  const flushCloudSettings = useCallback(async () => {
+    if (settingsSavingRef.current || !settingsRef.current.ready || !cloudUserId) return;
+    settingsSavingRef.current = true;
+
+    try {
+      while (settingsDirtyRef.current) {
+        settingsDirtyRef.current = false;
+        const updatedAt = Date.now();
+        const sections: SettingsData = {
+          chart: chartSection(chartSettingsRef.current, updatedAt),
+        };
+
+        const response = await fetch("/api/me/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sections, expectedVersion: settingsRef.current.version }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          settings?: CloudSettingsPayload | null;
+          error?: string;
+        };
+
+        if (response.ok && payload.settings) {
+          settingsRef.current.version = payload.settings.version;
+          cacheChartSettings(cloudUserId, sections);
+          setCloudError(null);
+          continue;
+        }
+
+        if (response.status === 409 && payload.settings) {
+          const remote = sanitizeSettingsData(payload.settings.data);
+          settingsRef.current.version = payload.settings.version;
+          if (remote.chart) {
+            applyChartSettings(remote.chart.value);
+            cacheChartSettings(cloudUserId, { chart: remote.chart });
+            settingsRef.current.skipNext = true;
+          }
+          setCloudError(t("设置已在其他设备更新，已同步最新版本"));
+          break;
+        }
+
+        setCloudError(payload.error || t("设置同步失败"));
+        break;
+      }
+    } catch {
+      setCloudError(t("设置同步失败"));
+    } finally {
+      settingsSavingRef.current = false;
+    }
+  }, [applyChartSettings, cloudUserId, t]);
+
+  // 登录后第一次合并：按 updatedAt 决定用云端还是本地，必要时把本地导入账号。
+  useEffect(() => {
+    if (!hydrated || storageMode !== "cloud" || !cloudUserId) return;
+    if (settingsRef.current.ready) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/settings", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          settings?: CloudSettingsPayload | null;
+          error?: string;
+        };
+        if (cancelled) return;
+
+        if (response.status === 501) {
+          // 迁移尚未应用：静默跳过，等下一次加载再试
+          return;
+        }
+        if (!response.ok || !payload.settings) {
+          setCloudError(payload.error || t("设置同步失败"));
+          return;
+        }
+
+        const remote = sanitizeSettingsData(payload.settings.data);
+        const cached = parseSettingsCache(
+          window.localStorage.getItem(settingsCacheKey(cloudUserId)),
+        );
+        const winner = pickNewerSection(cached.chart, remote.chart);
+
+        settingsRef.current.version = payload.settings.version;
+
+        if (winner === "remote" && remote.chart) {
+          applyChartSettings(remote.chart.value);
+          cacheChartSettings(cloudUserId, { chart: remote.chart });
+          settingsRef.current.skipNext = true;
+          settingsRef.current.ready = true;
+          return;
+        }
+
+        settingsRef.current.ready = true;
+
+        // 本地缓存更新（上次写回失败）或云端还没有任何设置时，补一次上行。
+        if ((winner === "local" && cached.chart) || (!remote.chart && !cached.chart)) {
+          settingsDirtyRef.current = true;
+          void flushCloudSettings();
+        }
+      } catch {
+        if (!cancelled) setCloudError(t("设置同步失败"));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, storageMode, cloudUserId]);
+
+  // 图表设置变化后 800ms 防抖写回；flushCloudSettings 内部单飞，避免快速操作互相覆盖。
+  useEffect(() => {
+    chartSettingsRef.current = {
+      range,
+      mode: chartMode,
+      intervals: intervalByRange,
+      indicators,
+    };
+    if (!hydrated || storageMode !== "cloud" || !cloudUserId || !settingsRef.current.ready) {
+      return;
+    }
+    if (settingsRef.current.skipNext) {
+      settingsRef.current.skipNext = false;
+      return;
+    }
+
+    settingsDirtyRef.current = true;
+    if (settingsTimerRef.current) window.clearTimeout(settingsTimerRef.current);
+    settingsTimerRef.current = window.setTimeout(() => {
+      settingsTimerRef.current = null;
+      void flushCloudSettings();
+    }, 800);
+
+    return () => {
+      if (settingsTimerRef.current) {
+        window.clearTimeout(settingsTimerRef.current);
+        settingsTimerRef.current = null;
+      }
+    };
+  }, [
+    range,
+    chartMode,
+    intervalByRange,
+    indicators,
+    storageMode,
+    cloudUserId,
+    hydrated,
+    flushCloudSettings,
+  ]);
 
   /* -------------------------------- 数据加载 ------------------------------- */
 
