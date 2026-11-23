@@ -632,10 +632,12 @@ SEC 8-K 口径：
 | 字段 | 填写 |
 | --- | --- |
 | Build command | `npm run build:cf`（必须是这个，否则 deploy 阶段必挂） |
-| Deploy command | `npx wrangler deploy` |
+| Deploy command | `npx wrangler deploy --keep-vars` |
 | Preview command | `npx wrangler preview` |
 
 > ⚠️ Build command 必须是 `npm run build:cf`（`npm run build` 只产 `.next`）。OpenNext 产物缺失、预览 `_headers` 报错、`previews` 块缺失等排查见 [常见问题（FAQ）](#常见问题faq)。
+>
+> `--keep-vars` 让部署保留 Dashboard（Settings → Variables and Secrets）里设置的运行时变量 / 密钥：本项目的 `LLM_*` / `SUPABASE_*` 都只在 Dashboard 配，去掉这个参数时先确认它们不会被一起清掉。
 
 #### Cloudflare 环境变量
 
@@ -850,6 +852,62 @@ git fetch --all --prune
 ## 常见问题（FAQ）
 
 > 部署与使用中最常遇到的问题；实现约定见 [开发指南](#开发指南)。
+
+### 🔴 Build 一开始就失败：`The build token selected for this build has been deleted or rolled`
+
+**现象**：构建日志只有三行，连 `npm ci` 都没开始：
+
+```text
+Initializing build environment...
+Success: Finished initializing build environment
+Failed: The build token selected for this build has been deleted or rolled and cannot be used for this build. Please update your build token in the Worker Builds settings and retry the build.
+```
+
+Worker → Settings → Build → **API token** 下拉里仍然显示着 `data-insider build token`，看起来「明明有一个」，但重新选中、点保存、再 Retry 都继续报同一句。
+
+**原因**：Workers Builds 部署时用的不是你的 `CLOUDFLARE_API_TOKEN`，也不是 R2 的 Access Key，而是首次连接 Git 仓库时自动创建的 **build token**。它被删除或 Roll 之后，构建设置里只剩一个悬空的 UUID，前端会继续把缓存的名字显示在下拉里，但后端已经拿不到可用密钥 —— 所以「有一个、但不生效」。
+
+三个最容易混的凭据：
+
+| 凭据 | 用途 | 在哪管理 | 删除 / Roll 的后果 |
+| --- | --- | --- | --- |
+| **build token**（`data-insider build token` / `Workers Builds - <日期>`） | Workers Builds 的 Deploy 步骤代替你执行 `wrangler deploy` | Worker → Settings → Build → **API token** | 所有构建在初始化后立刻失败（就是本节这个问题） |
+| **User API token**（例：`Cloudflare Agent Token …`） | 你或工具调用 Cloudflare REST API（含 Builds API） | My Profile → **API tokens** | 对应脚本 / 工具认证失败；和构建无关 |
+| **R2 token**（`tidewhale-backup`，含 Access Key ID / Secret） | GitHub Actions 备份用 S3 兼容接口上传到 R2 | R2 → **Manage R2 API Tokens** | Supabase 备份 workflow 立刻失败；和构建无关 |
+
+**解决**（约 30 秒，只需要重试最新那一次构建）：
+
+1. Worker → **Settings → Build → API token**：先刷新页面（清掉下拉里缓存的名字），再点开下拉 → **Create new token**（或右侧 ✏️ 图标），命名如 `data-insider build token v2`，选中。
+2. 核对同页：Build command `npm run build:cf`、Deploy command `npx wrangler deploy --keep-vars`、Preview command `npx wrangler preview`。
+3. 点页面下方的 **Save**（保存后的设置在下一次构建生效；Retry 时读取的是点 Retry 那一刻的配置）。
+4. 回到 Deployments，对**最新**那次失败点 **Retry** —— 不需要逐条重试历史失败构建，最新这次包含全部提交。
+
+成功时日志尾部：`OpenNext build complete` → `Worker saved in .open-next/worker.js` → `Building list of assets...` → `Deployed data-insider`。
+
+**不要做**：
+
+- 不要拿 R2 的 Access Key / Secret 当 build token：R2 token 没有 `Workers Scripts: Edit`，会变成 `Authentication error [code: 10000]`。
+- 不要用 My Profile 的 `+ Create token` 手拼 build token：那是通用 token，权限要自己配，很容易漏 `Workers Scripts: Edit`。在 Worker 的 Build 设置里创建会自动套用正确权限。
+- 不要把 `CLOUDFLARE_API_TOKEN` 写进 Build variables：它会盖掉 Workers Builds 自己的认证链路。
+
+**兜底**（下拉里没有新建入口时，任选其一）：
+
+- **断开重连**：Settings → Build → **Disconnect** → 再 **Connect** GitHub，重填上面三条命令（会重建 build token，但构建设置需要重填）。
+- **走 Builds API**（需要 user-scoped token：`Workers Builds Configuration: Edit` + `Workers Scripts: Read`，账号级 token 会报 Invalid token）：
+
+```bash
+# 1) 新建 build token
+curl -s "https://api.cloudflare.com/client/v4/accounts/{account_id}/builds/tokens" \
+  --header "Authorization: Bearer $CF_API_TOKEN" \
+  --request POST --header "Content-Type: application/json" \
+  --data '{"build_token_name":"data-insider build token v2"}'
+
+# 2) 绑到生产构建与 PR 预览（script_tag 来自 GET /accounts/{account_id}/workers/scripts 里 id=data-insider 的 tag）
+curl -s "https://api.cloudflare.com/client/v4/accounts/{account_id}/builds/workers/{script_tag}" \
+  --header "Authorization: Bearer $CF_API_TOKEN" --request PATCH \
+  --header "Content-Type: application/json" \
+  --data '{"production_settings":{"build_token_uuid":"<新 token uuid>"},"previews_base_config":{"build_token_uuid":"<新 token uuid>"}}'
+```
 
 ### 🔴 Cloudflare 部署报 `Could not find compiled Open Next config, did you run the build command?`
 
