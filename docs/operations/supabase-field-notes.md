@@ -18,6 +18,7 @@
 | `postgresql-client-17` 找不到 | [安装 PostgreSQL 17 客户端](#安装-postgresql-17-客户端) |
 | 部署后 `auth: false` / 变量消失 | [Runtime vs Build 变量](#runtime-vs-build-变量) |
 | Workers Builds 一开始就报 `build token ... deleted or rolled` | README FAQ「build token 被删除或 rolled」 |
+| `db push` 报 `Connection terminated unexpectedly` | [用 .env.local 全自动推迁移](#用-envlocal-全自动推迁移不用手输密码)（pooler 抖动，重跑一次） |
 | GitHub Actions 全部 `Missing secret` | [Environment secrets](#environment-secrets) |
 | 删除 Auth 用户失败 | [删除用户被外键阻止](#删除用户被外键阻止) |
 | 两个账号自选股一样 | [localStorage 全局共享](#localstorage-全局共享) |
@@ -350,6 +351,35 @@ ECONNREFUSED 127.0.0.1:54322
 ```
 
 不是配置错，是本地 Docker 栈没启动；不需要为了推云端去启动它。
+
+### 用 `.env.local` 全自动推迁移（不用手输密码）
+
+把 Session pooler 连接串填进 `.env.local`（只在本机、已被 `.gitignore` 的 `.env*.local` 忽略）：
+
+```bash
+SUPABASE_DB_URL=postgresql://postgres.<ref>:<database password>@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require
+```
+
+然后从 URL 里解析密码交给 CLI，即可无人值守推送：
+
+```powershell
+$line = (Get-Content .env.local | Where-Object { $_ -match '^SUPABASE_DB_URL=' } | Select-Object -First 1)
+$raw  = ($line -replace '^SUPABASE_DB_URL=','').Trim().Trim('"')
+$parts = (($raw -split '://',2)[1].Split('@')[0]).Split(':',2)
+$env:SUPABASE_DB_PASSWORD = [uri]::UnescapeDataString($parts[1])
+
+npx --yes supabase@latest db push --remote --yes
+npx --yes supabase@latest migration list --remote
+```
+
+四个必须记住的点：
+
+1. **`?sslmode=require` 不能省**。Supabase Session pooler 强制 SSL；CLI 自己会加 SSL（所以「CLI 推得上去」不代表脚本能连），但 `pg_dump` / `psql` / 备份脚本必须显式带上，否则报 SSL / `no pg_hba.conf entry` 一类错误。
+2. **密码要做 URL 编码**（`@` → `%40`、`#` → `%23`、`%` → `%25`、`/` → `%2F`、`:` → `%3A`）。尤其 `#`：在 `.env` 里会被当成注释，后面的内容会整段丢失，表现为 `hasPassword=False` / `user` 为空。
+3. **主机名以 Dashboard → Connect → Session pooler 复制出来的为准**（本项目是 `aws-1-…`；配置手册里的 `aws-0-…` 只是占位示例）。
+4. **pooler 偶尔报 `Connection terminated unexpectedly`**（常见于 `db push` 之后紧接 `migration list`）：**重跑一次即可**，不是密码错、不是迁移失败。连续失败再考虑 `--debug` 或换 Direct connection。
+
+> ⚠️ Reset 数据库密码后，必须同步更新 GitHub Secret `SUPABASE_DB_PASSWORD`（`.github/workflows/backup-supabase.yml` 用它做 `pg_dump`），否则当晚的 R2 备份会认证失败；本机 `.env.local` 的 `SUPABASE_DB_URL` 也要一起改。
 
 ### 常用命令
 
