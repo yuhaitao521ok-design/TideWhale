@@ -142,6 +142,44 @@ Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
 - 上限：每列表 50 只、每工作区 12 个分组、分组名 ≤12 字；复用 `lib/watchlist.ts` 的 `sanitize`。
 - 符号格式沿用 `^[A-Z0-9.^=-]{1,12}$`，服务端再次校验。
 
+### 5.1 已实现（Phase 1b）：`/api/me/watchlist`
+
+Phase 1b 只落地了「当前用户 Personal Workspace 的默认列表」这一最小闭环：上表的多列表 / 分组 CRUD / 原子重排接口**尚未实现**（排到 Phase 3 的团队与分享之前），实际可用的是：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/watchlist` | 返回 `{ watchlist }`；未登录 401，`AUTH_ENABLED=0` 时 404 `auth_disabled` |
+| PUT | `/api/me/watchlist` | 原子替换分组与标的，带 `expectedVersion` |
+
+PUT body：
+
+```json
+{
+  "listId": "uuid",
+  "expectedVersion": 3,
+  "groups": [{ "id": "uuid", "name": "Tech", "sortOrder": 0 }],
+  "items": [{ "symbol": "AAPL", "groupId": "uuid|null", "sortOrder": 0 }]
+}
+```
+
+- 版本冲突：`409` + `code: "version_conflict"`，响应里直接带回最新 `watchlist`，前端可立即重试。
+- 参数非法 / 超上限：`400` + `code: "invalid_watchlist"`；跨站请求：`403` + `code: "invalid_origin"`。
+- 服务端走 RPC（`supabase/migrations/20261122130000_watchlist_sync.sql`）：`get_my_watchlist()`、`replace_my_watchlist(p_list_id, p_expected_version, p_groups, p_items)`、`watchlist_payload(list_id)`，全部 `SECURITY INVOKER`，RLS 仍然生效。
+- 响应结构：
+
+```json
+{
+  "workspaceId": "uuid",
+  "watchlist": {
+    "id": "uuid",
+    "name": "My Watchlist",
+    "version": 4,
+    "items": [{ "symbol": "AAPL", "groupId": null, "sortOrder": 0 }],
+    "groups": [{ "id": "uuid", "name": "Tech", "sortOrder": 0 }]
+  }
+}
+```
+
 ---
 
 ## 6. 价格提醒

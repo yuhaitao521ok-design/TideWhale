@@ -205,7 +205,8 @@ Cloudflare Cron（每分钟）
 ### 语言
 
 - 现有：`zh-Hans` / `zh-Hant` / `en`。目标用户还需要 `th` / `vi` / `ja` / `ko`。
-- 当前 `t()` 缺词条回退中文；Phase 1 改为 **当前语言 → English → 中文**。
+- 当前 `t()` 缺词条回退中文；计划改为 **当前语言 → English → 中文**。
+  **现状（2026-11-23）**：仍是回退中文（`lib/i18n.ts:17`），尚未实现；随 Phase 3 的多语言一起做，不要按新顺序写文档。
 - 优先翻译：登录/注册/重置、导航、自选股、提醒、设置；营销页与新闻翻译后续补。
 - 服务端错误文本目前是中文；Phase 1 起 API 返回稳定错误码，前端按 `t()` 展示。
 
@@ -269,14 +270,16 @@ SUPABASE_DB_URL=               # session pooler，本地迁移/备份用
 
 ## 12. 路线图
 
-| 阶段 | 内容 | 依赖 |
+编号与 `docs/operations/supabase-field-notes.md` §10 保持一致（本文旧版曾把团队排在提醒之前，已废弃）。
+
+| 阶段 | 内容 | 状态 |
 | --- | --- | --- |
-| Phase 0 | schema/RLS/迁移、RFC、API 契约、配置手册、备份 workflow、env 样例 | 无 |
-| Phase 1 | Auth UI、个人 workspace、多自选列表、settings、localStorage 导入、两用户 RLS 测试 | Phase 0 |
-| Phase 2 | 团队邀请/角色、分享链接、版本冲突、审计 | Phase 1 |
-| Phase 3 | 提醒服务端评估、jobs Worker、邮件/推送、通知偏好、心跳 | Phase 1 |
-| Phase 4 | 研究池/回测持久化、R2 导出 | Phase 1 |
-| Phase 5 | TH/VI/JA/KO、时区、隐私/条款 | Phase 1 |
+| Phase 0 | schema/RLS/迁移、RFC、API 契约、配置手册、备份 workflow、env 样例 | ✅ 已完成（`b24f171` / `100ddb9`） |
+| Phase 1a | Auth UI、个人 workspace、登录 / 注册 / Google / 重置密码、账号菜单 | ✅ 已完成（`d6ad8d1`） |
+| Phase 1b | 自选股 + 分组 + 排序按账号云同步、并发串行化 | ✅ 已完成（`fe77bec` / `b6658ec`） |
+| Phase 1c | `user_settings` 图表设置、`price_alerts` 提醒、研究池、回测库 / 快照、多自选列表 UI | ⏳ 待开工（0/5） |
+| Phase 2 | 服务端提醒：jobs Worker + Cron + `evaluate_price_alerts` RPC + Resend + `job_runs` 心跳 | ⬜ 未开始 |
+| Phase 3 | 团队邀请 / 角色、分享链接、审计 UI、TH/VI/JA/KO、Turnstile、自定义域名 | ⬜ 未开始（`create_workspace` / `accept_workspace_invite` RPC 已在 Phase 0 埋好） |
 
 ---
 
