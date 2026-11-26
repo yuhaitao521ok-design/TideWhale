@@ -99,6 +99,19 @@ export function parseWatchlistsPayload(raw: unknown): CloudWatchlistsPayload | n
   };
 }
 
+/**
+ * Stored active list wins only while it still exists (another device may have
+ * deleted it); otherwise fall back to the default list, then the first one.
+ */
+export function pickActiveListId(
+  lists: CloudWatchlistSummary[],
+  stored: string | null,
+): string | null {
+  if (lists.length === 0) return null;
+  if (stored && lists.some((list) => list.id === stored)) return stored;
+  return (lists.find((list) => list.isDefault) ?? lists[0]).id;
+}
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

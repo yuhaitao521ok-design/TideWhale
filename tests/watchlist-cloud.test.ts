@@ -10,6 +10,7 @@ import {
   normalizeGroupIds,
   parseWatchlistSummaries,
   parseWatchlistsPayload,
+  pickActiveListId,
   sanitizeWatchlistName,
   type CloudWatchlistPayload,
 } from "@/lib/watchlist-cloud";
@@ -127,4 +128,16 @@ test("parseWatchlistsPayload：坏数据返回 null，正常数据保留 workspa
   assert.ok(payload);
   assert.equal(payload.workspaceId, "ws");
   assert.equal(payload.lists.length, 1);
+});
+
+test("pickActiveListId：优先记住的列表，失效后回默认，再回第一个", () => {
+  const lists = parseWatchlistSummaries([
+    { id: GROUP_A, name: "Main", isDefault: true },
+    { id: GROUP_B, name: "Tech" },
+  ]);
+
+  assert.equal(pickActiveListId(lists, GROUP_B), GROUP_B);
+  assert.equal(pickActiveListId(lists, "33333333-3333-4333-8333-333333333333"), GROUP_A);
+  assert.equal(pickActiveListId(lists, null), GROUP_A);
+  assert.equal(pickActiveListId([], GROUP_A), null);
 });

@@ -1,7 +1,7 @@
 # Supabase 实战笔记（TideWhale）
 
 - 更新时间：2026-11-23
-- 当前状态：**Phase 1b 完成**（登录 + 自选股按账号云同步 + 自动备份 + Workers Builds 修复）；**Phase 1c 进行中（3/5）**：图表设置、价格提醒、回测库与快照已同步；研究池 / 多列表待做
+- 当前状态：**Phase 1c 完成（5/5）**：图表设置、价格提醒、回测库 / 快照、研究池、多自选列表均已按账号云同步
 - 适用项目：Cloudflare Workers（OpenNext）+ Supabase（Tokyo / Free）
 - 重要：本文所有命令中的密码、key 都用占位符；**不要把真实值写进仓库或聊天**
 
@@ -45,7 +45,7 @@
 - 账号 A/B 自选股、分组、排序互相隔离；
 - 邮箱注册、Google 登录、邀请邮件、密码重置可用；
 - 本地 `pg_dump` 备份 + R2 自动备份均成功；
-- `npm test` 192 通过；`npm run build:cf` 通过。
+- `npm test` 230 通过；`npm run build:cf` 通过。
 
 ---
 
@@ -652,7 +652,7 @@ sudo apt install -y postgresql-client-17
 2. ✅ 价格提醒同步（`price_alerts`）：跨设备 —— `GET/PUT /api/me/alerts`、`20261123130000_alerts_sync.sql`；触发仍在页面内；
 3. ✅ 研究池同步（`research_pools`）：默认研究池的标的与顺序 —— `GET/PUT /api/me/research-pool`、`20261123150000_research_pool_sync.sql`；多研究池 UI 留给 Phase 3；
 4. ✅ 回测库 / 快照同步（`backtest_library` / `backtest_snapshots`）—— `GET/PATCH /api/me/backtest-library`、`GET/PUT /api/me/backtest-snapshots`、`20261123140000_backtest_sync.sql`；
-5. ⏳ 多自选列表：后端（`GET/POST/PATCH/DELETE /api/me/watchlists`、`20261123160000_watchlist_lists.sql`）已完成，剩 Dashboard 切换 UI。
+5. ✅ 多自选列表：后端（`GET/POST/PATCH/DELETE /api/me/watchlists`、`20261123160000_watchlist_lists.sql`）+ Dashboard 切换 / 新建 / 改名 / 删除 UI（最多 6 个列表，切换前自动落库，未登录保持单列表）。
 
 ### Phase 2
 
