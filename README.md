@@ -96,6 +96,7 @@ npm run build && npm start
 | `SUPABASE_PUBLISHABLE_KEY` | 开启登录时必填 | `sb_publishable_...`，服务端与浏览器都可持有 |
 | `SUPABASE_SECRET_KEY` | 否 | `sb_secret_...`，**仅服务端**（jobs / admin），绝不下发浏览器 |
 | `INTERNAL_API_TOKEN` | 否 | jobs Worker 调 `/api/internal/*` 的共享密钥；不配置时内部接口返回 404 `internal_disabled` |
+| `UNSUBSCRIBE_SECRET` | 否 | 邮件退订链接的 HMAC 密钥；不配置时 `/api/unsubscribe` 返回 501 |
 
 不配置 AI Key 时，行情功能完全可用，页面不会显示 AI 入口与面板，主界面更简洁。
 
@@ -152,8 +153,11 @@ app/
     me/watchlist/                   当前用户默认自选列表（GET / PUT，409 version_conflict）
     me/watchlists/                  多自选列表元数据与 CRUD（GET / POST / PATCH / DELETE）
     me/research-pool/               研究页默认标的池（GET / PUT，409 version_conflict）
+    me/notification-preferences/    邮件 / 推送 / 免打扰偏好（GET / PUT）
+    unsubscribe/                    token 退订邮件提醒（POST）
   (auth)/                           登录 / 注册 / 忘记密码 / 重置密码
   auth/callback/                    Google OAuth 与邮件链接回调
+  unsubscribe/                      邮件退订确认页（token）
 components/
   Dashboard.tsx PriceChart.tsx     主面板、SVG 走势图
   Sparkline.tsx SearchBox.tsx      迷你走势、搜索下拉
@@ -687,6 +691,7 @@ SEC 8-K 口径：
 | `SUPABASE_PUBLISHABLE_KEY` | Text | 开启登录时必填，`sb_publishable_...` |
 | `SUPABASE_SECRET_KEY` | Secret | 可选，`sb_secret_...`，仅服务端（jobs / admin）使用 |
 | `INTERNAL_API_TOKEN` | Secret | 可选，jobs Worker 调 `/api/internal/*` 的共享密钥；不配置时内部接口 404 |
+| `UNSUBSCRIBE_SECRET` | Secret | 可选，邮件退订链接签名；不配置时 `/api/unsubscribe` 返回 501 |
 
 > 这些是**运行时**变量：配好后访问 `/api/config`，`auth` 字段应为 `true`；如果是 `false`，先确认 `AUTH_ENABLED=1` 与三个 `SUPABASE_*` 都加在 Worker 的 **Variables and Secrets**（而不是仅 Build variables），详见 [supabase-field-notes.md](docs/operations/supabase-field-notes.md)。
 

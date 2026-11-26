@@ -100,6 +100,16 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 - 体积上限：单个 section 序列化后超过 16KB 返回 400 `settings_too_large`。
 - RPC：`get_my_settings()`、`patch_my_settings(p_sections, p_expected_version)`，均 `SECURITY INVOKER`，RLS 仍然生效。
 
+#### 已实现（Phase 2c）：`GET` / `PUT /api/me/notification-preferences`
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/notification-preferences` | `{ preferences: { emailEnabled, pushEnabled, quietHoursStart, quietHoursEnd, timezone } }`；没有行时返回默认（邮件开 / 推送关 / 无免打扰 / `Asia/Singapore`） |
+| PUT | `/api/me/notification-preferences` | 全量替换 5 个字段；免打扰必须两端齐全且不同（否则视为关闭）；时区非法回默认；`emailEnabled` / `pushEnabled` 非布尔 → 400 `invalid_preferences` |
+
+- 每用户一行，RLS 只允许本人读写；注册触发器已建默认行，缺失时按默认值返回。
+- 邮件退订见 §9「邮件退订」。
+
 ---
 
 ## 4. 工作区与成员
@@ -360,6 +370,17 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
 - `POST /api/internal/alerts/evaluate`、`GET /api/health` 仍待实现。
 - jobs Worker 见 `workers/alerts/`：Cron 每分钟调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`。
+
+#### 已实现（Phase 2c）：邮件退订
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/unsubscribe?token=...` | 确认页；不直接退订，避免邮件客户端预取链接误触发 |
+| POST | `/api/unsubscribe` | `{ token }`；验签通过后把 `notification_preferences.email_enabled` 置 `false`；未配置 `UNSUBSCRIBE_SECRET` 或服务端密钥 → 501 `unsubscribe_unavailable`；令牌无效 → 400 `invalid_token` |
+
+- token = `base64url("v1.<userId>")` + `.` + HMAC-SHA256 签名（`UNSUBSCRIBE_SECRET`），无状态、不落库；验签为常量时间比较。
+- 退订只影响邮件，站内提醒与浏览器通知不变；用户可在应用内重新开启。
+- 服务端更新走 `lib/db/admin.ts`（secret key，仅 route handler 使用）。
 
 #### 已实现（Phase 2）：提醒评估 RPC
 
