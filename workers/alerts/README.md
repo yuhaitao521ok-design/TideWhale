@@ -24,6 +24,7 @@ Web Push 仍未接入（iOS 需 PWA）。
 | --- | --- | --- |
 | `MAIN_WORKER_URL` | var（已写进 wrangler.jsonc） | 主站地址，例如 `https://data-insider.yuhaitao521ok.workers.dev` |
 | `PUBLIC_APP_URL` | var（已写进 wrangler.jsonc） | 邮件里「查看行情 / 退订」链接的前缀 |
+| `MAIN_WORKER` | **service binding** | 必填（已在 wrangler.jsonc 声明 `data-insider`）；Worker 之间不能用同一个 `*.workers.dev` 公共域名互调，会 404 |
 | `SUPABASE_URL` | secret | `https://<ref>.supabase.co` |
 | `SUPABASE_SECRET_KEY` | secret | `sb_secret_...`，只在 Worker 里用 |
 | `INTERNAL_API_TOKEN` | secret | 必须与主 Worker 的 `INTERNAL_API_TOKEN` 完全一致 |
@@ -54,6 +55,14 @@ curl -H "X-Internal-Token: <token>" http://127.0.0.1:8787/run
 # 或走本地 cron 入口
 curl "http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*"
 ```
+
+> 本地调试带 service binding：需要主站 Worker 也在本地跑（另一个 `wrangler dev`），
+> 或者用 `npm run dev:alerts -- --remote` 连接已部署的 `data-insider`。
+> 未配置 binding 时 `fetchQuotes` 会自动回退到 `MAIN_WORKER_URL` 公共地址（本机可用，
+> 但线上会 404）。
+
+> Cron 变更（新增 / 修改 / 删除）在全球网络生效**最长约 15 分钟**，期间可能漏跑；
+> 首次部署后别急着判定失败，可先用 `/run` 手动验证，再等 `job_runs` 出现 `scheduled` 心跳。
 
 ## 验证
 

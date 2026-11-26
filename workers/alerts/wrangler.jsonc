@@ -9,6 +9,12 @@
   "observability": {
     "enabled": true
   },
+  "services": [
+    {
+      "binding": "MAIN_WORKER",
+      "service": "data-insider"
+    }
+  ],
   "vars": {
     "MAIN_WORKER_URL": "https://data-insider.yuhaitao521ok.workers.dev",
     "PUBLIC_APP_URL": "https://data-insider.yuhaitao521ok.workers.dev"

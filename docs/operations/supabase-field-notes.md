@@ -331,6 +331,29 @@ npx wrangler secret put SUPABASE_SECRET_KEY
 - Redirect URLs 同时保留 localhost / workers.dev / 自定义域名，避免环境切换时反复改
 - Google Authorized origin 增加生产域名；redirect URI 始终是 Supabase 的 `/auth/v1/callback`
 
+### 5.4 Worker 互调：service binding 与 Cron
+
+提醒 Worker（`workers/alerts`）需要主站报价，**不能用 `https://data-insider.<acct>.workers.dev` 公共域名互调**：
+两个 Worker 都在 `workers.dev` 同一区，子请求会被边缘直接处理、绕过目标 Worker，表现是 `internal quotes 404`（同样代码用浏览器/Postman 请求却是 200）。
+
+正确做法是在 `workers/alerts/wrangler.jsonc` 声明 service binding，并优先走绑定：
+
+```jsonc
+"services": [{ "binding": "MAIN_WORKER", "service": "data-insider" }]
+```
+
+```ts
+const response = env.MAIN_WORKER
+  ? await env.MAIN_WORKER.fetch(new Request(url, { headers }))
+  : await fetch(url, { headers }); // 本地/回退
+```
+
+Cron 相关：
+
+- 新增 / 修改 / 删除 Cron **全球生效最长约 15 分钟**，期间会漏跑；首次部署先用 `/run` 手动验证。
+- 免费套餐：每账号最多 **5 个 Cron**、Cron 单次 CPU **10ms**、**50 subrequest/次**；提醒量上来后调 `ALERT_BATCH_SIZE` 或改 `*/2 * * * *`。
+- `wrangler secret put` 对已部署 Worker **即时生效**（无需重新 deploy），可用线上接口立刻验证。
+
 ---
 
 ## 6. 迁移标准流程（CLI 3.x）
@@ -626,6 +649,18 @@ sudo apt install -y postgresql-client-17
 - 症状：push 被拒：`refusing to allow a GitHub App to create or update workflow ... without workflows permission`。
 - 原因：自动化账号没有 `workflows` 权限。
 - 解决：在 GitHub 网页手动添加/编辑 `.github/workflows/*.yml`；源码放在 `docs/operations/` 供复制。
+
+### Worker 互调 404
+
+- 症状：提醒 Worker 调主站 `/api/internal/quotes` 一直 `404`，但同样 URL 在浏览器 / Postman 返回 200。
+- 原因：两个 Worker 同属 `*.workers.dev` 区，Worker 子请求不会重新进入目标 Worker（同区回源）。
+- 解决：加 service binding `MAIN_WORKER → data-insider`，用 `env.MAIN_WORKER.fetch(...)`；公共 URL 只作本地回退。
+
+### Cron 部署后不跑
+
+- 症状：`wrangler deploy` 显示 `Deployed triggers`，但 `job_runs` 十几分钟没有新行。
+- 原因：Cron Trigger 变更全球传播最长约 15 分钟（官方明确会漏跑）。
+- 解决：先用 `GET /run` 手动验证业务链路，再等传播；`wrangler triggers deploy` 可强制重推。
 
 ---
 

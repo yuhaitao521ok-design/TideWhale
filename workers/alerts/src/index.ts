@@ -30,6 +30,10 @@ export interface Env {
   SUPABASE_SECRET_KEY: string;
   MAIN_WORKER_URL: string;
   INTERNAL_API_TOKEN: string;
+  /** Service binding to the main OpenNext Worker (public workers.dev fetches 404). */
+  MAIN_WORKER?: {
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+  };
   /** Optional override, clamped to 1..50. */
   ALERT_BATCH_SIZE?: string;
   /** Email delivery (Phase 2c); missing values simply skip sending. */
@@ -115,11 +119,15 @@ async function fetchQuotes(env: Env, symbols: string[]): Promise<unknown[]> {
   const url = `${trimUrl(env.MAIN_WORKER_URL)}/api/internal/quotes?symbols=${encodeURIComponent(
     symbols.join(","),
   )}`;
-  const response = await fetch(url, {
-    headers: { "X-Internal-Token": env.INTERNAL_API_TOKEN },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`internal quotes ${response.status}`);
+  const headers = { "X-Internal-Token": env.INTERNAL_API_TOKEN };
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+
+  // Public workers.dev fetches between Workers on the same zone hit the edge
+  // instead of the target Worker (404), so production goes through the binding.
+  const response = env.MAIN_WORKER
+    ? await env.MAIN_WORKER.fetch(new Request(url, { headers, signal }))
+    : await fetch(url, { headers, signal });
+  if (!response.ok) throw new Error(`internal quotes ${response.status} ${url}`);
 
   const payload = (await response.json().catch(() => ({}))) as { quotes?: unknown };
   return Array.isArray(payload.quotes) ? payload.quotes : [];
