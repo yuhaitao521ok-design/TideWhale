@@ -662,6 +662,20 @@ sudo apt install -y postgresql-client-17
 - 原因：Cron Trigger 变更全球传播最长约 15 分钟（官方明确会漏跑）。
 - 解决：先用 `GET /run` 手动验证业务链路，再等传播；`wrangler triggers deploy` 可强制重推。
 
+### 提醒第一次真正触发就 400
+
+- 症状：平时 `job_runs` 全是 `ok`，一旦有价格穿越，立刻变成
+  `status=partial`、`failures=["evaluate_price_alerts 400"]`，邮件一封不发。
+- 直接调 RPC 能看到真实报错：
+  `{"code":"22P02","message":"malformed array literal: \"email\""}`。
+- 原因：`evaluate_price_alerts` 里 `channels_value text[] || 'email'` 的右边是**未定型字面量**，
+  Postgres 优先匹配 `anyarray || anyarray`，于是把 `'email'` 当数组字面量解析。
+  之前的运行 `triggered` 一直是 0，这行从没执行过，所以问题被藏住了。
+- 解决：显式加类型 `channels_value || 'email'::text`（`20261126152000_fix_alert_channels_concat.sql`）。
+  用 `array[]::text[]` 初始化也不对，应为 `'{}'::text[]`；两者都要改。
+- 回归保护：`tests/alert-evaluation-sql.test.ts` 静态检查**最新一版**函数定义，
+  CI 没有本地 Postgres 也能挡住这类回退。
+
 ---
 
 ## 9. 安全检查清单
