@@ -117,6 +117,7 @@ Supabase 项目、Google 登录、邮件模板、备份的配置步骤见 [docs/
 | `npm run build` / `npm start` | Node 生产构建（本机 / Vercel） |
 | `npm run build:cf` | OpenNext 构建，**部署 Cloudflare 必须用这个** |
 | `npm run preview:cf` / `npm run deploy:cf` | 本地 Workers 预览 / 直接部署 |
+| `npm run dev:alerts` / `npm run deploy:alerts` | 定时提醒 Worker 本地调试 / 部署（见下文） |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | esbuild 打包 `tests/*.test.ts` + `node --test` |
 | `npm run check:i18n` | 三语覆盖率检查（`-- --strict` 有缺失即失败） |
@@ -717,6 +718,19 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
   本次探针是响应头 `X-Data-Source: cnn`；首页 SSR HTML 只能证明组件存在，不能证明版本（数据区是客户端加载的）。
 
 - 构建命令必须是 `npm run build:cf`；`npm run build` 只产 `.next`，随后的 `wrangler deploy` 会报 `Could not find compiled Open Next config`。
+
+### 定时提醒 Worker（Phase 2）
+
+`workers/alerts/` 是独立于主站的小 Worker：Cloudflare Cron 每分钟评估云端价格提醒（关页也能触发），批量拉报价 → 写 `alert_events` → 记 `job_runs` 心跳。细节见 [workers/alerts/README.md](workers/alerts/README.md)。
+
+```bash
+# 主 Worker 先加 Secret：INTERNAL_API_TOKEN=<随机串>（Settings → Variables and Secrets）
+npm run deploy:alerts   # wrangler deploy --config workers/alerts/wrangler.jsonc
+npm run dev:alerts      # 本地 Cron 调试（--test-scheduled）
+```
+
+- 该 Worker 需要三个 Secret：`SUPABASE_URL`、`SUPABASE_SECRET_KEY`、`INTERNAL_API_TOKEN`（`npx wrangler secret put <NAME> --config workers/alerts/wrangler.jsonc`），其中令牌必须与主 Worker 完全一致。
+- 邮件 / Web Push 尚未接入（Phase 2c），目前触发的提醒会打成结构化日志。
 
 ### Vercel / 其他平台
 

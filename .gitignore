@@ -10,6 +10,7 @@
 # cloudflare / opennext
 /.open-next/
 /.wrangler/
+**/.wrangler/
 .dev.vars
 cloudflare-env.d.ts
 

@@ -359,6 +359,7 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - `INTERNAL_API_TOKEN` 未配置时返回 404 `internal_disabled`（接口默认不存在）；令牌不匹配返回 401 `unauthorized`。
 - 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
 - `POST /api/internal/alerts/evaluate`、`GET /api/health` 仍待实现。
+- jobs Worker 见 `workers/alerts/`：Cron 每分钟调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`。
 
 #### 已实现（Phase 2）：提醒评估 RPC
 
