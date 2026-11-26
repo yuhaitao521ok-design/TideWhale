@@ -18,6 +18,16 @@ import type { ResearchRow, ResearchSortKey } from "@/components/research/types";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import {
+  MAX_RESEARCH_SYMBOLS,
+  parseResearchPool,
+  parseResearchPoolCache,
+  pickResearchSymbols,
+  researchPoolCacheKey,
+  sameResearchSymbols,
+  sanitizeResearchSymbols,
+  serializeResearchPoolCache,
+} from "@/lib/research-pool-cloud";
+import {
   adjustedClose,
   alphaBeta,
   dailyReturns,
@@ -87,6 +97,18 @@ function readSymbols(raw: string | null): string[] {
   }
 }
 
+/** 按账号缓存标的池，换账号 / 未登录时互不影响 */
+function cachePoolSymbols(userId: string, symbols: string[]): void {
+  try {
+    window.localStorage.setItem(
+      researchPoolCacheKey(userId),
+      serializeResearchPoolCache(symbols),
+    );
+  } catch {
+    // 忽略隐私模式写入失败
+  }
+}
+
 export default function ResearchDashboard() {
   const { t } = useI18n();
   const [symbols, setSymbols] = useState<string[]>([...DEFAULT_WATCHLIST]);
@@ -103,17 +125,36 @@ export default function ResearchDashboard() {
   const [guideHighlight, setGuideHighlight] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  /* -------------------------- Phase 1c 云端同步状态 -------------------------- */
+  const [poolReady, setPoolReady] = useState(false);
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const poolSyncRef = useRef<{
+    version: number;
+    ready: boolean;
+    saving: boolean;
+    dirty: boolean;
+    skipNext: boolean;
+    timer: number | null;
+  }>({ version: 0, ready: false, saving: false, dirty: false, skipNext: false, timer: null });
+  const symbolsSnapshotRef = useRef<string[]>(symbols);
+
   const cacheRef = useRef(new Map<string, ClosePoint[]>());
 
   // 首次进入：优先用研究页自己的标的池，其次沿用自选股
   useEffect(() => {
-    const own = readSymbols(window.localStorage.getItem(UNIVERSE_KEY));
-    if (own.length > 0) {
-      setSymbols(own);
-      return;
+    try {
+      const own = readSymbols(window.localStorage.getItem(UNIVERSE_KEY));
+      if (own.length > 0) {
+        setSymbols(own);
+        return;
+      }
+      const watchlist = readSymbols(window.localStorage.getItem(WATCHLIST_KEY));
+      if (watchlist.length > 0) setSymbols(watchlist);
+    } finally {
+      // 读完（或确认没有存档）后再允许云端同步，避免首帧把存档覆盖成默认值
+      setPoolReady(true);
     }
-    const watchlist = readSymbols(window.localStorage.getItem(WATCHLIST_KEY));
-    if (watchlist.length > 0) setSymbols(watchlist);
   }, []);
 
   useEffect(() => {
@@ -123,6 +164,151 @@ export default function ResearchDashboard() {
       // 忽略隐私模式写入失败
     }
   }, [symbols]);
+
+  /* --------------------------- Phase 1c 云端同步 ---------------------------- */
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data: { authEnabled?: boolean; user?: { id: string } | null }) => {
+        if (cancelled) return;
+        if (data.authEnabled && data.user) setCloudUserId(data.user.id);
+      })
+      .catch(() => {
+        // 未登录 / 接口失败：保持纯本地模式
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const flushCloudPool = useCallback(async () => {
+    if (poolSyncRef.current.saving || !poolSyncRef.current.ready || !cloudUserId) return;
+    poolSyncRef.current.saving = true;
+
+    try {
+      while (poolSyncRef.current.dirty) {
+        poolSyncRef.current.dirty = false;
+        const snapshot = symbolsSnapshotRef.current;
+        const response = await fetch("/api/me/research-pool", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            symbols: snapshot,
+            expectedVersion: poolSyncRef.current.version,
+          }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          pool?: unknown;
+          error?: string;
+        };
+
+        if (response.ok && payload.pool) {
+          const saved = parseResearchPool(payload.pool);
+          if (saved) poolSyncRef.current.version = saved.version;
+          cachePoolSymbols(cloudUserId, snapshot);
+          setCloudError(null);
+          continue;
+        }
+
+        if (response.status === 409 && payload.pool) {
+          const remote = parseResearchPool(payload.pool);
+          if (remote) {
+            poolSyncRef.current.version = remote.version;
+            poolSyncRef.current.skipNext = true;
+            symbolsSnapshotRef.current = remote.symbols;
+            cachePoolSymbols(cloudUserId, remote.symbols);
+            setSymbols(remote.symbols);
+          }
+          setCloudError(t("研究池已在其他设备更新，已同步最新版本"));
+          break;
+        }
+
+        if (response.status === 501) break;
+        setCloudError(payload.error || t("研究池同步失败"));
+        break;
+      }
+    } catch {
+      setCloudError(t("研究池同步失败"));
+    } finally {
+      poolSyncRef.current.saving = false;
+    }
+  }, [cloudUserId, t]);
+
+  // 登录后首次合并：云端有标的就用云端（尊重另一台设备的删除），云端为空则导入本地。
+  useEffect(() => {
+    if (!poolReady || !cloudUserId) return;
+    if (poolSyncRef.current.ready) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/research-pool", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as {
+          pool?: unknown;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (response.status === 501) return; // 迁移尚未应用：静默跳过
+        if (!response.ok) {
+          setCloudError(payload.error || t("研究池同步失败"));
+          return;
+        }
+
+        const cloud = parseResearchPool(payload.pool);
+        const cloudSymbols = cloud?.symbols ?? [];
+        const cached = parseResearchPoolCache(
+          window.localStorage.getItem(researchPoolCacheKey(cloudUserId)),
+        );
+        const next = sanitizeResearchSymbols(pickResearchSymbols(cloudSymbols, cached, symbols));
+
+        poolSyncRef.current.version = cloud?.version ?? 0;
+        poolSyncRef.current.ready = true;
+        poolSyncRef.current.skipNext = true;
+        symbolsSnapshotRef.current = next;
+        cachePoolSymbols(cloudUserId, next);
+        setSymbols(next);
+
+        if (!sameResearchSymbols(next, cloudSymbols)) {
+          poolSyncRef.current.dirty = true;
+          void flushCloudPool();
+        }
+      } catch {
+        if (!cancelled) setCloudError(t("研究池同步失败"));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poolReady, cloudUserId]);
+
+  // 标的增删后 800ms 防抖写回（未登录时只走 localStorage）。
+  useEffect(() => {
+    if (!cloudUserId || !poolSyncRef.current.ready) return;
+    symbolsSnapshotRef.current = symbols;
+    cachePoolSymbols(cloudUserId, symbols);
+    if (poolSyncRef.current.skipNext) {
+      poolSyncRef.current.skipNext = false;
+      return;
+    }
+
+    poolSyncRef.current.dirty = true;
+    if (poolSyncRef.current.timer) window.clearTimeout(poolSyncRef.current.timer);
+    poolSyncRef.current.timer = window.setTimeout(() => {
+      poolSyncRef.current.timer = null;
+      void flushCloudPool();
+    }, 800);
+
+    return () => {
+      if (poolSyncRef.current.timer) {
+        window.clearTimeout(poolSyncRef.current.timer);
+        poolSyncRef.current.timer = null;
+      }
+    };
+  }, [symbols, cloudUserId, flushCloudPool]);
 
   const load = useCallback(
     async (list: string[], targetRange: RangeKey, controller: AbortController) => {
@@ -306,7 +492,9 @@ export default function ResearchDashboard() {
   function addSymbol(input: string) {
     const symbol = normalizeSymbol(input);
     if (!symbol) return;
-    setSymbols((prev) => (prev.includes(symbol) ? prev : [...prev, symbol]));
+    setSymbols((prev) =>
+      prev.includes(symbol) || prev.length >= MAX_RESEARCH_SYMBOLS ? prev : [...prev, symbol],
+    );
   }
 
   function removeSymbol(symbol: string) {
@@ -425,7 +613,7 @@ export default function ResearchDashboard() {
               <div>
                 <h2 className="text-[13px] font-medium">{t("标的池")}</h2>
                 <p className="mt-0.5 text-[10.5px] text-muted-foreground">
-                  {t("想研究谁就加谁：搜索或直接输入代码，数量没有上限，全部本地计算")}
+                  {t("想研究谁就加谁：搜索或直接输入代码，最多 100 只，全部本地计算")}
                 </p>
               </div>
               <span className="text-[10px] text-muted-foreground">
@@ -444,6 +632,9 @@ export default function ResearchDashboard() {
                 onClear={() => setSymbols([])}
                 pending={pending}
               />
+              {cloudError ? (
+                <p className="mt-2 text-[11px] text-negative-text">{cloudError}</p>
+              ) : null}
             </div>
           </section>
 

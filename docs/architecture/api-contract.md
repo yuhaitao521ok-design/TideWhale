@@ -291,6 +291,20 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 
 ---
 
+#### 已实现（Phase 1c）：研究池同步
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/research-pool` | `{ pool: { id, name, version, symbols } }`；迁移未应用时 501 `research_pool_unavailable`（前端静默跳过） |
+| PUT | `/api/me/research-pool` | `{ symbols, expectedVersion? }` 原子替换标的与顺序；≤100 只、8KB，冲突 409 带回最新 `pool` |
+
+- 只同步当前 Personal Workspace 的默认研究池（`research_pools.is_default` + `research_pool_items.symbol`），多研究池与切换 UI 留给 Phase 3。
+- RPC（`20261123150000_research_pool_sync.sql`）：`research_pool_payload(pool_id)`、`get_my_research_pool()`、`replace_my_research_pool(p_symbols, p_expected_version)`，均 `SECURITY INVOKER`，RLS 仍然生效。
+- 符号沿用 `^[A-Z0-9.^=-]{1,12}$`；服务端先整体校验再删除旧行，非法 payload 不会清空已有研究池；重复符号按首次出现去重，顺序即展示顺序。
+- 冲突策略：`version` 乐观锁（409 时前端直接应用服务端最新值）。首次登录时云端有标的以云端为准（尊重另一台设备的删除）；云端为空则以该账号缓存为准（空缓存也权威），只有从未登录过该账号的设备才导入匿名本地列表。
+
+---
+
 ## 8. 分享
 
 | 方法 | 路径 | 权限 | 说明 |
