@@ -3,11 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase, isSameOrigin } from "@/lib/auth/route";
 import { asObject } from "@/lib/auth/validation";
+import { isUuid } from "@/lib/watchlist-cloud";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/me/watchlist — current user's default watchlist. */
+const MISSING_RPC = /does not exist|PGRST202|42883/i;
+
+/** GET /api/me/watchlist[?listId=<uuid>] — default list or one specific list. */
 export async function GET(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.json(
@@ -27,6 +30,40 @@ export async function GET(request: NextRequest) {
           { status: 401 },
         ),
       );
+    }
+
+    const listId = request.nextUrl.searchParams.get("listId");
+    if (listId !== null) {
+      if (!isUuid(listId)) {
+        return commit(
+          NextResponse.json(
+            { error: "自选列表请求不合法", code: "invalid_watchlist" },
+            { status: 400 },
+          ),
+        );
+      }
+
+      const { data, error } = await supabase.rpc("watchlist_payload", {
+        p_list_id: listId,
+      });
+      if (error) {
+        return commit(
+          NextResponse.json(
+            { error: "自选股读取失败", code: "watchlist_read_failed" },
+            { status: 500 },
+          ),
+        );
+      }
+      if (!data) {
+        return commit(
+          NextResponse.json(
+            { error: "自选列表不存在", code: "watchlist_not_found" },
+            { status: 404 },
+          ),
+        );
+      }
+
+      return commit(NextResponse.json({ watchlist: data }));
     }
 
     const { data, error } = await supabase.rpc("get_my_watchlist");
@@ -79,7 +116,7 @@ export async function PUT(request: NextRequest) {
   const groups = Array.isArray(body.groups) ? body.groups : null;
   const items = Array.isArray(body.items) ? body.items : null;
 
-  if (!listId || expectedVersion === null || !groups || !items) {
+  if (!listId || !isUuid(listId) || expectedVersion === null || !groups || !items) {
     return NextResponse.json(
       { error: "自选股参数不完整", code: "invalid_input" },
       { status: 400 },
@@ -109,7 +146,9 @@ export async function PUT(request: NextRequest) {
     if (error) {
       const message = error.message ?? "";
       if (message.includes("version_conflict")) {
-        const { data: latest } = await supabase.rpc("get_my_watchlist");
+        const { data: latest } = await supabase.rpc("watchlist_payload", {
+          p_list_id: listId,
+        });
         return commit(
           NextResponse.json(
             {

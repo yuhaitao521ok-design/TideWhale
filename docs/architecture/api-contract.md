@@ -195,6 +195,21 @@ PUT body：
 }
 ```
 
+#### 已实现（Phase 1c）：多列表元数据与 CRUD（切换 UI 待接入）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/watchlists` | `{ workspaceId, lists: [{ id, name, isDefault, version, itemCount, groupCount }] }`；迁移未应用时 501 `watchlists_unavailable` |
+| POST | `/api/me/watchlists` | `{ name }` → 201 `{ id, workspaceId, lists }`；重名 409 `watchlist_name_conflict`，满 6 个 422 `too_many_watchlists` |
+| PATCH | `/api/me/watchlists` | `{ id, name }` → `{ workspaceId, lists }`；不存在 404 `watchlist_not_found` |
+| DELETE | `/api/me/watchlists?id=<uuid>` | → `{ workspaceId, lists }`；删最后一个 422 `cannot_delete_last_list`，删除默认列表时自动把最早的剩余列表设为默认 |
+
+- 列表名 1–20 字（`sanitizeWatchlistName` + SQL 双重校验），每个工作区最多 **6** 个列表。
+- 列表内容仍走 `GET /api/me/watchlist?listId=<uuid>` 与 `PUT /api/me/watchlist`（body 带 `listId`）；不带 `listId` 时行为与 Phase 1b 完全一致（默认列表）。
+- `409 version_conflict` 现在返回**同一个 `listId`** 的最新内容（此前固定回默认列表，多列表下会拿错数据）。
+- RPC（`20261123160000_watchlist_lists.sql`）：`watchlist_summaries` / `watchlists_payload` / `get_my_watchlists` / `create_my_watchlist` / `rename_my_watchlist` / `delete_my_watchlist`，均 `SECURITY INVOKER`。
+- 本阶段只落接口层，**Dashboard 的列表切换 / 新建 / 改名 / 删除 UI 尚未接入**，现有单列表调用完全不受影响。
+
 ---
 
 ## 6. 价格提醒
