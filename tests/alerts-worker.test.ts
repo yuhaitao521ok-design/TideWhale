@@ -150,3 +150,94 @@ test("runAlertCycle：拉代码 → 分批报价 → 评估 → 写 job_runs", a
     globalThis.fetch = originalFetch;
   }
 });
+
+test("runAlertCycle：配置 Resend 后发邮件并在 job_runs 记录数量", async () => {
+  const calls: {
+    url: string;
+    method: string;
+    body?: string;
+    headers?: Record<string, string>;
+  }[] = [];
+  const originalFetch = globalThis.fetch;
+
+  const emailEnv: Env = {
+    ...ENV,
+    RESEND_API_KEY: "re_test",
+    ALERT_EMAIL_FROM: "alerts@example.test",
+    PUBLIC_APP_URL: "https://app.example.test",
+    UNSUBSCRIBE_SECRET: "unsub-secret",
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? init.body : undefined;
+    calls.push({ url, method, body, headers: (init?.headers ?? {}) as Record<string, string> });
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-2" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-2") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["AAPL"]);
+    }
+    if (url.includes("/api/internal/quotes?symbols=")) {
+      return Response.json({ quotes: [{ symbol: "AAPL", price: 100 }] });
+    }
+    if (url.endsWith("/rest/v1/rpc/evaluate_price_alerts")) {
+      return Response.json({
+        evaluated: 1,
+        minute: 1,
+        triggered: [
+          {
+            eventId: "e1",
+            alertId: "a1",
+            userId: "11111111-1111-4111-8111-111111111111",
+            symbol: "AAPL",
+            direction: "above",
+            targetPrice: 90,
+            price: 100,
+            note: null,
+            channels: ["email"],
+          },
+        ],
+      });
+    }
+    if (url.includes("/rest/v1/profiles?")) {
+      return Response.json([
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          email: "a@b.com",
+          locale: "en",
+        },
+      ]);
+    }
+    if (url === "https://api.resend.com/emails") {
+      return Response.json({ id: "mail-1" });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runAlertCycle(emailEnv, new Date("2026-11-26T13:00:00Z"));
+    assert.equal(result.triggered.length, 1);
+
+    const mail = calls.find((call) => call.url === "https://api.resend.com/emails");
+    assert.ok(mail);
+    const payload = JSON.parse(mail?.body ?? "{}");
+    assert.deepEqual(payload.to, ["a@b.com"]);
+    assert.match(String(payload.html), /\/unsubscribe\?token=/);
+
+    const patch = calls.find(
+      (call) => call.method === "PATCH" && call.url.includes("/job_runs?id=eq.run-2"),
+    );
+    const patched = JSON.parse(patch?.body ?? "{}");
+    assert.equal(patched.status, "ok");
+    assert.deepEqual(patched.detail.emails, { sent: 1, skipped: 0, failed: 0 });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

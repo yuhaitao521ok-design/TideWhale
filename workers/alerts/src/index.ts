@@ -15,6 +15,8 @@
  */
 
 import { isInternalAuthorized } from "../../../lib/internal";
+import { signUnsubscribeToken } from "../../../lib/unsubscribe";
+import { alertEmailContent, sendAlertEmail } from "./email";
 import {
   chunk,
   parseEvaluateResult,
@@ -30,6 +32,11 @@ export interface Env {
   INTERNAL_API_TOKEN: string;
   /** Optional override, clamped to 1..50. */
   ALERT_BATCH_SIZE?: string;
+  /** Email delivery (Phase 2c); missing values simply skip sending. */
+  RESEND_API_KEY?: string;
+  ALERT_EMAIL_FROM?: string;
+  PUBLIC_APP_URL?: string;
+  UNSUBSCRIBE_SECRET?: string;
 }
 
 interface ScheduledController {
@@ -127,6 +134,98 @@ async function evaluate(env: Env, quotes: QuoteInput[]) {
   return parseEvaluateResult(await response.json().catch(() => null));
 }
 
+interface Recipient {
+  email: string;
+  locale: string;
+}
+
+async function recipientProfiles(env: Env, userIds: string[]): Promise<Map<string, Recipient>> {
+  const map = new Map<string, Recipient>();
+  const unique = Array.from(new Set(userIds)).filter((id) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id),
+  );
+  if (unique.length === 0) return map;
+
+  const response = await supabase(
+    env,
+    `/rest/v1/profiles?select=id,email,locale&id=in.(${unique.map(encodeURIComponent).join(",")})`,
+  );
+  if (!response.ok) throw new Error(`profiles ${response.status}`);
+
+  const rows = (await response.json().catch(() => [])) as {
+    id?: string;
+    email?: string;
+    locale?: string;
+  }[];
+  for (const row of rows) {
+    if (typeof row.id !== "string" || typeof row.email !== "string") continue;
+    if (!row.email.includes("@")) continue;
+    map.set(row.id, {
+      email: row.email,
+      locale: typeof row.locale === "string" ? row.locale : "en",
+    });
+  }
+  return map;
+}
+
+/** Sends at most one email per triggered alert; failures never abort the cycle. */
+async function deliverEmails(
+  env: Env,
+  triggered: TriggeredAlert[],
+): Promise<{ sent: number; skipped: number; failed: number }> {
+  const summary = { sent: 0, skipped: 0, failed: 0 };
+  const emailAlerts = triggered.filter((alert) => alert.channels.includes("email"));
+  if (emailAlerts.length === 0) return summary;
+
+  if (
+    !env.RESEND_API_KEY ||
+    !env.ALERT_EMAIL_FROM ||
+    !env.PUBLIC_APP_URL ||
+    !env.UNSUBSCRIBE_SECRET
+  ) {
+    summary.skipped = emailAlerts.length;
+    return summary;
+  }
+
+  let profiles: Map<string, Recipient>;
+  try {
+    profiles = await recipientProfiles(env, emailAlerts.map((alert) => alert.userId));
+  } catch (error) {
+    console.warn(`recipient lookup failed: ${error instanceof Error ? error.message : error}`);
+    summary.failed = emailAlerts.length;
+    return summary;
+  }
+
+  const appUrl = trimUrl(env.PUBLIC_APP_URL);
+
+  for (const alert of emailAlerts) {
+    const recipient = profiles.get(alert.userId);
+    if (!recipient) {
+      summary.skipped += 1;
+      continue;
+    }
+
+    const token = await signUnsubscribeToken(alert.userId, env.UNSUBSCRIBE_SECRET);
+    if (!token) {
+      summary.skipped += 1;
+      continue;
+    }
+
+    const unsubscribeUrl = `${appUrl}/unsubscribe?token=${encodeURIComponent(token)}`;
+    const content = alertEmailContent(alert, { appUrl, unsubscribeUrl, locale: recipient.locale });
+    const result = await sendAlertEmail(env, recipient.email, content, unsubscribeUrl);
+
+    if (result.sent) summary.sent += 1;
+    else if (result.skipped) summary.skipped += 1;
+    else {
+      summary.failed += 1;
+      console.warn(`alert email failed: ${result.error ?? "unknown"}`);
+    }
+  }
+
+  return summary;
+}
+
 /** One full evaluation pass; exported so the smoke test can call it directly. */
 export async function runAlertCycle(
   env: Env,
@@ -165,10 +264,18 @@ export async function runAlertCycle(
       }
     }
 
+    const emails = await deliverEmails(env, triggered);
+
     detail.evaluated = evaluated;
     detail.triggered = triggered.length;
+    detail.emails = emails;
     if (failures.length > 0) detail.failures = failures;
-    await finishRun(env, jobId, failures.length > 0 ? "partial" : "ok", detail);
+    await finishRun(
+      env,
+      jobId,
+      failures.length > 0 || emails.failed > 0 ? "partial" : "ok",
+      detail,
+    );
 
     // Phase 2c: enqueue these for email / push instead of only logging.
     for (const alert of triggered) {
