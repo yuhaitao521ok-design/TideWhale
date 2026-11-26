@@ -659,7 +659,8 @@ sudo apt install -y postgresql-client-17
 - ✅ 提醒评估：`evaluate_price_alerts` / `active_alert_symbols` RPC（`20261123170000_alert_evaluation.sql`）+ `/api/internal/quotes`（`INTERNAL_API_TOKEN`，常量时间比较）；
 - ✅ jobs Worker + Cloudflare Cron：`workers/alerts/`（每分钟、批量报价、`job_runs` 心跳；`npm run deploy:alerts` 单独部署）；
 - ✅ 通知偏好 + 退订：`GET/PUT /api/me/notification-preferences`、`/unsubscribe` 确认页 + `POST /api/unsubscribe`（HMAC token，`UNSUBSCRIBE_SECRET`）；
-- ⬜ Resend 邮件发送：worker 里渲染 + 发送（`RESEND_API_KEY` / `ALERT_EMAIL_FROM`）；Web Push 可选（iOS 需 PWA）。
+- ✅ Resend 邮件：worker 渲染中 / 英邮件 + `List-Unsubscribe`，结果记 `job_runs.detail.emails`；需要 `RESEND_API_KEY` / `ALERT_EMAIL_FROM` / `PUBLIC_APP_URL`；
+- ⬜ Web Push（iOS 需 PWA）+ 应用内通知设置 UI。
 
 ### Phase 3
 

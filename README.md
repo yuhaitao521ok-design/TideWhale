@@ -32,7 +32,7 @@
 - **技术指标**：一键添加 MA / EMA / MACD / RSI / BOLL，支持自定义参数；MA、EMA、BOLL 叠加主图，MACD、RSI 为副图，指标配置持久化
 - **技术面摘要**：图表下方自动给出结论（偏多 / 中性 / 偏空）+ 均线排列、RSI、BOLL 位置、量比、ATR、52 周位置、连涨连跌（固定参数、无需手动加指标）
 - **盘前 / 盘后 / 夜盘**：自动识别当前交易时段（盘前 / 交易中 / 盘后 / 夜盘 / 已收盘），盘前盘后价格与涨跌幅直接生效在报价、自选股与排序上；1D 分时图带盘前盘后阴影与淡化 K 线
-- **价格提醒**：为任意标的设定「涨到 / 跌破」目标价，价格穿越时弹出页面提示 +（可选）浏览器通知，提醒线与状态持久化到 localStorage
+- **价格提醒**：为任意标的设定「涨到 / 跌破」目标价，价格穿越时弹出页面提示 +（可选）浏览器通知，提醒线与状态持久化到 localStorage；**登录后关页也会由定时 Worker 评估并发送邮件提醒**（可在邮件底部一键退订）
 - **CSV 导出**：把当前周期 + 间隔的 OHLCV 数据导出为 CSV（含交易所当地时间与 UTC，方便 Excel / Python 分析）
 
 ### 自选股与市场数据
@@ -734,8 +734,9 @@ npm run deploy:alerts   # wrangler deploy --config workers/alerts/wrangler.jsonc
 npm run dev:alerts      # 本地 Cron 调试（--test-scheduled）
 ```
 
-- 该 Worker 需要三个 Secret：`SUPABASE_URL`、`SUPABASE_SECRET_KEY`、`INTERNAL_API_TOKEN`（`npx wrangler secret put <NAME> --config workers/alerts/wrangler.jsonc`），其中令牌必须与主 Worker 完全一致。
-- 邮件 / Web Push 尚未接入（Phase 2c），目前触发的提醒会打成结构化日志。
+- 该 Worker 需要几个 Secret：`SUPABASE_URL`、`SUPABASE_SECRET_KEY`、`INTERNAL_API_TOKEN`、`UNSUBSCRIBE_SECRET`（`npx wrangler secret put <NAME> --config workers/alerts/wrangler.jsonc`），其中 `INTERNAL_API_TOKEN` / `UNSUBSCRIBE_SECRET` 必须与主 Worker 完全一致。
+- 邮件（可选）：再加 `RESEND_API_KEY` 与 `ALERT_EMAIL_FROM`（Resend 验证过的域名）；不配则只把触发结果写进 `job_runs`，不发信。
+- Web Push 尚未接入；邮件底部带 `/unsubscribe?token=` 退订链接。
 
 ### Vercel / 其他平台
 

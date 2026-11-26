@@ -10,29 +10,39 @@
    `GET /api/internal/quotes?symbols=...`（带 `X-Internal-Token`）；
 3. `POST /rest/v1/rpc/evaluate_price_alerts` 原子地记录 `last_checked_price`、
    写 `alert_events`、把穿越的提醒置为 `triggered`；
-4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`），方便监控。
+4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计，方便监控；
+5. 对 `channels` 含 `email` 的触发提醒：查 `profiles` 邮箱 → 渲染中 / 英邮件 →
+   Resend 发送（带 `List-Unsubscribe` 指向 `/unsubscribe?token=`）。
 
-邮件 / Web Push 属于 Phase 2c：当前只把触发的提醒打成结构化日志
-（`{"type":"alert_triggered", ...}`）。
+邮件未配置时只记日志（`{"type":"alert_triggered", ...}`），不会报错；
+发送结果写进 `job_runs.detail.emails = { sent, skipped, failed }`，失败不重试、不阻塞下一轮。
+Web Push 仍未接入（iOS 需 PWA）。
 
 ## 需要配置的变量
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
 | `MAIN_WORKER_URL` | var（已写进 wrangler.jsonc） | 主站地址，例如 `https://data-insider.yuhaitao521ok.workers.dev` |
+| `PUBLIC_APP_URL` | var（已写进 wrangler.jsonc） | 邮件里「查看行情 / 退订」链接的前缀 |
 | `SUPABASE_URL` | secret | `https://<ref>.supabase.co` |
 | `SUPABASE_SECRET_KEY` | secret | `sb_secret_...`，只在 Worker 里用 |
 | `INTERNAL_API_TOKEN` | secret | 必须与主 Worker 的 `INTERNAL_API_TOKEN` 完全一致 |
+| `UNSUBSCRIBE_SECRET` | secret | 必须与主 Worker 的 `UNSUBSCRIBE_SECRET` 完全一致（Worker 签发、主站验签） |
+| `RESEND_API_KEY` | secret（可选） | 不配则不发邮件，只记日志 |
+| `ALERT_EMAIL_FROM` | secret（可选） | 例如 `TideWhale <alerts@yourdomain.com>`，需在 Resend 验证过域名 |
 | `ALERT_BATCH_SIZE` | var（可选） | 每批代码数，1–50，默认 50 |
 
 ```powershell
 npx wrangler secret put SUPABASE_URL --config workers/alerts/wrangler.jsonc
 npx wrangler secret put SUPABASE_SECRET_KEY --config workers/alerts/wrangler.jsonc
 npx wrangler secret put INTERNAL_API_TOKEN --config workers/alerts/wrangler.jsonc
+npx wrangler secret put UNSUBSCRIBE_SECRET --config workers/alerts/wrangler.jsonc
+npx wrangler secret put RESEND_API_KEY --config workers/alerts/wrangler.jsonc
+npx wrangler secret put ALERT_EMAIL_FROM --config workers/alerts/wrangler.jsonc
 ```
 
-> 主 Worker 也要配同一个 `INTERNAL_API_TOKEN`（Settings → Variables and Secrets），
-> 并用 `--keep-vars` 部署；否则 `/api/internal/quotes` 会返回 404。
+> 主 Worker 也要配 `INTERNAL_API_TOKEN`、`UNSUBSCRIBE_SECRET`、`SUPABASE_SECRET_KEY`
+> （Settings → Variables and Secrets），并用 `--keep-vars` 部署；否则内部报价 404、退订 501。
 
 ## 部署 / 本地调试
 

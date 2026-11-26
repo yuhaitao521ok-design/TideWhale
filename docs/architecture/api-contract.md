@@ -370,6 +370,7 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
 - `POST /api/internal/alerts/evaluate`、`GET /api/health` 仍待实现。
 - jobs Worker 见 `workers/alerts/`：Cron 每分钟调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`。
+- 触发后 worker 查 `profiles` 邮箱，按 `channels` 用 Resend 发信（`List-Unsubscribe` 指向 `/unsubscribe?token=`）；结果记 `job_runs.detail.emails`，失败不重试。
 
 #### 已实现（Phase 2c）：邮件退订
 
