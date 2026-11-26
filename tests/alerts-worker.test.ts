@@ -207,6 +207,78 @@ test("runAlertCycle：配置 service binding 时不走公共网络取报价", as
   }
 });
 
+test("runAlertCycle：报价 5xx 时重试一次后成功", async () => {
+  const originalFetch = globalThis.fetch;
+  let quoteCalls = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-4" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-4") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["AAPL"]);
+    }
+    if (url.includes("/api/internal/quotes?symbols=")) {
+      quoteCalls += 1;
+      if (quoteCalls === 1) return new Response("upstream_error", { status: 502 });
+      return Response.json({ quotes: [{ symbol: "AAPL", price: 100 }] });
+    }
+    if (url.endsWith("/rest/v1/rpc/evaluate_price_alerts")) {
+      return Response.json({ evaluated: 1, minute: 1, triggered: [] });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runAlertCycle(ENV, new Date("2026-11-26T13:00:00Z"));
+    assert.equal(result.evaluated, 1);
+    assert.equal(quoteCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAlertCycle：报价 401 不重试", async () => {
+  const originalFetch = globalThis.fetch;
+  let quoteCalls = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-5" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-5") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["AAPL"]);
+    }
+    if (url.includes("/api/internal/quotes?symbols=")) {
+      quoteCalls += 1;
+      return new Response("unauthorized", { status: 401 });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runAlertCycle(ENV, new Date("2026-11-26T13:00:00Z"));
+    assert.equal(result.evaluated, 0);
+    assert.equal(quoteCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("runAlertCycle：配置 Resend 后发邮件并在 job_runs 记录数量", async () => {
   const calls: {
     url: string;

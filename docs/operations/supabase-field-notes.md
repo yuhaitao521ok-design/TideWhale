@@ -662,6 +662,15 @@ sudo apt install -y postgresql-client-17
 - 原因：Cron Trigger 变更全球传播最长约 15 分钟（官方明确会漏跑）。
 - 解决：先用 `GET /run` 手动验证业务链路，再等传播；`wrangler triggers deploy` 可强制重推。
 
+### 提醒偶发 `internal quotes 502`
+
+- 症状：`job_runs` 偶尔 `partial`，`failures=["internal quotes 502 https://.../api/internal/quotes?..."]`，
+  下一分钟又自己恢复 `ok`。
+- 原因：主站 `loadQuotes` 的缓存是**进程内**（Worker 冷启动即为空），冷 isolate 下会直接打上游；
+  Yahoo 被限流切到 Nasdaq，而 BTC-USD 这类加密代码 Nasdaq 不覆盖 → 整批抛 502。
+- 解决：提醒 Worker 对 5xx / 网络错误**重试一次**（700ms 退避，4xx 不重试），
+  仍失败则记为 `partial`，下一分钟自然重试；价格提醒按分钟粒度，漏一轮不会漏掉穿越判断。
+
 ### 提醒第一次真正触发就 400
 
 - 症状：平时 `job_runs` 全是 `ok`，一旦有价格穿越，立刻变成

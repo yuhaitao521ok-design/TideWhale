@@ -54,6 +54,9 @@ interface ExecutionContext {
 
 const MAX_BATCH = 50;
 const TIMEOUT_MS = 15_000;
+/** One retry with a short backoff smooths over provider blips (502s). */
+const QUOTE_ATTEMPTS = 2;
+const QUOTE_RETRY_MS = 700;
 
 function trimUrl(value: string): string {
   return value.replace(/\/+$/, "");
@@ -115,22 +118,47 @@ async function activeSymbols(env: Env): Promise<string[]> {
   return data.filter((symbol): symbol is string => typeof symbol === "string");
 }
 
+async function requestQuoteBatch(
+  env: Env,
+  url: string,
+  headers: Record<string, string>,
+): Promise<Response> {
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  // Public workers.dev fetches between Workers on the same zone hit the edge
+  // instead of the target Worker (404), so production goes through the binding.
+  return env.MAIN_WORKER
+    ? env.MAIN_WORKER.fetch(new Request(url, { headers, signal }))
+    : fetch(url, { headers, signal });
+}
+
 async function fetchQuotes(env: Env, symbols: string[]): Promise<unknown[]> {
   const url = `${trimUrl(env.MAIN_WORKER_URL)}/api/internal/quotes?symbols=${encodeURIComponent(
     symbols.join(","),
   )}`;
   const headers = { "X-Internal-Token": env.INTERNAL_API_TOKEN };
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  let lastError = new Error(`internal quotes unavailable ${url}`);
 
-  // Public workers.dev fetches between Workers on the same zone hit the edge
-  // instead of the target Worker (404), so production goes through the binding.
-  const response = env.MAIN_WORKER
-    ? await env.MAIN_WORKER.fetch(new Request(url, { headers, signal }))
-    : await fetch(url, { headers, signal });
-  if (!response.ok) throw new Error(`internal quotes ${response.status} ${url}`);
+  for (let attempt = 1; attempt <= QUOTE_ATTEMPTS; attempt += 1) {
+    let retryable = true;
+    try {
+      const response = await requestQuoteBatch(env, url, headers);
+      if (response.ok) {
+        const payload = (await response.json().catch(() => ({}))) as { quotes?: unknown };
+        return Array.isArray(payload.quotes) ? payload.quotes : [];
+      }
 
-  const payload = (await response.json().catch(() => ({}))) as { quotes?: unknown };
-  return Array.isArray(payload.quotes) ? payload.quotes : [];
+      // 4xx (token / input) will never succeed on retry.
+      retryable = response.status >= 500;
+      throw new Error(`internal quotes ${response.status} ${url}`);
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      if (!retryable || attempt === QUOTE_ATTEMPTS) throw lastError;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, QUOTE_RETRY_MS));
+  }
+
+  throw lastError;
 }
 
 async function evaluate(env: Env, quotes: QuoteInput[]) {
