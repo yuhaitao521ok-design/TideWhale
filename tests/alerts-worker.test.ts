@@ -151,6 +151,62 @@ test("runAlertCycle：拉代码 → 分批报价 → 评估 → 写 job_runs", a
   }
 });
 
+test("runAlertCycle：配置 service binding 时不走公共网络取报价", async () => {
+  const originalFetch = globalThis.fetch;
+  const bindingCalls: { url: string; token: string | null }[] = [];
+  const fetchCalls: string[] = [];
+
+  const boundEnv: Env = {
+    ...ENV,
+    MAIN_WORKER: {
+      async fetch(input) {
+        const request = input instanceof Request ? input : new Request(input);
+        bindingCalls.push({
+          url: request.url,
+          token: request.headers.get("X-Internal-Token"),
+        });
+        return Response.json({ quotes: [{ symbol: "AAPL", price: 100 }] });
+      },
+    },
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    fetchCalls.push(url);
+
+    if (url.includes("/api/internal/quotes")) {
+      throw new Error("同区公共域名请求应当被 service binding 取代");
+    }
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-3" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-3") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["AAPL"]);
+    }
+    if (url.endsWith("/rest/v1/rpc/evaluate_price_alerts")) {
+      return Response.json({ evaluated: 1, minute: 1, triggered: [] });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runAlertCycle(boundEnv, new Date("2026-11-26T13:00:00Z"));
+
+    assert.equal(result.evaluated, 1);
+    assert.equal(bindingCalls.length, 1);
+    assert.equal(bindingCalls[0].token, "internal-token");
+    assert.match(bindingCalls[0].url, /\/api\/internal\/quotes\?symbols=AAPL$/);
+    assert.ok(!fetchCalls.some((url) => url.includes("/api/internal/quotes")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("runAlertCycle：配置 Resend 后发邮件并在 job_runs 记录数量", async () => {
   const calls: {
     url: string;
