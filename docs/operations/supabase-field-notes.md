@@ -650,7 +650,7 @@ sudo apt install -y postgresql-client-17
 
 1. ✅ 图表设置同步（`user_settings`）：周期 / 间隔 / 指标 / 图表模式 —— `GET/PATCH /api/me/settings`、`20261123120000_user_settings_sync.sql`；
 2. ✅ 价格提醒同步（`price_alerts`）：跨设备 —— `GET/PUT /api/me/alerts`、`20261123130000_alerts_sync.sql`；触发仍在页面内；
-3. 研究池同步（`research_pools`）；
+3. ✅ 研究池同步（`research_pools`）：默认研究池的标的与顺序 —— `GET/PUT /api/me/research-pool`、`20261123150000_research_pool_sync.sql`；多研究池 UI 留给 Phase 3；
 4. ✅ 回测库 / 快照同步（`backtest_library` / `backtest_snapshots`）—— `GET/PATCH /api/me/backtest-library`、`GET/PUT /api/me/backtest-snapshots`、`20261123140000_backtest_sync.sql`；
 5. 多自选列表切换 UI。
 
@@ -676,6 +676,10 @@ sudo apt install -y postgresql-client-17
 | `supabase/migrations/20261122000000_init.sql` | 22 张表 + RLS + 触发器 |
 | `supabase/migrations/20261122120000_handle_user_delete.sql` | 删除 Auth 用户时处理 workspace |
 | `supabase/migrations/20261122130000_watchlist_sync.sql` | 自选股 RPC |
+| `supabase/migrations/20261123120000_user_settings_sync.sql` | 图表设置 RPC |
+| `supabase/migrations/20261123130000_alerts_sync.sql` | 价格提醒 RPC |
+| `supabase/migrations/20261123140000_backtest_sync.sql` | 回测库 / 快照 RPC |
+| `supabase/migrations/20261123150000_research_pool_sync.sql` | 研究池 RPC |
 | `docs/architecture/persistence-auth.md` | 架构 RFC |
 | `docs/architecture/api-contract.md` | API 契约 |
 | `docs/operations/supabase-setup.md` | 配置手册 |

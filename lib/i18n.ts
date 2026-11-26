@@ -744,12 +744,12 @@ const ZH_HANT: Record<string, string> = {
   "怎么看这张表": "怎麼看這張表",
   "怎么读": "怎麼讀",
   "恢复自选": "恢復自選",
-  "想研究谁就加谁：搜索或直接输入代码，数量没有上限，全部本地计算": "想研究誰就加誰：搜尋或直接輸入代碼，數量沒有上限，全部本地計算",
+  "想研究谁就加谁：搜索或直接输入代码，最多 100 只，全部本地计算": "想研究誰就加誰：搜尋或直接輸入代碼，最多 100 檔，全部本地計算",
   "按相关聚类": "按相關聚類",
   "收益-风险象限": "收益-風險象限",
   "收起": "收起",
   "收起因子说明": "收起因子說明",
-  "日收益 · 按共同交易日对齐 · 标的可自由增删（无数量上限）": "日收益 · 按共同交易日對齊 · 標的可自由增刪（無數量上限）",
+  "日收益 · 按共同交易日对齐 · 标的可自由增删（最多 100 只）": "日收益 · 按共同交易日對齊 · 標的可自由增刪（最多 100 檔）",
   "是什么": "是什麼",
   "最低相关": "最低相關",
   "最好": "最好",
@@ -922,6 +922,8 @@ const ZH_HANT: Record<string, string> = {
   "价格提醒同步失败": "價格提醒同步失敗",
   "回测数据同步失败": "回測資料同步失敗",
   "回测库已在其他设备更新，已同步最新版本": "回測庫已在其他裝置更新，已同步最新版本",
+  "研究池同步失败": "研究池同步失敗",
+  "研究池已在其他设备更新，已同步最新版本": "研究池已在其他裝置更新，已同步最新版本",
 };
 
 /** 英文词典（key 为简体原文） */
@@ -1638,12 +1640,12 @@ const EN: Record<string, string> = {
   "怎么看这张表": "How to read the table",
   "怎么读": "How to read",
   "恢复自选": "Reset to watchlist",
-  "想研究谁就加谁：搜索或直接输入代码，数量没有上限，全部本地计算": "Add any name you want: search or type a ticker, no cap, all computed locally",
+  "想研究谁就加谁：搜索或直接输入代码，最多 100 只，全部本地计算": "Add any name you want: search or type a ticker (up to 100), all computed locally",
   "按相关聚类": "Cluster order",
   "收益-风险象限": "Return-risk map",
   "收起": "Collapse",
   "收起因子说明": "Hide factor guide",
-  "日收益 · 按共同交易日对齐 · 标的可自由增删（无数量上限）": "Daily returns · aligned on common trading days · add or remove freely (no cap)",
+  "日收益 · 按共同交易日对齐 · 标的可自由增删（最多 100 只）": "Daily returns · aligned on common trading days · add or remove freely (up to 100)",
   "是什么": "What it is",
   "最低相关": "Lowest",
   "最好": "Best",
@@ -1816,6 +1818,8 @@ const EN: Record<string, string> = {
   "价格提醒同步失败": "Could not sync price alerts",
   "回测数据同步失败": "Could not sync backtest data",
   "回测库已在其他设备更新，已同步最新版本": "Backtest library changed on another device. Latest version loaded.",
+  "研究池同步失败": "Could not sync the research pool",
+  "研究池已在其他设备更新，已同步最新版本": "Research pool changed on another device. Latest version loaded.",
 };
 
 const DICTIONARIES: Record<Locale, Record<string, string>> = {

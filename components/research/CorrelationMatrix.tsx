@@ -155,7 +155,7 @@ export default function CorrelationMatrix({
         <div>
           <h2 className="text-[13px] font-medium">{t("相关性矩阵")}</h2>
           <p className="mt-0.5 text-[10.5px] text-muted-foreground">
-            {t("日收益 · 按共同交易日对齐 · 标的可自由增删（无数量上限）")} · {rangeLabel}
+            {t("日收益 · 按共同交易日对齐 · 标的可自由增删（最多 100 只）")} · {rangeLabel}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
