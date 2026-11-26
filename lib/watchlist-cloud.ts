@@ -29,6 +29,76 @@ export interface LocalWatchlistState {
   groupMap: Record<string, string>;
 }
 
+/** List-level metadata returned by `get_my_watchlists()`. */
+export interface CloudWatchlistSummary {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  version: number;
+  itemCount: number;
+  groupCount: number;
+}
+
+/** Shape returned by `GET /api/me/watchlists`. */
+export interface CloudWatchlistsPayload {
+  workspaceId: string;
+  lists: CloudWatchlistSummary[];
+}
+
+/** Must match the `>= 6` guard in `create_my_watchlist`. */
+export const MAX_WATCHLISTS = 6;
+
+/** Must match the `char_length(...) between 1 and 20` guard in SQL. */
+export const MAX_WATCHLIST_NAME = 20;
+
+/** Trims + collapses inner whitespace; null means the name is unusable. */
+export function sanitizeWatchlistName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name || name.length > MAX_WATCHLIST_NAME) return null;
+  return name;
+}
+
+/** Drops rows that are not usable lists instead of crashing the picker. */
+export function parseWatchlistSummaries(raw: unknown): CloudWatchlistSummary[] {
+  if (!Array.isArray(raw)) return [];
+
+  const next: CloudWatchlistSummary[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+
+    if (typeof row.id !== "string" || !isUuid(row.id)) continue;
+    const name = typeof row.name === "string" ? row.name.trim().slice(0, MAX_WATCHLIST_NAME) : "";
+    if (!name) continue;
+
+    const version = Number(row.version);
+    const itemCount = Number(row.itemCount);
+    const groupCount = Number(row.groupCount);
+
+    next.push({
+      id: row.id,
+      name,
+      isDefault: row.isDefault === true,
+      version: Number.isFinite(version) ? Math.max(0, Math.trunc(version)) : 0,
+      itemCount: Number.isFinite(itemCount) ? Math.max(0, Math.trunc(itemCount)) : 0,
+      groupCount: Number.isFinite(groupCount) ? Math.max(0, Math.trunc(groupCount)) : 0,
+    });
+    if (next.length >= MAX_WATCHLISTS) break;
+  }
+
+  return next;
+}
+
+export function parseWatchlistsPayload(raw: unknown): CloudWatchlistsPayload | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const source = raw as Record<string, unknown>;
+  return {
+    workspaceId: typeof source.workspaceId === "string" ? source.workspaceId : "",
+    lists: parseWatchlistSummaries(source.lists),
+  };
+}
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

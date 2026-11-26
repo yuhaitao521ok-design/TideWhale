@@ -2,10 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  MAX_WATCHLISTS,
+  MAX_WATCHLIST_NAME,
   cloudToLocalState,
   isUuid,
   localStateToPayload,
   normalizeGroupIds,
+  parseWatchlistSummaries,
+  parseWatchlistsPayload,
+  sanitizeWatchlistName,
   type CloudWatchlistPayload,
 } from "@/lib/watchlist-cloud";
 
@@ -65,4 +70,61 @@ test("normalizeGroupIds：把旧 g... id 换成 UUID 并同步 groupMap", () => 
   );
   assert.equal(isUuid(normalized.groups[0].id), true);
   assert.equal(normalized.groupMap.AAPL, normalized.groups[0].id);
+});
+
+test("sanitizeWatchlistName：去首尾空格、合并内部空白、限制长度", () => {
+  assert.equal(sanitizeWatchlistName("  Tech   Leaders  "), "Tech Leaders");
+  assert.equal(sanitizeWatchlistName("科技"), "科技");
+  assert.equal(sanitizeWatchlistName("x".repeat(MAX_WATCHLIST_NAME)), "x".repeat(MAX_WATCHLIST_NAME));
+  assert.equal(sanitizeWatchlistName("x".repeat(MAX_WATCHLIST_NAME + 1)), null);
+  assert.equal(sanitizeWatchlistName("   "), null);
+  assert.equal(sanitizeWatchlistName(42), null);
+});
+
+test("parseWatchlistSummaries：丢弃非法行、规范计数、按上限截断", () => {
+  const lists = parseWatchlistSummaries([
+    {
+      id: GROUP_A,
+      name: " Tech ",
+      isDefault: true,
+      version: 4.9,
+      itemCount: 3.2,
+      groupCount: "2",
+    },
+    { id: "not-a-uuid", name: "Bad" },
+    { id: GROUP_B, name: "   " },
+    { id: GROUP_B, name: "Chips", isDefault: false, version: -1, itemCount: null },
+  ]);
+
+  assert.equal(lists.length, 2);
+  assert.deepEqual(lists[0], {
+    id: GROUP_A,
+    name: "Tech",
+    isDefault: true,
+    version: 4,
+    itemCount: 3,
+    groupCount: 2,
+  });
+  assert.equal(lists[1].isDefault, false);
+  assert.equal(lists[1].version, 0);
+  assert.equal(lists[1].itemCount, 0);
+
+  const many = Array.from({ length: MAX_WATCHLISTS + 3 }, (_, index) => ({
+    id: `11111111-1111-4111-8111-11111111111${index % 10}`,
+    name: `L${index}`,
+  }));
+  assert.equal(parseWatchlistSummaries(many).length, MAX_WATCHLISTS);
+});
+
+test("parseWatchlistsPayload：坏数据返回 null，正常数据保留 workspaceId", () => {
+  assert.equal(parseWatchlistsPayload(null), null);
+  assert.equal(parseWatchlistsPayload([]), null);
+
+  const payload = parseWatchlistsPayload({
+    workspaceId: "ws",
+    lists: [{ id: GROUP_A, name: "Tech" }],
+  });
+  assert.ok(payload);
+  assert.equal(payload.workspaceId, "ws");
+  assert.equal(payload.lists.length, 1);
 });

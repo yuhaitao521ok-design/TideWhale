@@ -147,6 +147,7 @@ app/
     institutions/correlation/
     auth/                           signup / login / google / logout / forgot / update-password / session
     me/watchlist/                   当前用户默认自选列表（GET / PUT，409 version_conflict）
+    me/watchlists/                  多自选列表元数据与 CRUD（GET / POST / PATCH / DELETE）
     me/research-pool/               研究页默认标的池（GET / PUT，409 version_conflict）
   (auth)/                           登录 / 注册 / 忘记密码 / 重置密码
   auth/callback/                    Google OAuth 与邮件链接回调

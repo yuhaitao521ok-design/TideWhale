@@ -652,7 +652,7 @@ sudo apt install -y postgresql-client-17
 2. ✅ 价格提醒同步（`price_alerts`）：跨设备 —— `GET/PUT /api/me/alerts`、`20261123130000_alerts_sync.sql`；触发仍在页面内；
 3. ✅ 研究池同步（`research_pools`）：默认研究池的标的与顺序 —— `GET/PUT /api/me/research-pool`、`20261123150000_research_pool_sync.sql`；多研究池 UI 留给 Phase 3；
 4. ✅ 回测库 / 快照同步（`backtest_library` / `backtest_snapshots`）—— `GET/PATCH /api/me/backtest-library`、`GET/PUT /api/me/backtest-snapshots`、`20261123140000_backtest_sync.sql`；
-5. 多自选列表切换 UI。
+5. ⏳ 多自选列表：后端（`GET/POST/PATCH/DELETE /api/me/watchlists`、`20261123160000_watchlist_lists.sql`）已完成，剩 Dashboard 切换 UI。
 
 ### Phase 2
 
@@ -680,6 +680,7 @@ sudo apt install -y postgresql-client-17
 | `supabase/migrations/20261123130000_alerts_sync.sql` | 价格提醒 RPC |
 | `supabase/migrations/20261123140000_backtest_sync.sql` | 回测库 / 快照 RPC |
 | `supabase/migrations/20261123150000_research_pool_sync.sql` | 研究池 RPC |
+| `supabase/migrations/20261123160000_watchlist_lists.sql` | 多自选列表 RPC |
 | `docs/architecture/persistence-auth.md` | 架构 RFC |
 | `docs/architecture/api-contract.md` | API 契约 |
 | `docs/operations/supabase-setup.md` | 配置手册 |
