@@ -144,6 +144,7 @@ app/
     markets/ indices/ fear-greed/   市场全景、全球指数、恐惧贪婪
     fundamentals/ search/ insight/  基本面、搜索、AI 解读
     config/                         前端功能探测
+    health/                         公共健康检查（uptime / 暂停告警）
     news/                           新闻聚合
     earnings/calendar/ detail/      财报日历与详情
     institutions/13f/ ownership/    13F、机构持股、名人相关性

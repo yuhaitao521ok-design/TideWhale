@@ -660,6 +660,7 @@ sudo apt install -y postgresql-client-17
 - ✅ jobs Worker + Cloudflare Cron：`workers/alerts/`（每分钟、批量报价、`job_runs` 心跳；`npm run deploy:alerts` 单独部署）；
 - ✅ 通知偏好 + 退订：`GET/PUT /api/me/notification-preferences`、`/unsubscribe` 确认页 + `POST /api/unsubscribe`（HMAC token，`UNSUBSCRIBE_SECRET`）；
 - ✅ Resend 邮件：worker 渲染中 / 英邮件 + `List-Unsubscribe`，结果记 `job_runs.detail.emails`；需要 `RESEND_API_KEY` / `ALERT_EMAIL_FROM` / `PUBLIC_APP_URL`；
+- ✅ `/api/health`：公开健康检查（认证状态 + Supabase 可达性），用于 Free 项目暂停 / 外部 uptime 告警；
 - ⬜ Web Push（iOS 需 PWA）+ 应用内通知设置 UI。
 
 ### Phase 3

@@ -368,9 +368,18 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 
 - `INTERNAL_API_TOKEN` 未配置时返回 404 `internal_disabled`（接口默认不存在）；令牌不匹配返回 401 `unauthorized`。
 - 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
-- `POST /api/internal/alerts/evaluate`、`GET /api/health` 仍待实现。
+- `POST /api/internal/alerts/evaluate` 仍待实现（当前 worker 直接调 RPC，暂不需要）。
 - jobs Worker 见 `workers/alerts/`：Cron 每分钟调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`。
 - 触发后 worker 查 `profiles` 邮箱，按 `channels` 用 Resend 发信（`List-Unsubscribe` 指向 `/unsubscribe?token=`）；结果记 `job_runs.detail.emails`，失败不重试。
+
+#### 已实现（Phase 2）：健康检查
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | 公开、无敏感信息：`{ status: "ok"\|"degraded", time, auth: { enabled, supabaseConfigured, supabaseReachable } }` |
+
+- 仅当「认证开启 + Supabase 已配置」时才探测 `${SUPABASE_URL}/auth/v1/health`（2.5s 超时）；探测失败 → `degraded`，可用于 Free 项目暂停告警。
+- 不返回任何 key、用户或数据库内容；`Cache-Control: no-store`。
 
 #### 已实现（Phase 2c）：邮件退订
 
