@@ -195,7 +195,7 @@ PUT body：
 }
 ```
 
-#### 已实现（Phase 1c）：多列表元数据与 CRUD（切换 UI 待接入）
+#### 已实现（Phase 1c）：多列表元数据、CRUD 与切换 UI
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -208,7 +208,9 @@ PUT body：
 - 列表内容仍走 `GET /api/me/watchlist?listId=<uuid>` 与 `PUT /api/me/watchlist`（body 带 `listId`）；不带 `listId` 时行为与 Phase 1b 完全一致（默认列表）。
 - `409 version_conflict` 现在返回**同一个 `listId`** 的最新内容（此前固定回默认列表，多列表下会拿错数据）。
 - RPC（`20261123160000_watchlist_lists.sql`）：`watchlist_summaries` / `watchlists_payload` / `get_my_watchlists` / `create_my_watchlist` / `rename_my_watchlist` / `delete_my_watchlist`，均 `SECURITY INVOKER`。
-- 本阶段只落接口层，**Dashboard 的列表切换 / 新建 / 改名 / 删除 UI 尚未接入**，现有单列表调用完全不受影响。
+- Dashboard 已接入：登录后自选股面板顶部显示列表 tab（≤6 个），点击切换、双击或点铅笔改名、垃圾桶删除（至少保留一个）；选中的列表按账号记在 `localStorage`（`data-insider:user:<id>:watchlist:active`），换设备回落到默认列表。
+- 切换 / 新建前会先把当前列表 800ms 防抖中的改动落库（最多等约 2 秒）；排空失败则中止操作并提示，避免把旧列表的改动写到新列表上。
+- 未登录仍是单列表，行为与 Phase 1b 完全一致（不显示列表 tab）。
 
 ---
 

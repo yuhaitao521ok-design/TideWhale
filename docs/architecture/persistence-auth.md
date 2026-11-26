@@ -277,7 +277,7 @@ SUPABASE_DB_URL=               # session pooler，本地迁移/备份用
 | Phase 0 | schema/RLS/迁移、RFC、API 契约、配置手册、备份 workflow、env 样例 | ✅ 已完成（`b24f171` / `100ddb9`） |
 | Phase 1a | Auth UI、个人 workspace、登录 / 注册 / Google / 重置密码、账号菜单 | ✅ 已完成（`d6ad8d1`） |
 | Phase 1b | 自选股 + 分组 + 排序按账号云同步、并发串行化 | ✅ 已完成（`fe77bec` / `b6658ec`） |
-| Phase 1c | `user_settings` 图表设置、`price_alerts` 提醒、研究池、回测库 / 快照、多自选列表 UI | ⏳ 进行中（4/5，多列表后端已就绪，剩切换 UI） |
+| Phase 1c | `user_settings` 图表设置、`price_alerts` 提醒、研究池、回测库 / 快照、多自选列表 UI | ✅ 已完成（5/5） |
 | Phase 2 | 服务端提醒：jobs Worker + Cron + `evaluate_price_alerts` RPC + Resend + `job_runs` 心跳 | ⬜ 未开始 |
 | Phase 3 | 团队邀请 / 角色、分享链接、审计 UI、TH/VI/JA/KO、Turnstile、自定义域名 | ⬜ 未开始（`create_workspace` / `accept_workspace_invite` RPC 已在 Phase 0 埋好） |
 

@@ -31,10 +31,16 @@ import { scrollToSectionWithRetry } from "@/lib/scroll";
 import { matchLocalSuggestions, mergeSuggestions } from "@/lib/local-suggest";
 import { CROSS_ASSET_DEFINITIONS } from "@/lib/market-panels";
 import {
+  MAX_WATCHLISTS,
+  MAX_WATCHLIST_NAME,
   cloudToLocalState,
   localStateToPayload,
   normalizeGroupIds,
+  parseWatchlistSummaries,
+  pickActiveListId,
+  sanitizeWatchlistName,
   type CloudWatchlistPayload,
+  type CloudWatchlistSummary,
 } from "@/lib/watchlist-cloud";
 import {
   chartSection,
@@ -128,6 +134,15 @@ const GROUPS_KEY = "data-insider:watchlist-groups:v1";
 const GROUP_MAP_KEY = "data-insider:watchlist-group-map:v1";
 const GROUP_COLLAPSED_KEY = "data-insider:watchlist-groups-collapsed:v1";
 const WATCHLIST_IMPORTED_PREFIX = "data-insider:watchlist-imported:";
+
+/** 上次选中的自选列表（按账号隔离），换设备时回落到默认列表 */
+function watchlistActiveKey(userId: string): string {
+  return `data-insider:user:${userId}:watchlist:active`;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 const POLL_MS = 30_000;
 const INTRADAY_POLL_MS = 60_000;
 
@@ -250,6 +265,45 @@ export default function Dashboard() {
   const cloudDirtyRef = useRef(false);
   const cloudSavingRef = useRef(false);
   const cloudTimerRef = useRef<number | null>(null);
+
+  /** 多自选列表（Phase 1c）：元数据；当前列表内容仍在 watchlist / groups / groupMap */
+  const [cloudLists, setCloudLists] = useState<CloudWatchlistSummary[]>([]);
+  const [creatingList, setCreatingList] = useState(false);
+  const [newListName, setNewListName] = useState("");
+  const [renamingListId, setRenamingListId] = useState<string | null>(null);
+  const [renameListName, setRenameListName] = useState("");
+  const [listBusy, setListBusy] = useState(false);
+  const activeListRef = useRef<string | null>(null);
+
+  /** 把某个列表的云端内容切换到当前工作区（切换 / 新建 / 删除后都走这里） */
+  const applyListDetail = useCallback((detail: CloudWatchlistPayload) => {
+    const local = cloudToLocalState(detail);
+    cloudRef.current = {
+      listId: detail.watchlist.id,
+      version: detail.watchlist.version,
+      skipNext: true,
+    };
+    activeListRef.current = detail.watchlist.id;
+    setCloudListId(detail.watchlist.id);
+    setWatchlist(local.watchlist);
+    setGroups(local.groups);
+    setGroupMap(local.groupMap);
+    setCloudLists((prev) =>
+      prev.map((list) =>
+        list.id === detail.watchlist.id
+          ? {
+              ...list,
+              version: detail.watchlist.version,
+              itemCount: detail.watchlist.items.length,
+              groupCount: detail.watchlist.groups.length,
+            }
+          : list,
+      ),
+    );
+    setSelected((prev) =>
+      local.watchlist.includes(prev) ? prev : local.watchlist[0] ?? prev,
+    );
+  }, []);
   /** 云端图表设置（Phase 1c）：version 做乐观锁，ready 表示已完成初次合并 */
   const settingsRef = useRef({ version: 0, ready: false, skipNext: false });
   const settingsSavingRef = useRef(false);
@@ -466,6 +520,23 @@ export default function Dashboard() {
     if (!hydrated) return;
     let cancelled = false;
 
+    /** 读取某个列表的完整内容；失败返回 null 并写入 cloudError */
+    async function fetchListDetail(listId: string): Promise<CloudWatchlistPayload | null> {
+      const response = await fetch(
+        `/api/me/watchlist?listId=${encodeURIComponent(listId)}`,
+        { cache: "no-store" },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        watchlist?: CloudWatchlistPayload | null;
+        error?: string;
+      };
+      if (!response.ok || !payload.watchlist) {
+        if (!cancelled) setCloudError(payload.error || t("自选股同步失败"));
+        return null;
+      }
+      return payload.watchlist;
+    }
+
     async function loadCloudWatchlist() {
       try {
         const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
@@ -475,6 +546,89 @@ export default function Dashboard() {
         };
         if (cancelled) return;
         if (!session.authEnabled || !session.user) return;
+
+        const userId = session.user.id;
+
+        // 多列表（Phase 1c）：先取元数据；迁移未应用或元数据为空时退回单列表路径。
+        const listsRes = await fetch("/api/me/watchlists", { cache: "no-store" });
+        const listsPayload = (await listsRes.json().catch(() => ({}))) as { lists?: unknown };
+        if (cancelled) return;
+
+        let summaries = listsRes.ok ? parseWatchlistSummaries(listsPayload.lists) : [];
+        if (summaries.length > 0) {
+          const storedActive = window.localStorage.getItem(watchlistActiveKey(userId));
+          const activeId = pickActiveListId(summaries, storedActive);
+          if (!activeId) return;
+
+          let activeDetail = await fetchListDetail(activeId);
+          if (cancelled || !activeDetail) return;
+
+          // 首次登录：默认列表还是空的，就把浏览器里的列表导入一次。
+          const defaultSummary = summaries.find((list) => list.isDefault) ?? summaries[0];
+          const importedKey = `${WATCHLIST_IMPORTED_PREFIX}${userId}`;
+          if (
+            defaultSummary &&
+            defaultSummary.itemCount === 0 &&
+            defaultSummary.groupCount === 0 &&
+            (watchlist.length > 0 || groups.length > 0) &&
+            !window.localStorage.getItem(importedKey)
+          ) {
+            const target =
+              activeDetail.watchlist.id === defaultSummary.id
+                ? activeDetail
+                : await fetchListDetail(defaultSummary.id);
+            if (cancelled) return;
+
+            if (
+              target &&
+              target.watchlist.items.length === 0 &&
+              target.watchlist.groups.length === 0
+            ) {
+              const normalized = normalizeGroupIds(groups, groupMap);
+              const putResponse = await fetch("/api/me/watchlist", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  listId: target.watchlist.id,
+                  expectedVersion: target.watchlist.version,
+                  ...localStateToPayload({
+                    watchlist,
+                    groups: normalized.groups,
+                    groupMap: normalized.groupMap,
+                  }),
+                }),
+              });
+              const putPayload = (await putResponse.json().catch(() => ({}))) as {
+                watchlist?: CloudWatchlistPayload | null;
+                error?: string;
+              };
+              if (cancelled) return;
+              if (putResponse.ok && putPayload.watchlist) {
+                window.localStorage.setItem(importedKey, "1");
+                if (putPayload.watchlist.watchlist.id === activeDetail.watchlist.id) {
+                  activeDetail = putPayload.watchlist;
+                }
+                // 导入后刷新默认列表 tab 上的数量
+                summaries = summaries.map((list) =>
+                  list.id === target.watchlist.id
+                    ? { ...list, itemCount: watchlist.length, groupCount: groups.length }
+                    : list,
+                );
+              } else {
+                setCloudError(putPayload.error || t("自选股同步失败"));
+              }
+            }
+          }
+
+          if (cancelled) return;
+          setCloudLists(summaries);
+          setCloudUserId(userId);
+          setStorageMode("cloud");
+          applyListDetail(activeDetail);
+          window.localStorage.setItem(watchlistActiveKey(userId), activeDetail.watchlist.id);
+          setCloudError(null);
+          return;
+        }
 
         const response = await fetch("/api/me/watchlist", { cache: "no-store" });
         const payload = (await response.json().catch(() => ({}))) as {
@@ -523,6 +677,7 @@ export default function Dashboard() {
         }
 
         const local = cloudToLocalState(remote);
+        activeListRef.current = remote.watchlist.id;
         cloudRef.current = {
           listId: remote.watchlist.id,
           version: remote.watchlist.version,
@@ -558,11 +713,14 @@ export default function Dashboard() {
       while (cloudDirtyRef.current) {
         cloudDirtyRef.current = false;
         const snapshot = cloudStateRef.current;
+        const listId = cloudRef.current.listId;
+        if (!listId) break;
+
         const response = await fetch("/api/me/watchlist", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            listId: cloudRef.current.listId,
+            listId,
             expectedVersion: cloudRef.current.version,
             ...localStateToPayload(snapshot),
           }),
@@ -571,26 +729,31 @@ export default function Dashboard() {
           watchlist?: CloudWatchlistPayload | null;
           error?: string;
         };
+        const saved = payload.watchlist;
 
-        if (response.ok && payload.watchlist) {
-          cloudRef.current.version = payload.watchlist.watchlist.version;
+        if (response.ok && saved) {
+          cloudRef.current.version = saved.watchlist.version;
+          // 同步刷新列表 tab 上的标的数 / 分组数 / 版本
+          setCloudLists((prev) =>
+            prev.map((list) =>
+              list.id === listId
+                ? {
+                    ...list,
+                    version: saved.watchlist.version,
+                    itemCount: snapshot.watchlist.length,
+                    groupCount: snapshot.groups.length,
+                  }
+                : list,
+            ),
+          );
           setCloudError(null);
           continue;
         }
 
-        if (response.status === 409 && payload.watchlist) {
-          const latest = cloudToLocalState(payload.watchlist);
-          cloudRef.current = {
-            listId: payload.watchlist.watchlist.id,
-            version: payload.watchlist.watchlist.version,
-            skipNext: true,
-          };
-          setWatchlist(latest.watchlist);
-          setGroups(latest.groups);
-          setGroupMap(latest.groupMap);
-          setSelected((prev) =>
-            latest.watchlist.includes(prev) ? prev : latest.watchlist[0] ?? prev,
-          );
+        if (response.status === 409 && saved) {
+          // 切换列表之后旧列表的响应才回来：不要覆盖当前列表
+          if (listId !== activeListRef.current) break;
+          applyListDetail(saved);
           setCloudError(t("自选股已在其他设备更新，已同步最新版本"));
           break;
         }
@@ -603,7 +766,186 @@ export default function Dashboard() {
     } finally {
       cloudSavingRef.current = false;
     }
-  }, [t]);
+  }, [applyListDetail, t]);
+
+  /** 等当前列表的改动全部落库（切换 / 新建 / 删除前调用）；返回是否已排空 */
+  const drainCloudSaves = useCallback(async (): Promise<boolean> => {
+    if (cloudTimerRef.current) {
+      window.clearTimeout(cloudTimerRef.current);
+      cloudTimerRef.current = null;
+    }
+    for (let guard = 0; guard < 40; guard += 1) {
+      if (cloudSavingRef.current) {
+        await sleep(50);
+        continue;
+      }
+      if (!cloudDirtyRef.current) return true;
+      await flushCloudSave();
+    }
+    return !cloudDirtyRef.current && !cloudSavingRef.current;
+  }, [flushCloudSave]);
+
+  const loadListById = useCallback(
+    async (listId: string): Promise<boolean> => {
+      const response = await fetch(
+        `/api/me/watchlist?listId=${encodeURIComponent(listId)}`,
+        { cache: "no-store" },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        watchlist?: CloudWatchlistPayload | null;
+        error?: string;
+      };
+      if (!response.ok || !payload.watchlist) {
+        setCloudError(payload.error || t("自选股同步失败"));
+        // 没有切换成功：别让下一次编辑被 skipNext 吞掉
+        cloudRef.current.skipNext = false;
+        return false;
+      }
+      applyListDetail(payload.watchlist);
+      if (cloudUserId) {
+        window.localStorage.setItem(watchlistActiveKey(cloudUserId), listId);
+      }
+      return true;
+    },
+    [applyListDetail, cloudUserId, t],
+  );
+
+  /** 切换列表：先把当前列表的改动落库，再拉新列表 */
+  const switchList = useCallback(
+    async (listId: string) => {
+      if (listBusy || listId === activeListRef.current) return;
+      setListBusy(true);
+      try {
+        if (!(await drainCloudSaves())) {
+          setCloudError(t("自选股同步失败"));
+          return;
+        }
+        if (await loadListById(listId)) setCloudError(null);
+      } finally {
+        setListBusy(false);
+      }
+    },
+    [drainCloudSaves, listBusy, loadListById, t],
+  );
+
+  const createList = useCallback(async () => {
+    const name = sanitizeWatchlistName(newListName);
+    if (!name) {
+      setCloudError(t("列表名称需为 1-20 个字符"));
+      return;
+    }
+    setListBusy(true);
+    try {
+      if (!(await drainCloudSaves())) {
+        setCloudError(t("自选股同步失败"));
+        return;
+      }
+      const response = await fetch("/api/me/watchlists", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        id?: string;
+        lists?: unknown;
+        error?: string;
+      };
+      if (!response.ok) {
+        setCloudError(payload.error || t("自选股同步失败"));
+        return;
+      }
+
+      const lists = parseWatchlistSummaries(payload.lists);
+      setCloudLists(lists);
+      setCreatingList(false);
+      setNewListName("");
+
+      const createdId =
+        typeof payload.id === "string"
+          ? payload.id
+          : lists.find((list) => list.name === name)?.id;
+      if (createdId) await loadListById(createdId);
+      setCloudError(null);
+    } catch {
+      setCloudError(t("自选股同步失败"));
+    } finally {
+      setListBusy(false);
+    }
+  }, [drainCloudSaves, loadListById, newListName, t]);
+
+  const renameList = useCallback(async () => {
+    const listId = renamingListId;
+    if (!listId) return;
+    const name = sanitizeWatchlistName(renameListName);
+    if (!name) {
+      setCloudError(t("列表名称需为 1-20 个字符"));
+      return;
+    }
+    setListBusy(true);
+    try {
+      const response = await fetch("/api/me/watchlists", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: listId, name }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        lists?: unknown;
+        error?: string;
+      };
+      if (!response.ok) {
+        setCloudError(payload.error || t("自选股同步失败"));
+        return;
+      }
+      setCloudLists(parseWatchlistSummaries(payload.lists));
+      setRenamingListId(null);
+      setRenameListName("");
+      setCloudError(null);
+    } catch {
+      setCloudError(t("自选股同步失败"));
+    } finally {
+      setListBusy(false);
+    }
+  }, [renameListName, renamingListId, t]);
+
+  const deleteList = useCallback(async () => {
+    const listId = activeListRef.current;
+    if (!listId) return;
+    if (!window.confirm(t("确定删除这个自选列表？列表里的标的会一起删除。"))) return;
+
+    setListBusy(true);
+    try {
+      // 正在删除的列表不用再回写，先清掉待保存的改动
+      if (cloudTimerRef.current) {
+        window.clearTimeout(cloudTimerRef.current);
+        cloudTimerRef.current = null;
+      }
+      cloudDirtyRef.current = false;
+      cloudRef.current.skipNext = true;
+
+      const response = await fetch(
+        `/api/me/watchlists?id=${encodeURIComponent(listId)}`,
+        { method: "DELETE" },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        lists?: unknown;
+        error?: string;
+      };
+      if (!response.ok) {
+        setCloudError(payload.error || t("自选股同步失败"));
+        return;
+      }
+
+      const lists = parseWatchlistSummaries(payload.lists);
+      setCloudLists(lists);
+      const next = lists.find((list) => list.isDefault) ?? lists[0];
+      if (next) await loadListById(next.id);
+      setCloudError(null);
+    } catch {
+      setCloudError(t("自选股同步失败"));
+    } finally {
+      setListBusy(false);
+    }
+  }, [loadListById, t]);
 
   useEffect(() => {
     cloudStateRef.current = { watchlist, groups, groupMap };
@@ -2125,6 +2467,147 @@ export default function Dashboard() {
                 </button>
               </div>
             </div>
+
+            {storageMode === "cloud" && cloudLists.length > 0 && (
+              <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+                <div className="scroll-thin flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+                  {cloudLists.map((list) => (
+                    <div key={list.id} className="shrink-0">
+                      {renamingListId === list.id ? (
+                        <input
+                          autoFocus
+                          value={renameListName}
+                          maxLength={MAX_WATCHLIST_NAME}
+                          onChange={(event) => setRenameListName(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") void renameList();
+                            if (event.key === "Escape") {
+                              setRenamingListId(null);
+                              setRenameListName("");
+                            }
+                          }}
+                          onBlur={() => {
+                            setRenamingListId(null);
+                            setRenameListName("");
+                          }}
+                          aria-label={t("列表名称")}
+                          className="h-6 w-24 rounded-md border border-accent/60 bg-card px-1.5 text-[11px] outline-none"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void switchList(list.id)}
+                          onDoubleClick={() => {
+                            setRenamingListId(list.id);
+                            setRenameListName(list.name);
+                          }}
+                          disabled={listBusy}
+                          aria-pressed={list.id === cloudListId}
+                          title={`${list.name} · ${list.itemCount}`}
+                          className={`inline-flex h-6 max-w-[110px] items-center gap-1 rounded-md px-1.5 text-[11px] transition-colors ${
+                            list.id === cloudListId
+                              ? "bg-accent-soft text-accent"
+                              : "text-muted-foreground hover:bg-hover hover:text-foreground"
+                          } ${listBusy ? "opacity-60" : ""}`}
+                        >
+                          <span className="truncate">{list.name}</span>
+                          <span className="num text-[9.5px] opacity-60">{list.itemCount}</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  {creatingList ? (
+                    <input
+                      autoFocus
+                      value={newListName}
+                      maxLength={MAX_WATCHLIST_NAME}
+                      onChange={(event) => setNewListName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") void createList();
+                        if (event.key === "Escape") {
+                          setCreatingList(false);
+                          setNewListName("");
+                        }
+                      }}
+                      onBlur={() => {
+                        setCreatingList(false);
+                        setNewListName("");
+                      }}
+                      placeholder={t("新建列表")}
+                      aria-label={t("新建列表")}
+                      className="h-6 w-24 shrink-0 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+                    />
+                  ) : (
+                    cloudLists.length < MAX_WATCHLISTS && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreatingList(true);
+                          setNewListName("");
+                        }}
+                        aria-label={t("新建列表")}
+                        title={t("新建列表")}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <path
+                            d="M12 5v14M5 12h14"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {cloudListId && (
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const active = cloudLists.find((list) => list.id === cloudListId);
+                        setRenamingListId(cloudListId);
+                        setRenameListName(active?.name ?? "");
+                      }}
+                      aria-label={t("重命名")}
+                      title={t("重命名")}
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path
+                          d="M4 20h4l10-10-4-4L4 16v4Z"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </button>
+                    {cloudLists.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => void deleteList()}
+                        aria-label={t("删除列表")}
+                        title={t("删除列表")}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-negative-text"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <path
+                            d="M5 7h14M10 7V5h4v2m-6 0v12m4-12v12M8 7l1 13h6l1-13"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {addBoxOpen && (
               <div ref={addBoxRef} className="border-b border-border bg-muted/30">
