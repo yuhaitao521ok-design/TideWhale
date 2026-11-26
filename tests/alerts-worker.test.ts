@@ -1,0 +1,152 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { runAlertCycle, type Env } from "../workers/alerts/src/index";
+import { chunk, parseEvaluateResult, quotesToPayload } from "../workers/alerts/src/payload";
+
+const ENV: Env = {
+  SUPABASE_URL: "https://db.example.test/",
+  SUPABASE_SECRET_KEY: "service-key",
+  MAIN_WORKER_URL: "https://app.example.test/",
+  INTERNAL_API_TOKEN: "internal-token",
+  ALERT_BATCH_SIZE: "2",
+};
+
+test("chunk：按批切分，不产生空批", () => {
+  assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunk([], 3), []);
+  assert.deepEqual(chunk([1], 0), [[1]]);
+});
+
+test("quotesToPayload：清洗代码与价格，丢弃非法项", () => {
+  assert.deepEqual(
+    quotesToPayload([
+      { symbol: " aapl ", price: 210.5 },
+      { symbol: "msft", price: "0" },
+      { symbol: "bad symbol", price: 10 },
+      { symbol: "NVDA", price: null },
+      null,
+      42,
+    ]),
+    [{ symbol: "AAPL", price: 210.5 }],
+  );
+  assert.deepEqual(quotesToPayload(null), []);
+});
+
+test("parseEvaluateResult：丢弃非法触发项，默认值安全", () => {
+  const parsed = parseEvaluateResult({
+    evaluated: 3.9,
+    minute: 123.7,
+    triggered: [
+      {
+        eventId: "e1",
+        alertId: "a1",
+        userId: "u1",
+        symbol: "AAPL",
+        direction: "above",
+        targetPrice: "200",
+        price: "210.5",
+        note: null,
+        channels: ["email", 7],
+      },
+      { eventId: "e2", alertId: "a2" },
+      { eventId: "e3", alertId: "a3", userId: "u3", symbol: "bad symbol", direction: "above", targetPrice: 1, price: 2 },
+    ],
+  });
+
+  assert.equal(parsed.evaluated, 3);
+  assert.equal(parsed.minute, 123);
+  assert.equal(parsed.triggered.length, 1);
+  assert.deepEqual(parsed.triggered[0], {
+    eventId: "e1",
+    alertId: "a1",
+    userId: "u1",
+    symbol: "AAPL",
+    direction: "above",
+    targetPrice: 200,
+    price: 210.5,
+    note: null,
+    channels: ["email"],
+  });
+
+  assert.deepEqual(parseEvaluateResult(null), { evaluated: 0, triggered: [], minute: null });
+});
+
+test("runAlertCycle：拉代码 → 分批报价 → 评估 → 写 job_runs", async () => {
+  const calls: { url: string; method: string; body?: string; token?: string }[] = [];
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? init.body : undefined;
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ url, method, body, token: headers["X-Internal-Token"] });
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-1" }]);
+    }
+    if (url.includes("/rest/v1/job_runs?id=eq.run-1") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["AAPL", "MSFT", "NVDA"]);
+    }
+    if (url.includes("/api/internal/quotes?symbols=")) {
+      const symbols = decodeURIComponent(url.split("symbols=")[1] ?? "").split(",");
+      return Response.json({
+        quotes: symbols.map((symbol) => ({ symbol, price: symbol === "NVDA" ? 0 : 100 })),
+      });
+    }
+    if (url.endsWith("/rest/v1/rpc/evaluate_price_alerts")) {
+      return Response.json({
+        evaluated: 2,
+        minute: 123,
+        triggered: [
+          {
+            eventId: "e1",
+            alertId: "a1",
+            userId: "u1",
+            symbol: "AAPL",
+            direction: "above",
+            targetPrice: 90,
+            price: 100,
+            note: null,
+            channels: ["email"],
+          },
+        ],
+      });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runAlertCycle(ENV, new Date("2026-11-26T13:00:00Z"));
+
+    assert.equal(result.symbols, 3);
+    assert.equal(result.evaluated, 2);
+    assert.equal(result.triggered.length, 1);
+
+    const quoteCalls = calls.filter((call) => call.url.includes("/api/internal/quotes"));
+    assert.equal(quoteCalls.length, 2); // 2 个一批 → AAPL/MSFT、NVDA
+    assert.equal(quoteCalls[0].token, "internal-token");
+
+    // 第二批只有 NVDA（price=0）→ 被清洗掉，不调用评估
+    const evalCalls = calls.filter((call) =>
+      call.url.endsWith("/rest/v1/rpc/evaluate_price_alerts"),
+    );
+    assert.equal(evalCalls.length, 1);
+
+    assert.ok(
+      calls.some((call) => call.method === "POST" && call.url.endsWith("/rest/v1/job_runs")),
+    );
+    const patch = calls.find(
+      (call) => call.method === "PATCH" && call.url.includes("/job_runs?id=eq.run-1"),
+    );
+    assert.ok(patch);
+    assert.equal(JSON.parse(patch?.body ?? "{}").status, "ok");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

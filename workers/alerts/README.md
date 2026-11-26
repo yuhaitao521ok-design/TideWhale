@@ -1,0 +1,68 @@
+# TideWhale 定时提醒 Worker（Phase 2）
+
+独立于主站（OpenNext）的小 Worker：Cloudflare Cron 每分钟跑一次，
+关掉页面也能评估价格提醒。
+
+## 一次执行做什么
+
+1. `POST /rest/v1/rpc/active_alert_symbols`（service role）取所有 `active` 提醒的去重代码；
+2. 按批（默认 50，可用 `ALERT_BATCH_SIZE` 调小）请求主 Worker
+   `GET /api/internal/quotes?symbols=...`（带 `X-Internal-Token`）；
+3. `POST /rest/v1/rpc/evaluate_price_alerts` 原子地记录 `last_checked_price`、
+   写 `alert_events`、把穿越的提醒置为 `triggered`；
+4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`），方便监控。
+
+邮件 / Web Push 属于 Phase 2c：当前只把触发的提醒打成结构化日志
+（`{"type":"alert_triggered", ...}`）。
+
+## 需要配置的变量
+
+| 名称 | 类型 | 说明 |
+| --- | --- | --- |
+| `MAIN_WORKER_URL` | var（已写进 wrangler.jsonc） | 主站地址，例如 `https://data-insider.yuhaitao521ok.workers.dev` |
+| `SUPABASE_URL` | secret | `https://<ref>.supabase.co` |
+| `SUPABASE_SECRET_KEY` | secret | `sb_secret_...`，只在 Worker 里用 |
+| `INTERNAL_API_TOKEN` | secret | 必须与主 Worker 的 `INTERNAL_API_TOKEN` 完全一致 |
+| `ALERT_BATCH_SIZE` | var（可选） | 每批代码数，1–50，默认 50 |
+
+```powershell
+npx wrangler secret put SUPABASE_URL --config workers/alerts/wrangler.jsonc
+npx wrangler secret put SUPABASE_SECRET_KEY --config workers/alerts/wrangler.jsonc
+npx wrangler secret put INTERNAL_API_TOKEN --config workers/alerts/wrangler.jsonc
+```
+
+> 主 Worker 也要配同一个 `INTERNAL_API_TOKEN`（Settings → Variables and Secrets），
+> 并用 `--keep-vars` 部署；否则 `/api/internal/quotes` 会返回 404。
+
+## 部署 / 本地调试
+
+```powershell
+npm run deploy:alerts        # wrangler deploy --config workers/alerts/wrangler.jsonc
+npm run dev:alerts           # 本地 + --test-scheduled
+# 手动触发一次（令牌与 Worker 上的一致）
+curl -H "X-Internal-Token: <token>" http://127.0.0.1:8787/run
+# 或走本地 cron 入口
+curl "http://127.0.0.1:8787/__scheduled?cron=*+*+*+*+*"
+```
+
+## 验证
+
+```sql
+-- 最近 10 次心跳
+select job, started_at, finished_at, status, detail
+from public.job_runs
+order by started_at desc
+limit 10;
+
+-- 触发记录（dedupe_key = alert_id + 分钟）
+select alert_id, price, channels, dedupe_key, triggered_at
+from public.alert_events
+order by triggered_at desc
+limit 20;
+```
+
+## 注意
+
+- 这个 Worker 不参与 `npm run build:cf`，主站部署不受影响；它需要单独 `deploy:alerts`。
+- Cron 频率在 `wrangler.jsonc` 的 `triggers.crons` 改（`* * * * *` = 每分钟）。
+- 免费套餐 Cron 有配额；提醒量上来后可以改成 `*/2 * * * *` 或加交易时段门控。

@@ -657,7 +657,7 @@ sudo apt install -y postgresql-client-17
 ### Phase 2
 
 - ✅ 提醒评估：`evaluate_price_alerts` / `active_alert_symbols` RPC（`20261123170000_alert_evaluation.sql`）+ `/api/internal/quotes`（`INTERNAL_API_TOKEN`，常量时间比较）；
-- ⬜ jobs Worker + Cloudflare Cron：service binding 调主 Worker、批量报价、写 `job_runs` 心跳；
+- ✅ jobs Worker + Cloudflare Cron：`workers/alerts/`（每分钟、批量报价、`job_runs` 心跳；`npm run deploy:alerts` 单独部署）；
 - ⬜ Resend 邮件 + 退订 token；Web Push 可选（iOS 需 PWA）。
 
 ### Phase 3
