@@ -656,9 +656,9 @@ sudo apt install -y postgresql-client-17
 
 ### Phase 2
 
-- 服务端提醒：Cloudflare Cron + jobs Worker + `evaluate_price_alerts` RPC + Resend；
-- 心跳 `job_runs`、幂等 `alert_events.dedupe_key`；
-- Web Push 可选（iOS 需 PWA）。
+- ✅ 提醒评估：`evaluate_price_alerts` / `active_alert_symbols` RPC（`20261123170000_alert_evaluation.sql`）+ `/api/internal/quotes`（`INTERNAL_API_TOKEN`，常量时间比较）；
+- ⬜ jobs Worker + Cloudflare Cron：service binding 调主 Worker、批量报价、写 `job_runs` 心跳；
+- ⬜ Resend 邮件 + 退订 token；Web Push 可选（iOS 需 PWA）。
 
 ### Phase 3
 
@@ -681,6 +681,7 @@ sudo apt install -y postgresql-client-17
 | `supabase/migrations/20261123140000_backtest_sync.sql` | 回测库 / 快照 RPC |
 | `supabase/migrations/20261123150000_research_pool_sync.sql` | 研究池 RPC |
 | `supabase/migrations/20261123160000_watchlist_lists.sql` | 多自选列表 RPC |
+| `supabase/migrations/20261123170000_alert_evaluation.sql` | 服务端提醒评估 RPC |
 | `docs/architecture/persistence-auth.md` | 架构 RFC |
 | `docs/architecture/api-contract.md` | API 契约 |
 | `docs/operations/supabase-setup.md` | 配置手册 |
