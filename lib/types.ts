@@ -232,7 +232,10 @@ export interface ApiErrorBody {
     | "rate_limited"
     | "upstream_error"
     | "missing_perplexity_key"
-    | "perplexity_error";
+    | "perplexity_error"
+    | "unauthorized"
+    | "internal_disabled"
+    | "quote_failed";
 }
 
 export const RANGE_CONFIG: Record<

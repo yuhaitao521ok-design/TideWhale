@@ -350,6 +350,30 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - 这些路由不暴露给浏览器；`X-Internal-Token` 用 Worker secret，定期轮换。
 - jobs Worker 通过 service binding 调主 Worker，不经过公网。
 
+#### 已实现（Phase 2）：内部报价
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/internal/quotes?symbols=AAPL,MSFT` | 复用 `loadQuotes`（Yahoo → Nasdaq → LLM 兜底）；返回 `{ quotes: [{ symbol, price }], errors, fetchedAt, provider, stale }` |
+
+- `INTERNAL_API_TOKEN` 未配置时返回 404 `internal_disabled`（接口默认不存在）；令牌不匹配返回 401 `unauthorized`。
+- 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
+- `POST /api/internal/alerts/evaluate`、`GET /api/health` 仍待实现。
+
+#### 已实现（Phase 2）：提醒评估 RPC
+
+`20261123170000_alert_evaluation.sql`：
+
+| 函数 | 说明 |
+| --- | --- |
+| `active_alert_symbols()` | 所有 `status = 'active'` 提醒的去重代码数组，供 jobs Worker 拼报价请求 |
+| `evaluate_price_alerts(p_quotes jsonb)` | `[{ symbol, price }]` → 逐条更新 `last_checked_price`；穿越时写 `alert_events`、把提醒置为 `triggered`，返回 `{ evaluated, triggered: [{ eventId, alertId, userId, symbol, direction, targetPrice, price, note, channels }], minute }` |
+
+- 穿越语义与页面内一致：首次观察（`last_checked_price is null`）只记录不触发；上一次不满足、本次满足才触发。
+- 幂等：`dedupe_key = alert_id + 分钟`（唯一索引），cron 重叠 / 队列重试不会重复发通知。
+- `channels` 由 `notification_preferences` 得出（`email_enabled` / `push_enabled`），当前默认邮件开、推送关。
+- 两个函数只授予 `service_role`（revoke `anon` / `authenticated`），浏览器与登录用户都无法调用。
+
 ---
 
 ## 10. 与现有 API 的关系
