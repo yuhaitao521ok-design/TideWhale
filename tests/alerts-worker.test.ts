@@ -36,6 +36,7 @@ test("quotesToPayload：清洗代码与价格，丢弃非法项", () => {
 test("parseEvaluateResult：丢弃非法触发项，默认值安全", () => {
   const parsed = parseEvaluateResult({
     evaluated: 3.9,
+    quietDeferred: 2.2,
     minute: 123.7,
     triggered: [
       {
@@ -55,6 +56,7 @@ test("parseEvaluateResult：丢弃非法触发项，默认值安全", () => {
   });
 
   assert.equal(parsed.evaluated, 3);
+  assert.equal(parsed.quietDeferred, 2);
   assert.equal(parsed.minute, 123);
   assert.equal(parsed.triggered.length, 1);
   assert.deepEqual(parsed.triggered[0], {
@@ -69,7 +71,12 @@ test("parseEvaluateResult：丢弃非法触发项，默认值安全", () => {
     channels: ["email"],
   });
 
-  assert.deepEqual(parseEvaluateResult(null), { evaluated: 0, triggered: [], minute: null });
+  assert.deepEqual(parseEvaluateResult(null), {
+    evaluated: 0,
+    quietDeferred: 0,
+    triggered: [],
+    minute: null,
+  });
 });
 
 test("runAlertCycle：拉代码 → 分批报价 → 评估 → 写 job_runs", async () => {

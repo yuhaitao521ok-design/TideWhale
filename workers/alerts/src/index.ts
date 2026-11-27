@@ -287,6 +287,7 @@ export async function runAlertCycle(
     const triggered: TriggeredAlert[] = [];
     const failures: string[] = [];
     let evaluated = 0;
+    let quietDeferred = 0;
 
     for (const batch of chunk(symbols, batchSize)) {
       try {
@@ -294,6 +295,7 @@ export async function runAlertCycle(
         if (quotes.length === 0) continue;
         const result = await evaluate(env, quotes);
         evaluated += result.evaluated;
+        quietDeferred += result.quietDeferred;
         triggered.push(...result.triggered);
       } catch (error) {
         failures.push(error instanceof Error ? error.message : String(error));
@@ -303,6 +305,7 @@ export async function runAlertCycle(
     const emails = await deliverEmails(env, triggered);
 
     detail.evaluated = evaluated;
+    detail.quietDeferred = quietDeferred;
     detail.triggered = triggered.length;
     detail.emails = emails;
     if (failures.length > 0) detail.failures = failures;

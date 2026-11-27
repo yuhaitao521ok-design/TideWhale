@@ -81,6 +81,48 @@ export function parseNotificationPreferences(raw: unknown): NotificationPreferen
   };
 }
 
+/** Returns `HH:MM` in the given timezone, or null for invalid zones. */
+function localHHMM(date: Date, timeZone: string): string | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+
+    const hour = parts.find((part) => part.type === "hour")?.value;
+    const minute = parts.find((part) => part.type === "minute")?.value;
+    if (!hour || !minute) return null;
+
+    // Some ICU builds report midnight as 24:00.
+    return `${hour === "24" ? "00" : hour}:${minute}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mirrors `public.is_quiet_hours` in SQL: local time inside [start, end),
+ * overnight windows supported, invalid / empty config fails open.
+ *
+ * Used by the UI to show "免打扰生效中"; the server remains the source of truth.
+ */
+export function isQuietHoursAt(
+  preferences: Pick<NotificationPreferences, "quietHoursStart" | "quietHoursEnd" | "timezone">,
+  date: Date = new Date(),
+): boolean {
+  const start = sanitizeQuietHour(preferences.quietHoursStart);
+  const end = sanitizeQuietHour(preferences.quietHoursEnd);
+  if (!start || !end || start === end) return false;
+
+  const local = localHHMM(date, preferences.timezone);
+  if (!local) return false;
+
+  if (start < end) return local >= start && local < end;
+  return local >= start || local < end;
+}
+
 /** Client shape -> database row (used by the PUT route). */
 export function preferencesToRow(
   userId: string,

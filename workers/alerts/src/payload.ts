@@ -24,6 +24,8 @@ export interface TriggeredAlert {
 
 export interface EvaluateResult {
   evaluated: number;
+  /** Active alerts skipped because the owner is inside quiet hours. */
+  quietDeferred: number;
   triggered: TriggeredAlert[];
   minute: number | null;
 }
@@ -76,16 +78,18 @@ function isTriggeredAlert(raw: unknown): raw is TriggeredAlert {
 /** Normalizes `evaluate_price_alerts` output; unknown rows are dropped. */
 export function parseEvaluateResult(raw: unknown): EvaluateResult {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { evaluated: 0, triggered: [], minute: null };
+    return { evaluated: 0, quietDeferred: 0, triggered: [], minute: null };
   }
   const source = raw as Record<string, unknown>;
 
   const evaluatedRaw = Number(source.evaluated);
+  const quietRaw = Number(source.quietDeferred);
   const minuteRaw = Number(source.minute);
   const triggeredRaw = Array.isArray(source.triggered) ? source.triggered : [];
 
   return {
     evaluated: Number.isFinite(evaluatedRaw) ? Math.max(0, Math.trunc(evaluatedRaw)) : 0,
+    quietDeferred: Number.isFinite(quietRaw) ? Math.max(0, Math.trunc(quietRaw)) : 0,
     minute: Number.isFinite(minuteRaw) ? Math.trunc(minuteRaw) : null,
     triggered: triggeredRaw.filter(isTriggeredAlert).map((alert) => ({
       ...alert,
