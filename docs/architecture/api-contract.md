@@ -348,6 +348,21 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - 校验 `expires_at` / `revoked_at`；公开页 `noindex`。
 - 公开页用 service role 读快照，不暴露原表；限流防爬。
 
+#### 已实现（Phase 3）：只读分享（watchlist / research_pool）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/me/share-links` | `{ resourceType: "watchlist" \| "research_pool", resourceId?, expiresInDays? }` → 201 `{ link: { id, url, token, expiresAt, title } }`；token 只在此响应出现一次 |
+| GET | `/api/me/share-links` | 当前用户创建的链接（不含 token）：`id / resourceType / resourceId / expiresAt / revokedAt / viewCount / createdAt / title` |
+| DELETE | `/api/me/share-links?id=` | 撤销（写 `revoked_at`），链接立即失效 |
+| GET | `/s/<token>` | 公开只读页：`sha256(token)` 查 `share_links`（service role），渲染冻结的 `snapshot`；`noindex` |
+
+- 快照在创建时冻结（`share_links.snapshot`），之后改列表 / 删列表都不影响已发出的链接。
+- 有效期默认 **30 天**（1–365）；过期 / 撤销 / token 错误统一提示，且不返回原表数据。
+- token = 32 字节随机 base64url；数据库只存 `sha256(token)`；原始 token 只在创建响应出现一次。
+- 页面会 best-effort 累加 `view_count` / `last_viewed_at`。
+- 目前支持 `watchlist` 与 `research_pool`；`backtest` / `report` 待后续。
+
 ---
 
 ## 9. 内部接口（jobs Worker 专用）
