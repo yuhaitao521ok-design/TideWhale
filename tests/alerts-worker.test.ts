@@ -286,6 +286,139 @@ test("runAlertCycle：报价 401 不重试", async () => {
   }
 });
 
+test("runAlertCycle：03:xx 且无标记时清理旧 job_runs", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; method: string; body?: string }[] = [];
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? init.body : undefined;
+    calls.push({ url, method, body });
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      const job = JSON.parse(body ?? "{}").job;
+      return Response.json([{ id: job === "prune_job_runs" ? "run-marker" : "run-6" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-6") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.includes("/job_runs?id=eq.run-marker") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.includes("/job_runs?select=id&job=eq.prune_job_runs")) {
+      return Response.json([]);
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["AAPL"]);
+    }
+    if (url.includes("/api/internal/quotes?symbols=")) {
+      return Response.json({ quotes: [{ symbol: "AAPL", price: 100 }] });
+    }
+    if (url.endsWith("/rest/v1/rpc/evaluate_price_alerts")) {
+      return Response.json({ evaluated: 1, minute: 1, triggered: [] });
+    }
+    if (url.endsWith("/rest/v1/rpc/prune_job_runs")) {
+      return Response.json(3);
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    await runAlertCycle(ENV, new Date("2026-11-26T03:05:00Z"));
+
+    const pruneCalls = calls.filter((call) => call.url.endsWith("/rest/v1/rpc/prune_job_runs"));
+    assert.equal(pruneCalls.length, 1);
+    assert.deepEqual(JSON.parse(pruneCalls[0].body ?? "{}"), { p_keep_days: 7 });
+
+    assert.ok(
+      calls.some(
+        (call) =>
+          call.method === "POST" &&
+          call.url.endsWith("/rest/v1/job_runs") &&
+          JSON.parse(call.body ?? "{}").job === "prune_job_runs",
+      ),
+    );
+
+    const finish = calls.find(
+      (call) => call.method === "PATCH" && call.url.includes("/job_runs?id=eq.run-6"),
+    );
+    assert.equal(JSON.parse(finish?.body ?? "{}").detail.pruned, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAlertCycle：12h 内已有标记时不重复清理", async () => {
+  const originalFetch = globalThis.fetch;
+  let pruneCalls = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-7" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-7") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.includes("/job_runs?select=id&job=eq.prune_job_runs")) {
+      return Response.json([{ id: "marker-1" }]);
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json([]);
+    }
+    if (url.endsWith("/rest/v1/rpc/prune_job_runs")) {
+      pruneCalls += 1;
+      return Response.json(0);
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    await runAlertCycle(ENV, new Date("2026-11-26T03:06:00Z"));
+    assert.equal(pruneCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAlertCycle：非 03:xx 完全不检查清理标记", async () => {
+  const originalFetch = globalThis.fetch;
+  let markerCalls = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+
+    if (url.includes("/job_runs?select=id&job=eq.prune_job_runs")) {
+      markerCalls += 1;
+      return Response.json([]);
+    }
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-8" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-8") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json([]);
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    await runAlertCycle(ENV, new Date("2026-11-26T13:00:00Z"));
+    assert.equal(markerCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("runAlertCycle：配置 Resend 后发邮件并在 job_runs 记录数量", async () => {
   const calls: {
     url: string;

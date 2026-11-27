@@ -400,6 +400,7 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 | 函数 | 说明 |
 | --- | --- |
 | `active_alert_symbols()` | 所有 `status = 'active'` 提醒的去重代码数组，供 jobs Worker 拼报价请求 |
+| `prune_job_runs(p_keep_days int default 7)` | 删除 `started_at` 早于 N 天的 `job_runs`（1–365），返回删除行数；`job_runs.started_at` 已建索引 |
 | `evaluate_price_alerts(p_quotes jsonb)` | `[{ symbol, price }]` → 逐条更新 `last_checked_price`；穿越时写 `alert_events`、把提醒置为 `triggered`，返回 `{ evaluated, quietDeferred, triggered: [{ eventId, alertId, userId, symbol, direction, targetPrice, price, note, channels }], minute }` |
 
 - 穿越语义与页面内一致：首次观察（`last_checked_price is null`）只记录不触发；上一次不满足、本次满足才触发。

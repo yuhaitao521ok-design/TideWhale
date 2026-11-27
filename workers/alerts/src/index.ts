@@ -36,6 +36,8 @@ export interface Env {
   };
   /** Optional override, clamped to 1..50. */
   ALERT_BATCH_SIZE?: string;
+  /** How many days of `job_runs` to keep (default 7, clamped 1..365). */
+  JOB_RETENTION_DAYS?: string;
   /** Email delivery (Phase 2c); missing values simply skip sending. */
   RESEND_API_KEY?: string;
   ALERT_EMAIL_FROM?: string;
@@ -262,6 +264,55 @@ async function deliverEmails(
   return summary;
 }
 
+/**
+ * Deletes old `job_runs` at most once per 12h.
+ *
+ * Only checked during the 03:xx UTC cycle, so the other 59 minutes of the hour
+ * cost nothing. A `prune_job_runs` marker row (kept by the 7-day window) keeps
+ * overlapping runs idempotent.
+ */
+async function pruneIfDue(env: Env, now: Date): Promise<number | null> {
+  if (now.getUTCHours() !== 3) return null;
+
+  const configured = Number(env.JOB_RETENTION_DAYS);
+  const keepDays = Number.isFinite(configured)
+    ? Math.min(365, Math.max(1, Math.trunc(configured)))
+    : 7;
+
+  const since = new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString();
+  try {
+    const marker = await supabase(
+      env,
+      `/rest/v1/job_runs?select=id&job=eq.prune_job_runs&started_at=gte.${encodeURIComponent(
+        since,
+      )}&limit=1`,
+    );
+    if (marker.ok) {
+      const rows = (await marker.json().catch(() => [])) as unknown[];
+      if (Array.isArray(rows) && rows.length > 0) return null;
+    }
+  } catch {
+    // Marker lookup failed: fall through and try pruning anyway.
+  }
+
+  const markerId = await startRun(env, "prune_job_runs").catch(() => null);
+  let deleted = 0;
+  try {
+    const response = await supabase(env, "/rest/v1/rpc/prune_job_runs", {
+      method: "POST",
+      body: JSON.stringify({ p_keep_days: keepDays }),
+    });
+    if (response.ok) {
+      const parsed = Number(await response.json().catch(() => 0));
+      deleted = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+    }
+  } catch {
+    // Never fail the alert cycle because cleanup failed.
+  }
+  await finishRun(env, markerId, "ok", { deleted, keepDays });
+  return deleted;
+}
+
 /** One full evaluation pass; exported so the smoke test can call it directly. */
 export async function runAlertCycle(
   env: Env,
@@ -303,11 +354,13 @@ export async function runAlertCycle(
     }
 
     const emails = await deliverEmails(env, triggered);
+    const pruned = await pruneIfDue(env, now);
 
     detail.evaluated = evaluated;
     detail.quietDeferred = quietDeferred;
     detail.triggered = triggered.length;
     detail.emails = emails;
+    if (pruned !== null) detail.pruned = pruned;
     if (failures.length > 0) detail.failures = failures;
     await finishRun(
       env,
