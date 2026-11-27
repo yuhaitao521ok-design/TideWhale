@@ -10,7 +10,8 @@
    `GET /api/internal/quotes?symbols=...`（带 `X-Internal-Token`）；
 3. `POST /rest/v1/rpc/evaluate_price_alerts` 原子地记录 `last_checked_price`、
    写 `alert_events`、把穿越的提醒置为 `triggered`；
-4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计（`evaluated` / `quietDeferred` / `triggered` / `emails`），方便监控；
+4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计（`evaluated` / `quietDeferred` / `triggered` / `emails` / `pruned`），方便监控；
+5. 每天 03:xx UTC 的第一轮会调用 `prune_job_runs` 清理 7 天前的 `job_runs`（`JOB_RETENTION_DAYS` 可调，1–365），并用一条 `prune_job_runs` 标记行保证 12h 内只清一次；清理失败不影响提醒；
 5. 对 `channels` 含 `email` 的触发提醒：查 `profiles` 邮箱 → 渲染中 / 英邮件 →
    Resend 发送（带 `List-Unsubscribe` 指向 `/unsubscribe?token=`）。
 
@@ -36,6 +37,7 @@ Web Push 仍未接入（iOS 需 PWA）。
 | `RESEND_API_KEY` | secret（可选） | 不配则不发邮件，只记日志 |
 | `ALERT_EMAIL_FROM` | secret（可选） | 例如 `TideWhale <alerts@yourdomain.com>`，需在 Resend 验证过域名 |
 | `ALERT_BATCH_SIZE` | var（可选） | 每批代码数，1–50，默认 50 |
+| `JOB_RETENTION_DAYS` | var（可选） | `job_runs` 保留天数，默认 7（1–365） |
 
 ```powershell
 npx wrangler secret put SUPABASE_URL --config workers/alerts/wrangler.jsonc
