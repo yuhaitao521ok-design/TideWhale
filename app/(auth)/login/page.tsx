@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import PageShell from "@/components/PageShell";
 import AuthCard, {
@@ -21,6 +21,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [nextPath, setNextPath] = useState("");
+
+  // `?next=` lets invite links bounce back after signing in. Read it from the
+  // URL instead of useSearchParams so the page stays statically renderable.
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get("next") ?? "";
+    if (raw.startsWith("/") && !raw.startsWith("//")) setNextPath(raw);
+  }, []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,7 +45,7 @@ export default function LoginPage() {
         setError(data.error || t("登录失败，请检查邮箱和密码"));
         return;
       }
-      router.replace("/");
+      router.replace(nextPath || "/");
       router.refresh();
     } catch {
       setError(t("登录失败，请检查邮箱和密码"));

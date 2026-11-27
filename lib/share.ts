@@ -8,6 +8,8 @@
  * Pure parts live here so they can be unit tested without a browser.
  */
 
+import { generateToken, hashToken } from "@/lib/token";
+
 export const SHARE_RESOURCE_TYPES = ["watchlist", "research_pool"] as const;
 export type ShareResourceType = (typeof SHARE_RESOURCE_TYPES)[number];
 
@@ -34,25 +36,14 @@ export const MAX_SHARE_DAYS = 365;
 
 const SYMBOL_RE = /^[A-Z0-9.^=-]{1,12}$/;
 
-function toBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /** 32 random bytes → 43-char URL-safe token. */
 export function generateShareToken(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return toBase64Url(bytes);
+  return generateToken();
 }
 
 /** sha256(token) as lowercase hex; this is what the database stores. */
 export async function hashShareToken(token: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  return hashToken(token);
 }
 
 /** Clamps to 1..365; invalid / missing input falls back to 30 days. */

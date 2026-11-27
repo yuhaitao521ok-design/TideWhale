@@ -14,13 +14,27 @@
  * Usage: npm run deploy:staging
  */
 
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const ENV_FILE = ".env.local";
 const CONFIG = "wrangler.staging.jsonc";
+
+/**
+ * `rename` fails across drives on Windows (EXDEV: D: repo → C: temp), so fall
+ * back to copy + unlink. Either way the original path ends up empty.
+ */
+function moveFile(from, to) {
+  try {
+    renameSync(from, to);
+  } catch (error) {
+    if (error?.code !== "EXDEV") throw error;
+    copyFileSync(from, to);
+    rmSync(from, { force: true });
+  }
+}
 
 if (!existsSync(CONFIG)) {
   console.error(`缺少 ${CONFIG}`);
@@ -39,7 +53,7 @@ const hadEnv = existsSync(ENV_FILE);
 
 if (hadEnv) {
   console.log(`[staging] 临时移走 ${ENV_FILE}（避免内联进产物）`);
-  renameSync(ENV_FILE, backup);
+  moveFile(ENV_FILE, backup);
 }
 
 try {
@@ -53,7 +67,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (hadEnv && existsSync(backup)) {
-    renameSync(backup, ENV_FILE);
+    moveFile(backup, ENV_FILE);
     console.log(`[staging] 已恢复 ${ENV_FILE}`);
   }
 }
