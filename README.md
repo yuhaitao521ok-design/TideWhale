@@ -38,6 +38,7 @@
 ### 自选股与市场数据
 
 - **自选股**：默认 8 只热门标的，最多 **50 只**，支持搜索添加（含中文别名）、移除；列表超出可视高度时在侧栏内滚动，支持**标签分组**、**鼠标拖动排序**与**按涨跌幅排序**，顺序 / 分组 / 排序状态持久化到 localStorage；**登录后可建多个自选列表**（最多 6 个，切换 / 双击或铅笔改名 / 删除，各自独立的分组与排序，按账号云同步）；**当前列表可一键生成只读分享链接**（30 天有效，快照冻结，撤销即失效；面板内可查看我创建的链接、撤销或重新生成）
+- **团队协作（Phase 3 后端 + 邀请页）**：工作区可邀请成员并分配角色（owner / admin / member / viewer）；邀请链接 **7 天有效**、需与受邀邮箱的账号一致才能接受，重复邀请自动轮换旧链接；成员列表、撤销邀请、角色变更与审计日志均有 API，`/invite/<token>` 可直接接受，未登录会先跳到登录再自动返回
 - **实时刷新**：报价 30 秒轮询、分时图 60 秒轮询，可一键暂停；自选股列表带迷你走势
 - **自选股概览**：一键查看自选股的上涨/下跌家数、平均涨跌幅、最强与最弱标的
 - **全球指数概览**：美股（标普 500 / 纳指 100 / 道指 30 / 罗素 2000）+ 亚太（恒生 / 上证 / 沪深 300 / 日经 225 / KOSPI / STI）共 10 个指标，宽卡片 + 迷你走势 + 涨跌幅条，点击即可查看走势；独立 `/api/indices` 接口，单指标失败不影响其它
@@ -156,10 +157,16 @@ app/
     me/research-pool/               研究页默认标的池（GET / PUT，409 version_conflict）
     me/notification-preferences/    邮件 / 推送 / 免打扰偏好（GET / PUT）
     me/share-links/                 只读分享链接（POST / GET / DELETE）
+    me/workspaces/                  我加入的工作区 + 角色 + 成员数（GET）
+    workspaces/[id]/team/           团队面板聚合：成员 / 待接受邀请 / 审计（GET）
+    workspaces/[id]/invites/        创建 / 撤销邀请（POST / DELETE）
+    workspaces/[id]/members/        改角色 / 移除成员（PATCH / DELETE）
+    invites/[token]/                邀请预览（GET）与接受（POST）
     unsubscribe/                    token 退订邮件提醒（POST）
   (auth)/                           登录 / 注册 / 忘记密码 / 重置密码
   auth/callback/                    Google OAuth 与邮件链接回调
   s/[token]/                        公开只读分享页
+  invite/[token]/                   团队邀请接受页（预览 + 一键加入）
   unsubscribe/                      邮件退订确认页（token）
 components/
   Dashboard.tsx PriceChart.tsx     主面板、SVG 走势图

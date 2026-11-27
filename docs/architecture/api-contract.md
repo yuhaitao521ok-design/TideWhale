@@ -137,6 +137,27 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 - 已有成员重复接受 → 幂等返回 workspaceId。
 - 邀请/角色变更写 `audit_logs`。
 
+#### 已实现（Phase 3）：团队邀请 / 角色 / 审计
+
+| 方法 | 路径 | 权限 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/me/workspaces` | 登录 | `{ workspaces: [{ id, name, role, isOwner, memberCount, personal, createdAt }] }`；个人工作区排在最前 |
+| GET | `/api/workspaces/:id/team` | 成员 | 面板聚合：`workspace / role / canManage / members / invites / audit`；`invites` 与 `audit` 仅 admin+ 返回 |
+| POST | `/api/workspaces/:id/invites` | admin+ | `{ email, role: admin\|member\|viewer, expiresInDays? }` → 201 `{ invite: { id, email, role, expiresAt, url } }`；token 只出现一次 |
+| DELETE | `/api/workspaces/:id/invites?id=` | admin+ | 撤销待接受邀请（删除待接受行，旧链接立即失效） |
+| PATCH | `/api/workspaces/:id/members` | admin+ | `{ userId, role }` 改角色；`owner` 只能由 owner 授予 / 收回 |
+| DELETE | `/api/workspaces/:id/members?userId=` | admin+ | 移除成员（owner 需先转让所有权） |
+| GET | `/api/invites/:token` | 公开 | 预览：`workspaceName / email（脱敏）/ role / status / expiresAt`；service role 读，`no-store` |
+| POST | `/api/invites/:token` | 登录 | RPC `accept_workspace_invite` → `{ workspaceId }`；邮箱不符 403、过期 410、无效 404 |
+| GET | `/invite/:token` | 公开页 | 预览 + 一键接受；未登录时跳 `/login?next=/invite/:token`，`noindex` |
+
+- 邀请 token 与分享链接同一套规则：32 字节随机 → `sha256` 存库，原始 token 只在创建响应出现一次；默认 **7 天**，可调 1–30 天。
+- 同一邮箱重复邀请会**轮换** token（先删待接受行再插入），旧链接自动失效，不会堆积多条。
+- 接受时 RPC 校验 `expires_at`、`accepted_at` 与 `profiles.email`，链接泄露也无法被其他账号兑换。
+- 角色边界由 RLS + `protect_workspace_owner` 触发器双重保证：admin 不能动 owner，owner 退出前必须转让；API 把触发器消息映射为 403 / 409，而不是 500。
+- 审计 action：`invite.created` / `invite.revoked` / `invite.accepted` / `member.role_changed` / `member.removed`；写入 best-effort，失败不影响主流程。
+- 非管理员拿到的成员邮箱是脱敏的（`a***@domain`）；管理员可见完整邮箱，便于识别成员。
+
 ---
 
 ## 5. 自选股 / 分组 / 列表
