@@ -399,9 +399,12 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 | 函数 | 说明 |
 | --- | --- |
 | `active_alert_symbols()` | 所有 `status = 'active'` 提醒的去重代码数组，供 jobs Worker 拼报价请求 |
-| `evaluate_price_alerts(p_quotes jsonb)` | `[{ symbol, price }]` → 逐条更新 `last_checked_price`；穿越时写 `alert_events`、把提醒置为 `triggered`，返回 `{ evaluated, triggered: [{ eventId, alertId, userId, symbol, direction, targetPrice, price, note, channels }], minute }` |
+| `evaluate_price_alerts(p_quotes jsonb)` | `[{ symbol, price }]` → 逐条更新 `last_checked_price`；穿越时写 `alert_events`、把提醒置为 `triggered`，返回 `{ evaluated, quietDeferred, triggered: [{ eventId, alertId, userId, symbol, direction, targetPrice, price, note, channels }], minute }` |
 
 - 穿越语义与页面内一致：首次观察（`last_checked_price is null`）只记录不触发；上一次不满足、本次满足才触发。
+- **免打扰**：`is_quiet_hours(start, end, timezone)` 为真时，该提醒**不触发、也不更新 `last_checked_price`**（`quietDeferred + 1`）。
+  时段结束后第一次评估会用「进入免打扰前的价格 vs 最新价」再判断一次，避免「提醒被置为 triggered 但通知被吞掉」。
+  支持跨午夜窗口（如 22:30–07:00）；时区非法 / 未配置一律 fail open（不静音）。
 - 幂等：`dedupe_key = alert_id + 分钟`（唯一索引），cron 重叠 / 队列重试不会重复发通知。
 - `channels` 由 `notification_preferences` 得出（`email_enabled` / `push_enabled`），当前默认邮件开、推送关。
 - 两个函数只授予 `service_role`（revoke `anon` / `authenticated`），浏览器与登录用户都无法调用。

@@ -723,6 +723,8 @@ sudo apt install -y postgresql-client-17
 
 ### Phase 3
 
+- ✅ 免打扰（quiet hours）在服务端生效：`is_quiet_hours()` + `evaluate_price_alerts` 内延后判断（`20261127120000_alert_quiet_hours.sql`）；
+- ⬜ 应用内通知设置 UI（消费 `/api/me/notification-preferences`，含免打扰时间选择）；
 - 团队邀请 / 角色 / 分享链接 / 审计 UI；
 - 多语言 TH / VI / JA / KO；
 - Cloudflare 自定义域名与生产 Site URL 收尾；

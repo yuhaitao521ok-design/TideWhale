@@ -10,12 +10,16 @@
    `GET /api/internal/quotes?symbols=...`（带 `X-Internal-Token`）；
 3. `POST /rest/v1/rpc/evaluate_price_alerts` 原子地记录 `last_checked_price`、
    写 `alert_events`、把穿越的提醒置为 `triggered`；
-4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计，方便监控；
+4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计（`evaluated` / `quietDeferred` / `triggered` / `emails`），方便监控；
 5. 对 `channels` 含 `email` 的触发提醒：查 `profiles` 邮箱 → 渲染中 / 英邮件 →
    Resend 发送（带 `List-Unsubscribe` 指向 `/unsubscribe?token=`）。
 
 邮件未配置时只记日志（`{"type":"alert_triggered", ...}`），不会报错；
 发送结果写进 `job_runs.detail.emails = { sent, skipped, failed }`，失败不重试、不阻塞下一轮。
+
+免打扰（`notification_preferences.quiet_hours_*`）在 `evaluate_price_alerts` 里生效：
+窗口内该提醒既不触发、也不更新 `last_checked_price`，只计入 `job_runs.detail.quietDeferred`；
+窗口结束后第一次评估再按最新价判断一次（跨午夜窗口同样支持）。
 Web Push 仍未接入（iOS 需 PWA）。
 
 ## 需要配置的变量

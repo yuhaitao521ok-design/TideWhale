@@ -44,6 +44,19 @@ test("evaluate_price_alerts：追加渠道必须显式 ::text，避免运算符�
   );
 });
 
+test("evaluate_price_alerts：免打扰期间跳过评估且不更新 last_checked", () => {
+  const sql = latestEvaluateFunction();
+
+  assert.match(sql, /public\.is_quiet_hours\(/);
+  assert.match(sql, /quiet_deferred := quiet_deferred \+ 1;/);
+  assert.match(sql, /quietDeferred/);
+
+  // 静音判断必须在计数 / 触发之前，否则会先更新 last_checked_price 而丢失穿越。
+  const quietIndex = sql.indexOf("public.is_quiet_hours(");
+  const evalIndex = sql.indexOf("evaluated := evaluated + 1;");
+  assert.ok(quietIndex > -1 && evalIndex > quietIndex);
+});
+
 test("evaluate_price_alerts：仍只允许 service_role 执行", () => {
   const sql = latestEvaluateFunction();
   assert.match(sql, /revoke all on function public\.evaluate_price_alerts\(jsonb\) from public, anon, authenticated;/);
