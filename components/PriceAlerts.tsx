@@ -5,6 +5,11 @@ import { useI18n } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { describeAlert, type AlertDirection, type PriceAlert } from "@/lib/alerts";
 import { formatPrice, formatTimeInZone } from "@/lib/format";
+import {
+  isQuietHoursAt,
+  parseNotificationPreferences,
+  type NotificationPreferences,
+} from "@/lib/notification-preferences";
 
 interface PriceAlertsProps {
   symbol: string;
@@ -38,6 +43,16 @@ export default function PriceAlerts({
   const [error, setError] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  /* --------------------------- 通知设置（邮件 / 免打扰） --------------------------- */
+  const [authEnabled, setAuthEnabled] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
+  const [prefsStatus, setPrefsStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const prefsLoadedRef = useRef(false);
+  const prefsSkipRef = useRef(true);
+  const prefsTimerRef = useRef<number | null>(null);
+
   const symbolAlerts = alerts.filter((alert) => alert.symbol === symbol);
   const activeCount = alerts.filter((alert) => !alert.triggeredAt).length;
 
@@ -64,6 +79,90 @@ export default function PriceAlerts({
     if (!open || draft) return;
     if (currentPrice && Number.isFinite(currentPrice)) setDraft(currentPrice.toFixed(2));
   }, [open, currentPrice, draft]);
+
+  // 第一次打开且已登录时加载通知偏好（每个页面只请求一次）
+  useEffect(() => {
+    if (!open || authChecked) return;
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+        const session = (await sessionRes.json().catch(() => ({}))) as {
+          authEnabled?: boolean;
+          user?: { id: string } | null;
+        };
+        if (cancelled) return;
+        setAuthEnabled(Boolean(session.authEnabled));
+        if (!session.authEnabled || !session.user) return;
+
+        setSignedIn(true);
+        const response = await fetch("/api/me/notification-preferences", { cache: "no-store" });
+        const payload = (await response.json().catch(() => ({}))) as { preferences?: unknown };
+        if (cancelled) return;
+        if (!response.ok || !payload.preferences) return;
+
+        prefsLoadedRef.current = true;
+        prefsSkipRef.current = true;
+        setPrefs(parseNotificationPreferences(payload.preferences));
+      } catch {
+        // 未登录 / 接口失败：保持隐藏，不影响本地提醒
+      } finally {
+        if (!cancelled) setAuthChecked(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, authChecked]);
+
+  // 偏好变更后 700ms 防抖保存（保存时带上浏览器时区）
+  useEffect(() => {
+    if (!prefs || !signedIn || !prefsLoadedRef.current) return;
+    if (prefsSkipRef.current) {
+      prefsSkipRef.current = false;
+      return;
+    }
+
+    setPrefsStatus("saving");
+    if (prefsTimerRef.current) window.clearTimeout(prefsTimerRef.current);
+    prefsTimerRef.current = window.setTimeout(() => {
+      prefsTimerRef.current = null;
+      void (async () => {
+        try {
+          const timezone =
+            Intl.DateTimeFormat().resolvedOptions().timeZone || prefs.timezone;
+          const response = await fetch("/api/me/notification-preferences", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...prefs, timezone }),
+          });
+          const payload = (await response.json().catch(() => ({}))) as {
+            preferences?: unknown;
+          };
+          if (!response.ok) {
+            setPrefsStatus("error");
+            return;
+          }
+          if (payload.preferences) {
+            prefsSkipRef.current = true;
+            setPrefs(parseNotificationPreferences(payload.preferences));
+          }
+          setPrefsStatus("saved");
+        } catch {
+          setPrefsStatus("error");
+        }
+      })();
+    }, 700);
+
+    return () => {
+      if (prefsTimerRef.current) {
+        window.clearTimeout(prefsTimerRef.current);
+        prefsTimerRef.current = null;
+      }
+    };
+  }, [prefs, signedIn]);
 
   function submit() {
     const price = Number.parseFloat(draft);
@@ -231,6 +330,126 @@ export default function PriceAlerts({
                   </div>
                 );
               })
+            )}
+          </div>
+
+          <div className="mt-2 border-t border-border pt-2">
+            {authChecked && !authEnabled ? null : (
+              <>
+                <div className="mb-1 flex items-center justify-between">
+              <span className="text-[10.5px] font-medium text-foreground/80">
+                {t("通知设置")}
+              </span>
+              {prefs && isQuietHoursAt(prefs) && (
+                <span className="rounded-full bg-accent-soft px-1.5 text-[9.5px] leading-4 text-accent">
+                  {t("免打扰生效中")}
+                </span>
+              )}
+            </div>
+
+            {authChecked && !signedIn ? (
+              <p className="text-[10.5px] leading-4 text-muted-foreground">
+                {t("登录后可开启邮件与免打扰")}
+              </p>
+            ) : prefs ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] text-muted-foreground">{t("邮件提醒")}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={prefs.emailEnabled}
+                    aria-label={t("邮件提醒")}
+                    onClick={() =>
+                      setPrefs((prev) =>
+                        prev ? { ...prev, emailEnabled: !prev.emailEnabled } : prev,
+                      )
+                    }
+                    className={`relative h-4 w-7 rounded-full transition-colors ${
+                      prefs.emailEnabled ? "bg-accent" : "bg-border"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-all ${
+                        prefs.emailEnabled ? "left-3.5" : "left-0.5"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] text-muted-foreground">{t("免打扰")}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(prefs.quietHoursStart && prefs.quietHoursEnd)}
+                    aria-label={t("免打扰")}
+                    onClick={() =>
+                      setPrefs((prev) => {
+                        if (!prev) return prev;
+                        const on = Boolean(prev.quietHoursStart && prev.quietHoursEnd);
+                        return on
+                          ? { ...prev, quietHoursStart: null, quietHoursEnd: null }
+                          : { ...prev, quietHoursStart: "22:00", quietHoursEnd: "07:00" };
+                      })
+                    }
+                    className={`relative h-4 w-7 rounded-full transition-colors ${
+                      prefs.quietHoursStart && prefs.quietHoursEnd ? "bg-accent" : "bg-border"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-all ${
+                        prefs.quietHoursStart && prefs.quietHoursEnd ? "left-3.5" : "left-0.5"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {prefs.quietHoursStart && prefs.quietHoursEnd && (
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="time"
+                      value={prefs.quietHoursStart}
+                      aria-label={t("免打扰开始时间")}
+                      onChange={(event) =>
+                        setPrefs((prev) =>
+                          prev
+                            ? { ...prev, quietHoursStart: event.target.value || null }
+                            : prev,
+                        )
+                      }
+                      className="num h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[10.5px] outline-none focus:border-accent/60"
+                    />
+                    <span className="text-[10px] text-muted-foreground">–</span>
+                    <input
+                      type="time"
+                      value={prefs.quietHoursEnd}
+                      aria-label={t("免打扰结束时间")}
+                      onChange={(event) =>
+                        setPrefs((prev) =>
+                          prev ? { ...prev, quietHoursEnd: event.target.value || null } : prev,
+                        )
+                      }
+                      className="num h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[10.5px] outline-none focus:border-accent/60"
+                    />
+                  </div>
+                )}
+
+                <p className="text-[9.5px] leading-4 text-muted-foreground">
+                  {t("窗口内不发送邮件，结束后按最新价格补一次判断")} · {prefs.timezone}
+                </p>
+                {prefsStatus === "error" && (
+                  <p className="text-[9.5px] text-negative-text">{t("设置保存失败")}</p>
+                )}
+              </div>
+            ) : signedIn ? (
+              <p className="text-[9.5px] leading-4 text-negative-text">
+                {t("设置读取失败")}
+              </p>
+            ) : (
+              <div className="skeleton h-8 rounded-md" />
+            )}
+              </>
             )}
           </div>
         </div>
