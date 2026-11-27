@@ -10,6 +10,7 @@ import {
   isShareExpired,
   normalizeShareDays,
   parseShareSnapshot,
+  shareLinkStatus,
 } from "@/lib/share";
 
 test("generateShareToken：URL 安全、每次不同", () => {
@@ -65,6 +66,28 @@ test("parseShareSnapshot：合法快照归一化，非法返回 null", () => {
   assert.equal(parseShareSnapshot(null), null);
   assert.equal(parseShareSnapshot({ type: "unknown", symbols: ["AAPL"] }), null);
   assert.equal(parseShareSnapshot({ type: "watchlist", symbols: [] }), null);
+});
+
+test("shareLinkStatus：撤销优先，其次过期", () => {
+  const now = new Date("2026-11-27T12:00:00Z");
+
+  assert.equal(shareLinkStatus({ revokedAt: null, expiresAt: null }, now), "active");
+  assert.equal(
+    shareLinkStatus({ revokedAt: null, expiresAt: "2026-11-28T00:00:00Z" }, now),
+    "active",
+  );
+  assert.equal(
+    shareLinkStatus({ revokedAt: null, expiresAt: "2026-11-27T11:00:00Z" }, now),
+    "expired",
+  );
+  // 已撤销的链接即使过期也显示"已撤销"
+  assert.equal(
+    shareLinkStatus(
+      { revokedAt: "2026-11-27T10:00:00Z", expiresAt: "2026-11-27T11:00:00Z" },
+      now,
+    ),
+    "revoked",
+  );
 });
 
 test("buildShareSnapshot：空列表也能构造出稳定结构", () => {

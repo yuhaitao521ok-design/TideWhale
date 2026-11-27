@@ -62,6 +62,29 @@ export function normalizeShareDays(value: unknown): number {
   return Math.min(MAX_SHARE_DAYS, Math.max(1, Math.trunc(parsed)));
 }
 
+export interface ShareLinkMeta {
+  id: string;
+  resourceType: ShareResourceType;
+  resourceId: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  viewCount: number;
+  createdAt: string | null;
+  title: string;
+}
+
+export type ShareLinkStatus = "active" | "revoked" | "expired";
+
+/** Revoked beats expired; invalid dates count as expired (fail closed). */
+export function shareLinkStatus(
+  link: Pick<ShareLinkMeta, "revokedAt" | "expiresAt">,
+  now: Date = new Date(),
+): ShareLinkStatus {
+  if (link.revokedAt) return "revoked";
+  if (isShareExpired(link.expiresAt, now)) return "expired";
+  return "active";
+}
+
 /** Invalid timestamps are treated as expired (fail closed). */
 export function isShareExpired(expiresAt: string | null | undefined, now: Date = new Date()): boolean {
   if (!expiresAt) return false;
