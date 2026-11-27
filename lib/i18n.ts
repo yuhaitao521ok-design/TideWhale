@@ -1964,10 +1964,8 @@ const DESCRIPTIONS: { zh: string; hant: string; en: string }[] = [
   },
 ];
 
-export function translate(text: string, locale: Locale): string {
-  if (!text) return text;
-  if (locale === "zh-Hans") return text;
-
+/** 当前语言的词表命中（不含短语替换）；没有则 null。 */
+function lookupCurrent(text: string, locale: Locale): string | null {
   const exact = DICTIONARIES[locale]?.[text];
   if (exact) return exact;
 
@@ -1981,7 +1979,29 @@ export function translate(text: string, locale: Locale): string {
         CONTENT_SUMMARY_EN[text] ??
         CONTENT_PROS_EN[text] ??
         CONTENT_CONS_EN[text]);
-  if (content) return content;
+  return content ?? null;
+}
+
+/**
+ * 回退顺序：当前语言 → English → null（调用方最后回退到中文原文）。
+ * 只用于词表/长文命中，不做短语替换，避免把中文标点换成英文。
+ */
+export function pickTranslation(
+  current: string | null | undefined,
+  english: string | null | undefined,
+): string | null {
+  return current || english || null;
+}
+
+export function translate(text: string, locale: Locale): string {
+  if (!text) return text;
+  if (locale === "zh-Hans") return text;
+
+  const direct = pickTranslation(
+    lookupCurrent(text, locale),
+    locale === "en" ? null : lookupCurrent(text, "en"),
+  );
+  if (direct) return direct;
 
   let output = text;
   for (const item of [...PHRASES, ...DESCRIPTIONS]) {
