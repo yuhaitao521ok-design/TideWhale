@@ -111,6 +111,14 @@ export default function AuthMenu() {
             <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
+          <Link
+            href="/team"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[12px] text-foreground/85 transition-colors hover:bg-hover hover:text-foreground"
+          >
+            {t("团队")}
+          </Link>
           <button
             type="button"
             role="menuitem"

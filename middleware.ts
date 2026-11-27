@@ -53,5 +53,8 @@ export const config = {
     "/reset-password",
     "/api/auth/:path*",
     "/api/me/:path*",
+    "/api/workspaces/:path*",
+    "/api/invites/:path*",
+    "/team",
   ],
 };
