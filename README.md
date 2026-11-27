@@ -726,6 +726,30 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 
 - 构建命令必须是 `npm run build:cf`；`npm run build` 只产 `.next`，随后的 `wrangler deploy` 会报 `Could not find compiled Open Next config`。
 
+### Staging（常驻预览站）
+
+合并到 `main` 后想直接看效果、又不想动生产，可以部署一个**常驻 staging Worker**（URL 固定，不随分支删除而消失）：
+
+- URL：`https://data-insider-staging.yuhaitao521ok.workers.dev`
+- 配置：`wrangler.staging.jsonc`（复用同一份 `.open-next` 产物，独立 Worker 名）
+- 手动部署：`npm run deploy:staging`（脚本会先移走 `.env.local` 并清 `.next` / `.open-next`，避免把本地密钥打进产物）
+- **自动更新（推荐）**：Cloudflare Dashboard → Workers & Pages → Create → **Import a repository** → 选同一个仓库，然后填：
+  - Build command：`npm run build:cf`
+  - Deploy command：`npx wrangler deploy --config wrangler.staging.jsonc --keep-vars`
+  - Production branch：`main`
+
+之后每次合并进 `main`，staging 都会自动重建，URL 永远不变；生产 Worker 不受影响。
+
+> ⚠️ **不要用本地 `npm run build:cf` 的产物部署 staging / 生产**：
+> OpenNext 会在构建时把 `.env.local` 写进 `.open-next/cloudflare/next-env.mjs` 并随 Worker 上传，
+> 等于把生产 Supabase secret key 打进了产物。`npm run deploy:staging` 已内置隔离；
+> 生产请始终用 Workers Builds（CI 里没有 `.env.local`）。
+
+> 注意：
+> - Staging 默认**不配变量**（`AUTH_ENABLED` 未设置 = 0），所以登录 / 云同步不可用，适合看行情与 UI；
+> - 想测登录请**单独建一个 Supabase 项目**，不要让 staging 连生产库（避免测试数据污染）；
+> - staging 的 Secret 在它自己的 Worker 里配（`npx wrangler secret put <NAME> --config wrangler.staging.jsonc`），和生产互不影响。
+
 ### 定时提醒 Worker（Phase 2）
 
 `workers/alerts/` 是独立于主站的小 Worker：Cloudflare Cron 每分钟评估云端价格提醒（关页也能触发），批量拉报价 → 写 `alert_events` → 记 `job_runs` 心跳。细节见 [workers/alerts/README.md](workers/alerts/README.md)。

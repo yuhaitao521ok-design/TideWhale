@@ -662,6 +662,17 @@ sudo apt install -y postgresql-client-17
 - 原因：Cron Trigger 变更全球传播最长约 15 分钟（官方明确会漏跑）。
 - 解决：先用 `GET /run` 手动验证业务链路，再等传播；`wrangler triggers deploy` 可强制重推。
 
+### 本地 `build:cf` 会把 `.env.local` 打进产物
+
+- 症状：本地构建后部署的 Worker（例如新建的 staging）明明没配变量，`/api/config` 却是 `auth: true`、`/api/health` 显示 `supabaseConfigured: true`，实际连的是生产库。
+- 原因：OpenNext 构建时读取 `.env.local`，生成 `.open-next/cloudflare/next-env.mjs` 并随 Worker 上传；
+  Next 的增量缓存还会把旧的“内联模块”留在 `.next` 里，只移走 `.env.local` 而不清缓存仍可能泄漏。
+- 解决：
+  1. 本地部署前移走 `.env.local`，并**删掉 `.next` / `.open-next`** 再构建；
+  2. 推荐直接用 `npm run deploy:staging`（脚本已内置隔离 + 清理 + 恢复）；
+  3. 生产与 staging 的自动构建走 Workers Builds（CI 里没有 `.env.local`），本地产物只用于本地预览。
+- 自查：`Select-String -Path .open-next -Recurse -Pattern 'wosopgzeikqyfgvhdyzw'` 应为空。
+
 ### 提醒偶发 `internal quotes 502`
 
 - 症状：`job_runs` 偶尔 `partial`，`failures=["internal quotes 502 https://.../api/internal/quotes?..."]`，
