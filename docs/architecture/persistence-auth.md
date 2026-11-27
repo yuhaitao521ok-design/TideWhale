@@ -191,6 +191,7 @@ Cloudflare Cron（每分钟）
 - 快照放 R2 或 `backtest_snapshots.result`，不直接暴露原表。
 - `noindex`、限流、可撤销；分享链接默认需要显式创建。
 - 资源类型：`watchlist` / `research_pool` / `backtest` / `report`。
+  **状态（2026-11-27）**：`watchlist` / `research_pool` 已实现（快照冻结 + `/s/<token>`），`backtest` / `report` 待做。
 
 ---
 

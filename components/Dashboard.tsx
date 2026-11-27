@@ -275,6 +275,13 @@ export default function Dashboard() {
   const [listBusy, setListBusy] = useState(false);
   const activeListRef = useRef<string | null>(null);
 
+  /* ------------------------------- 分享链接 ------------------------------- */
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+
   /** 把某个列表的云端内容切换到当前工作区（切换 / 新建 / 删除后都走这里） */
   const applyListDetail = useCallback((detail: CloudWatchlistPayload) => {
     const local = cloudToLocalState(detail);
@@ -946,6 +953,60 @@ export default function Dashboard() {
       setListBusy(false);
     }
   }, [loadListById, t]);
+
+  /* ------------------------------- 分享链接 ------------------------------- */
+
+  const createShareLink = useCallback(async () => {
+    setShareOpen(true);
+    setShareError(null);
+    setShareCopied(false);
+
+    if (shareUrl) return; // 已创建，直接展开
+    setShareLoading(true);
+
+    try {
+      const response = await fetch("/api/me/share-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resourceType: "watchlist",
+          resourceId: cloudListId ?? undefined,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        link?: { url?: string };
+        error?: string;
+      };
+      if (!response.ok || !payload.link?.url) {
+        setShareError(payload.error || t("创建分享链接失败"));
+        return;
+      }
+      setShareUrl(payload.link.url);
+    } catch {
+      setShareError(t("创建分享链接失败"));
+    } finally {
+      setShareLoading(false);
+    }
+  }, [cloudListId, shareUrl, t]);
+
+  const copyShareUrl = useCallback(async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // 剪贴板不可用：输入框可手动复制
+    }
+  }, [shareUrl]);
+
+  // 切换列表后旧链接不再对应当前内容，收起并清空
+  useEffect(() => {
+    setShareOpen(false);
+    setShareUrl("");
+    setShareError(null);
+    setShareCopied(false);
+  }, [cloudListId]);
 
   useEffect(() => {
     cloudStateRef.current = { watchlist, groups, groupMap };
@@ -2377,6 +2438,33 @@ export default function Dashboard() {
                 )}
               </div>
               <div className="flex items-center gap-1">
+                {storageMode === "cloud" && (
+                  <button
+                    type="button"
+                    onClick={() => void createShareLink()}
+                    aria-expanded={shareOpen}
+                    aria-label={t("分享")}
+                    title={t("创建分享链接")}
+                    className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] transition-colors ${
+                      shareOpen
+                        ? "bg-accent-soft text-accent"
+                        : "text-muted-foreground hover:bg-hover hover:text-foreground"
+                    }`}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="6" cy="12" r="2.2" stroke="currentColor" strokeWidth="1.7" />
+                      <circle cx="17" cy="6" r="2.2" stroke="currentColor" strokeWidth="1.7" />
+                      <circle cx="17" cy="18" r="2.2" stroke="currentColor" strokeWidth="1.7" />
+                      <path
+                        d="M8 11l7-4M8 13l7 4"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    {t("分享")}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2605,6 +2693,56 @@ export default function Dashboard() {
                       </button>
                     )}
                   </div>
+                )}
+              </div>
+            )}
+
+            {shareOpen && storageMode === "cloud" && (
+              <div className="border-b border-border bg-muted/30 px-2 py-1.5">
+                {shareLoading ? (
+                  <p className="text-[10.5px] text-muted-foreground">{t("创建分享链接")}…</p>
+                ) : shareError ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10.5px] text-negative-text">{shareError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setShareOpen(false)}
+                      aria-label={t("收起")}
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-1">
+                      <input
+                        readOnly
+                        value={shareUrl}
+                        aria-label={t("创建分享链接")}
+                        onFocus={(event) => event.currentTarget.select()}
+                        className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[10.5px] text-foreground outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void copyShareUrl()}
+                        className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[10.5px] font-medium text-background transition-opacity hover:opacity-90"
+                      >
+                        {shareCopied ? t("已复制") : t("复制链接")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShareOpen(false)}
+                        aria-label={t("收起")}
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <p className="mt-1 text-[9.5px] leading-4 text-muted-foreground">
+                      {t("链接 30 天内有效")} · {t("快照内容不会随原列表变化")}
+                    </p>
+                  </>
                 )}
               </div>
             )}
