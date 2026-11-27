@@ -42,6 +42,7 @@ import {
   type CloudWatchlistPayload,
   type CloudWatchlistSummary,
 } from "@/lib/watchlist-cloud";
+import { shareLinkStatus, type ShareLinkMeta } from "@/lib/share";
 import {
   chartSection,
   parseSettingsCache,
@@ -281,6 +282,11 @@ export default function Dashboard() {
   const [shareUrl, setShareUrl] = useState("");
   const [shareError, setShareError] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareId, setShareId] = useState("");
+  const [shareLinks, setShareLinks] = useState<ShareLinkMeta[]>([]);
+  const [shareLinksLoading, setShareLinksLoading] = useState(false);
+  const [shareLinksError, setShareLinksError] = useState<string | null>(null);
+  const [shareBusyId, setShareBusyId] = useState<string | null>(null);
 
   /** 把某个列表的云端内容切换到当前工作区（切换 / 新建 / 删除后都走这里） */
   const applyListDetail = useCallback((detail: CloudWatchlistPayload) => {
@@ -956,6 +962,27 @@ export default function Dashboard() {
 
   /* ------------------------------- 分享链接 ------------------------------- */
 
+  const loadShareLinks = useCallback(async () => {
+    setShareLinksLoading(true);
+    setShareLinksError(null);
+    try {
+      const response = await fetch("/api/me/share-links", { cache: "no-store" });
+      const payload = (await response.json().catch(() => ({}))) as {
+        links?: unknown;
+        error?: string;
+      };
+      if (!response.ok) {
+        setShareLinksError(payload.error || t("读取失败"));
+        return;
+      }
+      setShareLinks(Array.isArray(payload.links) ? (payload.links as ShareLinkMeta[]) : []);
+    } catch {
+      setShareLinksError(t("读取失败"));
+    } finally {
+      setShareLinksLoading(false);
+    }
+  }, [t]);
+
   const createShareLink = useCallback(async () => {
     setShareOpen(true);
     setShareError(null);
@@ -974,20 +1001,22 @@ export default function Dashboard() {
         }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
-        link?: { url?: string };
+        link?: { id?: string; url?: string };
         error?: string;
       };
       if (!response.ok || !payload.link?.url) {
         setShareError(payload.error || t("创建分享链接失败"));
         return;
       }
+      setShareId(payload.link.id ?? "");
       setShareUrl(payload.link.url);
+      void loadShareLinks();
     } catch {
       setShareError(t("创建分享链接失败"));
     } finally {
       setShareLoading(false);
     }
-  }, [cloudListId, shareUrl, t]);
+  }, [cloudListId, loadShareLinks, shareUrl, t]);
 
   const copyShareUrl = useCallback(async () => {
     if (!shareUrl) return;
@@ -1000,10 +1029,83 @@ export default function Dashboard() {
     }
   }, [shareUrl]);
 
+  const revokeShareLink = useCallback(
+    async (id: string) => {
+      setShareBusyId(id);
+      setShareLinksError(null);
+      try {
+        const response = await fetch(`/api/me/share-links?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => ({}))) as { error?: string };
+          setShareLinksError(payload.error || t("撤销失败"));
+          return;
+        }
+        if (id === shareId) {
+          setShareUrl("");
+          setShareId("");
+        }
+        await loadShareLinks();
+      } catch {
+        setShareLinksError(t("撤销失败"));
+      } finally {
+        setShareBusyId(null);
+      }
+    },
+    [loadShareLinks, shareId, t],
+  );
+
+  const regenerateShareLink = useCallback(
+    async (link: ShareLinkMeta) => {
+      setShareBusyId(link.id);
+      setShareLinksError(null);
+      try {
+        const response = await fetch("/api/me/share-links", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            resourceType: link.resourceType,
+            resourceId: link.resourceId,
+          }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          link?: { id?: string; url?: string };
+          error?: string;
+        };
+        if (!response.ok || !payload.link?.url) {
+          setShareLinksError(payload.error || t("重新生成失败"));
+          return;
+        }
+        // 新链接生成后撤销旧链接；撤销失败不阻塞新链接展示
+        if (link.id !== payload.link.id) {
+          await fetch(`/api/me/share-links?id=${encodeURIComponent(link.id)}`, {
+            method: "DELETE",
+          }).catch(() => undefined);
+        }
+        setShareId(payload.link.id ?? "");
+        setShareUrl(payload.link.url);
+        setShareCopied(false);
+        await loadShareLinks();
+      } catch {
+        setShareLinksError(t("重新生成失败"));
+      } finally {
+        setShareBusyId(null);
+      }
+    },
+    [loadShareLinks, t],
+  );
+
+  // 展开面板时拉取我创建的链接
+  useEffect(() => {
+    if (shareOpen && storageMode === "cloud") void loadShareLinks();
+  }, [loadShareLinks, shareOpen, storageMode]);
+
   // 切换列表后旧链接不再对应当前内容，收起并清空
   useEffect(() => {
     setShareOpen(false);
     setShareUrl("");
+    setShareId("");
     setShareError(null);
     setShareCopied(false);
   }, [cloudListId]);
@@ -2744,6 +2846,72 @@ export default function Dashboard() {
                     </p>
                   </>
                 )}
+
+                <div className="mt-1.5 border-t border-border pt-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-medium text-foreground/80">
+                      {t("我创建的链接")}
+                    </span>
+                    {shareLinksLoading && (
+                      <span className="text-[9.5px] text-muted-foreground">{t("加载中")}</span>
+                    )}
+                  </div>
+                  {shareLinksError ? (
+                    <p className="mt-1 text-[9.5px] text-negative-text">{shareLinksError}</p>
+                  ) : shareLinks.length === 0 ? (
+                    <p className="mt-1 text-[9.5px] text-muted-foreground">{t("还没有分享链接")}</p>
+                  ) : (
+                    <div className="mt-1 space-y-1">
+                      {shareLinks.map((link) => {
+                        const status = shareLinkStatus(link);
+                        return (
+                          <div
+                            key={link.id}
+                            className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1"
+                          >
+                            <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground/85">
+                              {link.title || link.resourceType}
+                            </span>
+                            <span
+                              className={`shrink-0 text-[9.5px] ${
+                                status === "active" ? "text-positive-text" : "text-muted-foreground"
+                              }`}
+                            >
+                              {status === "active"
+                                ? t("有效")
+                                : status === "revoked"
+                                  ? t("已撤销")
+                                  : t("已过期")}
+                            </span>
+                            {status === "active" && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void regenerateShareLink(link)}
+                                  disabled={shareBusyId === link.id}
+                                  className="shrink-0 rounded px-1 text-[9.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-50"
+                                >
+                                  {t("重新生成")}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void revokeShareLink(link.id)}
+                                  disabled={shareBusyId === link.id}
+                                  className="shrink-0 rounded px-1 text-[9.5px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
+                                >
+                                  {t("撤销")}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
+                    {t("出于安全，旧链接无法再次显示；重新生成会得到新链接")}
+                  </p>
+                </div>
               </div>
             )}
 

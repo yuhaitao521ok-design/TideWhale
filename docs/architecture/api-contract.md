@@ -358,6 +358,7 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 | GET | `/s/<token>` | 公开只读页：`sha256(token)` 查 `share_links`（service role），渲染冻结的 `snapshot`；`noindex` |
 
 - 快照在创建时冻结（`share_links.snapshot`），之后改列表 / 删列表都不影响已发出的链接。
+- 列表接口**永不返回 URL**（数据库只存 `sha256(token)`）。需要重新分发时用 `POST` 生成新链接并撤销旧链接——UI 的「重新生成」按钮就是这两步。
 - 有效期默认 **30 天**（1–365）；过期 / 撤销 / token 错误统一提示，且不返回原表数据。
 - token = 32 字节随机 base64url；数据库只存 `sha256(token)`；原始 token 只在创建响应出现一次。
 - 页面会 best-effort 累加 `view_count` / `last_viewed_at`。
