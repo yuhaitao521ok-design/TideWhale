@@ -153,7 +153,7 @@ Supabase 项目、Google 登录、邮件模板、备份的配置步骤见 [docs/
 | `npm run build:cf` | OpenNext 构建，**部署 Cloudflare 必须用这个** |
 | `npm run preview:cf` / `npm run deploy:cf` | 本地 Workers 预览 / 直接部署 |
 | `npm run dev:alerts` / `npm run deploy:alerts` | 定时提醒 Worker 本地调试 / 部署（见下文） |
-| `node scripts/db-sql.mjs <file.sql>` | 用 `.env.local` 的 `SUPABASE_DB_URL` 在事务里执行迁移；`--query "select 1"` 可跑只读查询 |
+| `node scripts/db-sql.mjs <file.sql>` | 用 `.env.local` 的 `SUPABASE_DB_URL` 在事务里执行迁移；`--query "select 1"` 可跑只读查询。**新表必须显式 `grant ... to service_role`**（RLS 只管策略，表级权限是另一道闸；漏了就会 403，`20261128170000_grant_service_role.sql` 就是补这个） |
 | `npm run deploy:staging` | 干净构建并部署 staging Worker（临时移走 `.env.local`，避免内联密钥） |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | esbuild 打包 `tests/*.test.ts` + `node --test` |
@@ -813,7 +813,8 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 
 - 超级管理员默认 `yuhaitao521ok@gmail.com`，可用 `SUPER_ADMIN_EMAILS="a@x.com,b@y.com"` 覆盖（**环境白名单优先于数据库**，防止把自己锁在外面）
 - 管理员 / 超级管理员登录后，右上角账号菜单里会出现 **后台管理**，点进去就是控制台
-- 超级管理员在后台「用户管理」里对任意用户改角色或封禁；**不能授权超级管理员、不能修改自己、不能动已有的超管**
+- 环境变量里的超管（`SUPER_ADMIN_EMAILS`，默认 `yuhaitao521ok@gmail.com`）**在用户列表里始终显示「超级管理员」**，即使 `platform_members` 表里没有对应行或读取出错——这条规则和登录态判定共用 `effectiveRole()`
+- 超级管理员在后台「用户管理」里对任意用户改角色或封禁；**不能授权超级管理员、不能修改自己、不能动已有的超管**（含只在环境变量里的超管）
 - 每次改角色 / 封禁 / 解封都写 `audit_logs`（`platform.role_changed` / `platform.account_banned` / `platform.account_unbanned`）
 
 后台内容：

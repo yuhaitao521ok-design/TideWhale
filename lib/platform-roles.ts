@@ -61,6 +61,22 @@ export function canAccessConsole(role: EffectiveRole | null | undefined): boolea
   return role === "super_admin" || role === "admin";
 }
 
+/**
+ * Resolves the role to *show* for one account: the env allowlist always wins
+ * over the database, so the owner's row can never render as「普通用户」just
+ * because a DB read failed (or the bootstrap row is missing).
+ *
+ * `dbRole` is what `platform_members` said (null = no row / unreadable).
+ */
+export function effectiveRole(
+  email: string | null | undefined,
+  dbRole: PlatformRole | null | undefined,
+  allowlist: readonly string[],
+): EffectiveRole {
+  if (isSuperAdminEmail(email, allowlist)) return "super_admin";
+  return isPlatformRole(dbRole) ? dbRole : "user";
+}
+
 /** Only the super admin may change roles. */
 export function canManagePlatform(role: EffectiveRole | null | undefined): boolean {
   return role === "super_admin";
