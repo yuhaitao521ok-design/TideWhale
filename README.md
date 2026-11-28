@@ -761,12 +761,18 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 - 用一个**只有新版本才有的探针**判断，并加随机 query 绕缓存：
 
   ```powershell
-  Invoke-WebRequest -UseBasicParsing "https://data-insider.yuhaitao521ok.workers.dev/api/fear-greed?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
+  Invoke-WebRequest -UseBasicParsing "https://offlineinvest.com/api/fear-greed?t=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())"
   ```
 
   本次探针是响应头 `X-Data-Source: cnn`；首页 SSR HTML 只能证明组件存在，不能证明版本（数据区是客户端加载的）。
 
 - 构建命令必须是 `npm run build:cf`；`npm run build` 只产 `.next`，随后的 `wrangler deploy` 会报 `Could not find compiled Open Next config`。
+
+### 生产域名
+
+- 主站：`https://offlineinvest.com`（Cloudflare Workers Custom Domain，绑定到 `data-insider`）
+- `https://data-insider.yuhaitao521ok.workers.dev` 仍然可用（过渡期保留，旧分享/邀请链接不会失效）
+- 分享 / 邀请 / 邮件链接都用**请求 origin** 生成，换域名无需改代码；**注意**：cookie 与 localStorage 按域名隔离，新域名下需要重新登录
 
 ### Staging（常驻预览站）
 

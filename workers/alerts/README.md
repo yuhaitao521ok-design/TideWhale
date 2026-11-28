@@ -27,7 +27,7 @@ Web Push 仍未接入（iOS 需 PWA）。
 
 | 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `MAIN_WORKER_URL` | var（已写进 wrangler.jsonc） | 主站地址，例如 `https://data-insider.yuhaitao521ok.workers.dev` |
+| `MAIN_WORKER_URL` | var（已写进 wrangler.jsonc） | 主站地址，例如 `https://offlineinvest.com` |
 | `PUBLIC_APP_URL` | var（已写进 wrangler.jsonc） | 邮件里「查看行情 / 退订」链接的前缀 |
 | `MAIN_WORKER` | **service binding** | 必填（已在 wrangler.jsonc 声明 `data-insider`）；Worker 之间不能用同一个 `*.workers.dev` 公共域名互调，会 404 |
 | `SUPABASE_URL` | secret | `https://<ref>.supabase.co` |
