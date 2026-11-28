@@ -67,6 +67,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
   const { t } = useI18n();
   const backtest = snapshot.backtest ?? null;
+  const report = snapshot.report ?? null;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
@@ -91,7 +92,69 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
           )}
         </p>
 
-        {backtest ? (
+        {report ? (
+          <div className="mt-3 space-y-3">
+            {report.note && (
+              <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12.5px] leading-5 text-foreground/85">
+                {report.note}
+              </p>
+            )}
+
+            {report.breadth && (
+              <p className="num text-[11.5px] text-muted-foreground">
+                {t("自选")} {report.breadth.count} · {t("上涨")} {report.breadth.advancers} ·{" "}
+                {t("下跌")} {report.breadth.decliners} · {t("平均")}{" "}
+                {formatPercent(report.breadth.averageChangePercent)}
+              </p>
+            )}
+
+            {report.indices.length > 0 && (
+              <div className="overflow-hidden rounded-lg border border-border">
+                <table className="w-full text-[11.5px]">
+                  <tbody className="divide-y divide-border">
+                    {report.indices.map((row) => (
+                      <tr key={row.symbol}>
+                        <td className="px-2.5 py-1.5 text-foreground/85">{row.name}</td>
+                        <td className="num px-2.5 py-1.5 text-right text-foreground/85">
+                          {row.price === null ? "--" : formatNumber(row.price, 2)}
+                        </td>
+                        <td
+                          className={`num px-2.5 py-1.5 text-right ${
+                            (row.changePercent ?? 0) >= 0
+                              ? "text-positive-text"
+                              : "text-negative-text"
+                          }`}
+                        >
+                          {formatPercent(row.changePercent)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {report.movers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {report.movers.map((mover, index) => (
+                  <span
+                    key={`${mover.symbol}-${index}`}
+                    className="num rounded-md border border-border px-2 py-1 text-[11px] text-foreground/85"
+                  >
+                    {mover.symbol}{" "}
+                    <span
+                      className={
+                        (mover.changePercent ?? 0) >= 0 ? "text-positive-text" : "text-negative-text"
+                      }
+                    >
+                      {formatPercent(mover.changePercent)}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : backtest ? (
           <div className="mt-3">
             {snapshot.equity && snapshot.equity.length > 1 && (
               <EquitySparkline points={snapshot.equity} />

@@ -10,7 +10,7 @@
 
 import { generateToken, hashToken } from "@/lib/token";
 
-export const SHARE_RESOURCE_TYPES = ["watchlist", "research_pool", "backtest"] as const;
+export const SHARE_RESOURCE_TYPES = ["watchlist", "research_pool", "backtest", "report"] as const;
 export type ShareResourceType = (typeof SHARE_RESOURCE_TYPES)[number];
 
 export interface ShareSnapshotGroup {
@@ -40,6 +40,36 @@ export interface ShareBacktestPoint {
   v: number;
 }
 
+/** One index row in a market digest (type === "report"). */
+export interface ShareReportIndex {
+  symbol: string;
+  name: string;
+  price: number | null;
+  changePercent: number | null;
+}
+
+/** One watchlist mover in a market digest. */
+export interface ShareReportMover {
+  symbol: string;
+  price: number | null;
+  changePercent: number | null;
+}
+
+export interface ShareReport {
+  generatedAt: string;
+  /** Free-text note written by the author (trimmed, ≤ 280 chars). */
+  note: string;
+  breadth: {
+    count: number;
+    advancers: number;
+    decliners: number;
+    averageChangePercent: number | null;
+  } | null;
+  indices: ShareReportIndex[];
+  /** Top movers around the note (usually 3 up + 3 down), ranked by |change|. */
+  movers: ShareReportMover[];
+}
+
 export interface ShareSnapshot {
   type: ShareResourceType;
   title: string;
@@ -48,6 +78,7 @@ export interface ShareSnapshot {
   createdAt: string;
   backtest?: ShareBacktestMetrics;
   equity?: ShareBacktestPoint[];
+  report?: ShareReport;
 }
 
 /** Keep the JSONB small; the API rejects anything bigger. */
@@ -56,6 +87,10 @@ export const MAX_SHARE_GROUPS = 12;
 export const MAX_SHARE_SNAPSHOT_BYTES = 64 * 1024;
 /** Equity sparkline resolution for backtest shares. */
 export const MAX_SHARE_EQUITY_POINTS = 120;
+/** Market digest caps (type === "report"). */
+export const MAX_REPORT_INDICES = 12;
+export const MAX_REPORT_MOVERS = 20;
+export const MAX_REPORT_NOTE = 280;
 /** Default / max lifetime in days. */
 export const DEFAULT_SHARE_DAYS = 30;
 export const MAX_SHARE_DAYS = 365;
@@ -155,6 +190,24 @@ export function parseShareSnapshot(raw: unknown): ShareSnapshot | null {
     };
   }
 
+  if (source.type === "report") {
+    const report = parseReport(source.report);
+    if (!report) return null;
+    const title =
+      typeof source.title === "string" && source.title.trim()
+        ? source.title.trim().slice(0, 80)
+        : `市场简报 · ${report.generatedAt.slice(0, 10)}`;
+
+    return {
+      type: "report",
+      title,
+      symbols,
+      groups,
+      createdAt: sanitizeTimestamp(source.createdAt),
+      report,
+    };
+  }
+
   if (symbols.length === 0 && groups.length === 0) return null;
 
   const title =
@@ -225,6 +278,105 @@ function parseEquity(raw: unknown): ShareBacktestPoint[] {
     points.push({ t, v });
   }
   return downsamplePoints(points, MAX_SHARE_EQUITY_POINTS);
+}
+
+function parseReportIndex(raw: unknown): ShareReportIndex | null {
+  const row = asRecord(raw);
+  if (!row) return null;
+
+  const symbol = typeof row.symbol === "string" ? row.symbol.trim().toUpperCase() : "";
+  if (!SYMBOL_RE.test(symbol)) return null;
+
+  return {
+    symbol,
+    name: clampText(row.name, 40) || symbol,
+    price: finiteOrNull(row.price),
+    changePercent: finiteOrNull(row.changePercent),
+  };
+}
+
+function parseReportMover(raw: unknown): ShareReportMover | null {
+  const row = asRecord(raw);
+  if (!row) return null;
+
+  const symbol = typeof row.symbol === "string" ? row.symbol.trim().toUpperCase() : "";
+  if (!SYMBOL_RE.test(symbol)) return null;
+
+  return {
+    symbol,
+    price: finiteOrNull(row.price),
+    changePercent: finiteOrNull(row.changePercent),
+  };
+}
+
+function parseReport(raw: unknown): ShareReport | null {
+  const row = asRecord(raw);
+  if (!row) return null;
+
+  const indices: ShareReportIndex[] = [];
+  for (const item of Array.isArray(row.indices) ? row.indices : []) {
+    const parsed = parseReportIndex(item);
+    if (parsed) indices.push(parsed);
+    if (indices.length >= MAX_REPORT_INDICES) break;
+  }
+
+  const movers: ShareReportMover[] = [];
+  for (const item of Array.isArray(row.movers) ? row.movers : []) {
+    const parsed = parseReportMover(item);
+    if (parsed) movers.push(parsed);
+    if (movers.length >= MAX_REPORT_MOVERS) break;
+  }
+
+  // 什么都不带的"简报"没有意义
+  if (indices.length === 0 && movers.length === 0) return null;
+
+  const breadthRaw = asRecord(row.breadth);
+  const breadth = breadthRaw
+    ? {
+        count: Math.max(0, Math.trunc(finiteOrNull(breadthRaw.count) ?? 0)),
+        advancers: Math.max(0, Math.trunc(finiteOrNull(breadthRaw.advancers) ?? 0)),
+        decliners: Math.max(0, Math.trunc(finiteOrNull(breadthRaw.decliners) ?? 0)),
+        averageChangePercent: finiteOrNull(breadthRaw.averageChangePercent),
+      }
+    : null;
+
+  return {
+    generatedAt: sanitizeTimestamp(row.generatedAt),
+    note: clampText(row.note, MAX_REPORT_NOTE),
+    breadth,
+    indices,
+    movers,
+  };
+}
+
+/** Freezes a market digest for a share link; null when there is nothing to show. */
+export function buildReportShareSnapshot(input: {
+  title?: string;
+  note?: string;
+  generatedAt?: string;
+  breadth?: {
+    count: number;
+    advancers: number;
+    decliners: number;
+    averageChangePercent: number | null;
+  } | null;
+  indices: { symbol: string; name?: string; price: number | null; changePercent: number | null }[];
+  movers: { symbol: string; price: number | null; changePercent: number | null }[];
+}): ShareSnapshot | null {
+  const generatedAt = input.generatedAt ?? new Date().toISOString();
+
+  return parseShareSnapshot({
+    type: "report",
+    title: input.title ?? `市场简报 · ${generatedAt.slice(0, 10)}`,
+    createdAt: generatedAt,
+    report: {
+      generatedAt,
+      note: input.note ?? "",
+      breadth: input.breadth ?? null,
+      indices: input.indices,
+      movers: input.movers,
+    },
+  });
 }
 
 /** Evenly spaced subset that always keeps the first and last point. */

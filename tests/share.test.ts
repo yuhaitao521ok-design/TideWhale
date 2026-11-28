@@ -6,6 +6,7 @@ import {
   MAX_SHARE_DAYS,
   MAX_SHARE_EQUITY_POINTS,
   buildBacktestShareSnapshot,
+  buildReportShareSnapshot,
   buildShareSnapshot,
   downsamplePoints,
   generateShareToken,
@@ -172,6 +173,51 @@ test("downsamplePoints：点数不足时原样返回", () => {
   ];
   assert.deepEqual(downsamplePoints(points, 120), points);
   assert.deepEqual(downsamplePoints(points, 1), points);
+});
+
+test("buildReportShareSnapshot：简报复原、指标上限、空数据返回 null", () => {
+  const snapshot = buildReportShareSnapshot({
+    generatedAt: "2026-11-28T03:00:00Z",
+    indices: [
+      { symbol: "^gspc", name: "标普 500", price: 6123.4, changePercent: 0.62 },
+      { symbol: "bad symbol", name: "nope", price: 1, changePercent: 1 },
+    ],
+    movers: [{ symbol: "nvda", price: 180.1, changePercent: -3.2 }],
+    breadth: { count: 8, advancers: 5, decliners: 3, averageChangePercent: 0.4 },
+    note: "关注半导体",
+  });
+
+  assert.ok(snapshot);
+  assert.equal(snapshot?.type, "report");
+  assert.equal(snapshot?.report?.indices.length, 1, "非法代码被丢弃");
+  assert.equal(snapshot?.report?.indices[0].symbol, "^GSPC");
+  assert.equal(snapshot?.report?.indices[0].name, "标普 500");
+  assert.equal(snapshot?.report?.movers[0].symbol, "NVDA");
+  assert.equal(snapshot?.report?.breadth?.advancers, 5);
+  assert.equal(snapshot?.report?.note, "关注半导体");
+  assert.match(snapshot?.title ?? "", /2026-11-28/);
+
+  assert.equal(buildReportShareSnapshot({ indices: [], movers: [] }), null);
+});
+
+test("parseShareSnapshot：report 的字段缺失时降级而不是崩", () => {
+  const parsed = parseShareSnapshot({
+    type: "report",
+    title: "手动标题",
+    createdAt: "2026-11-28T03:00:00Z",
+    report: {
+      generatedAt: "2026-11-28T03:00:00Z",
+      indices: [{ symbol: "AAPL", price: 1 }],
+      movers: [],
+    },
+  });
+
+  assert.ok(parsed);
+  assert.equal(parsed?.title, "手动标题");
+  assert.equal(parsed?.report?.indices[0].name, "AAPL", "缺 name 时回落到代码");
+  assert.equal(parsed?.report?.indices[0].changePercent, null);
+  assert.equal(parsed?.report?.breadth, null);
+  assert.equal(parsed?.report?.note, "");
 });
 
 test("buildShareSnapshot：空列表也能构造出稳定结构", () => {
