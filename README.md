@@ -129,9 +129,9 @@ Supabase 项目、Google 登录、邮件模板、备份的配置步骤见 [docs/
 
 **只配一半 = 不启用**（防止用户被卡在门外）；本地不配也能正常登录。
 
-> **Hostname 必须与访问域名一致**：widget 只会给 Turnstile 里登记过的 hostname 发 token。因为旧域名已 308 跳到主域，所以**只需要登记 `offlineinvest.com`**；如果以后想两个域名都能直接访问（不做跳转），再把 `data-insider.yuhaitao521ok.workers.dev` 加进 site → **Hostnames**，并把 `LEGACY_HOSTS` 清空。
+> **Hostname 必须与访问域名一致**：widget 只会给 Turnstile 里登记过的 hostname 发 token。因为旧域名已 307 跳到主域，所以**只需要登记 `offlineinvest.com`**；如果以后想两个域名都能直接访问（不做跳转），再把 `data-insider.yuhaitao521ok.workers.dev` 加进 site → **Hostnames**，并把 `LEGACY_HOSTS` 清空。
 >
-> 分享页 `/s/<token>` 与邀请页 `/invite/<token>` 不经过 Turnstile，但旧域名访问时同样会被 308 跳到主域，链接本身仍然有效。
+> 分享页 `/s/<token>` 与邀请页 `/invite/<token>` 不经过 Turnstile，但旧域名访问时同样会被 307 跳到主域，链接本身仍然有效。
 
 ### 自定义域名（可选）
 
@@ -775,7 +775,8 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 ### 生产域名
 
 - 主站：`https://offlineinvest.com`（Cloudflare Workers Custom Domain，绑定到 `data-insider`）
-- 旧的 `https://data-insider.yuhaitao521ok.workers.dev` 会 **308 永久重定向**到主域（保留路径与查询串），这样老书签、老分享链接、老邀请链接都会自动落到新域名
+- 旧的 `https://data-insider.yuhaitao521ok.workers.dev` 会 **307 临时重定向**到主域（保留路径与查询串），这样老书签、老分享链接、老邀请链接都会自动落到新域名
+  - 用 307 而不是 301/308：浏览器不会永久缓存，将来想换回或换别的域名不会有人被卡在旧跳转上
   - 只有 `GET / HEAD` 会跳；`/api/*`、`/_next/*`、PR 预览域名、staging Worker 都不跳
   - 规则在 `lib/legacy-redirect.ts`，可用 `wrangler secret put CANONICAL_HOST` / `LEGACY_HOSTS`（逗号分隔）覆盖默认值，无需改代码
 - 分享 / 邀请 / 邮件链接都用**请求 origin** 生成，换域名无需改代码；**注意**：cookie 与 localStorage 按域名隔离，新域名下需要重新登录

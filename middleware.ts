@@ -22,7 +22,7 @@ const AUTH_ROUTE_RE =
   /^\/(login|signup|forgot-password|reset-password|team|api\/(auth|me|workspaces|invites))(\/|$)/;
 
 /**
- * 1. 308 legacy `*.workers.dev` → canonical domain (keeps old links working).
+ * 1. 307 legacy `*.workers.dev` → canonical domain (keeps old links working).
  * 2. Refresh Supabase auth cookies for auth routes only.
  */
 export async function middleware(request: NextRequest) {
@@ -37,7 +37,7 @@ export async function middleware(request: NextRequest) {
     legacyHosts: LEGACY_HOSTS,
   });
   if (redirectUrl) {
-    return NextResponse.redirect(redirectUrl, 308);
+    return NextResponse.redirect(redirectUrl, 307);
   }
 
   if (!isAuthEnabled()) return NextResponse.next();
