@@ -16,7 +16,7 @@
     }
   ],
   "vars": {
-    "MAIN_WORKER_URL": "https://data-insider.yuhaitao521ok.workers.dev",
-    "PUBLIC_APP_URL": "https://data-insider.yuhaitao521ok.workers.dev"
+    "MAIN_WORKER_URL": "https://offlineinvest.com",
+    "PUBLIC_APP_URL": "https://offlineinvest.com"
   }
 }

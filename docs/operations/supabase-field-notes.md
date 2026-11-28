@@ -164,7 +164,7 @@ components/AuthMenu.tsx           # Header 账号菜单
 - Google Cloud 的 **Authorized redirect URI** 必须是：
   `https://<ref>.supabase.co/auth/v1/callback`
 - Supabase → Authentication → URL Configuration：
-  - Site URL：本地 `http://localhost:3000`，生产 `https://app.offlineinvest.com`
+  - Site URL：本地 `http://localhost:3000`，生产 `https://offlineinvest.com`
   - Redirect URLs：本地 + 生产 `/auth/callback`
 - 应用自己的回调是 `/auth/callback`；Google 里填的是 Supabase 的回调，两者不同。
 - 邮件使用 Resend 自定义 SMTP：
@@ -324,10 +324,10 @@ npx wrangler secret put SUPABASE_SECRET_KEY
 
 ### 5.3 自定义域名与 Supabase URL
 
-- 应用域名：`app.offlineinvest.com`（Cloudflare Workers Custom Domain）
-- 发信域名：`send.offlineinvest.com`（Resend 验证）
+- 应用域名：`offlineinvest.com`（Cloudflare Workers Custom Domain，2026-11 绑定）
+- 发信域名：`send.offlineinvest.com`（Resend 验证，可选）
 - 本地：Supabase Site URL `http://localhost:3000`
-- 生产：Site URL 改为 `https://app.offlineinvest.com`
+- 生产：Site URL `https://offlineinvest.com`
 - Redirect URLs 同时保留 localhost / workers.dev / 自定义域名，避免环境切换时反复改
 - Google Authorized origin 增加生产域名；redirect URI 始终是 Supabase 的 `/auth/v1/callback`
 
