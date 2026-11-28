@@ -792,9 +792,11 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 | `database.reachable` / `latencyMs` | 真实查一次 Postgres（读最新 `job_runs` 行），不是只看 auth 端点 |
 | `cron.lastRunAgeMinutes` / `stale` | 提醒 Worker 最近一次心跳距今多久；超过 30 分钟算 `stale` |
 
-已经内置一个是免费的模板：`docs/operations/uptime-workflow.yml`，每 15 分钟打一次 `/api/health`，失败会让 workflow 失败 → GitHub 给仓库 owner 发邮件。它同时**让 Supabase Free 项目保持活跃**（health 会真的读一次库，不会因为 7 天无活动被暂停）。
+**已内置告警（推荐，无需额外账号）**：alerts Worker 每 10 分钟通过 service binding 打一次 `/api/health`，不健康时给 `ADMIN_ALERT_EMAIL` 发邮件（冷却 60 分钟）。它本来就每分钟跑，所以比任何外部 cron 都及时，也不受 GitHub 定时任务延迟影响。
 
-> 模板放在 `docs/` 而不是 `.github/workflows/`，因为推送 workflow 文件需要 token 具备 `workflow` scope。启用方式见文件顶部注释：网页新建 `.github/workflows/uptime.yml` 粘贴，或先 `gh auth refresh -h github.com -s workflow` 再 `git mv` 后推送。
+可选的第二层：`docs/operations/uptime-workflow.yml` 是一个 GitHub Actions 模板（每 15 分钟打一次，失败会让 workflow 失败 → GitHub 邮件）。放在 `docs/` 而不是 `.github/workflows/`，因为推送 workflow 文件需要 token 具备 `workflow` scope；启用方式见文件顶部注释。
+
+> 想要分钟级 / 多渠道告警（短信 / Slack / 微信），把 UptimeRobot / BetterStack / Cronitor 指向同一个 URL 即可：按 HTTP 200/503 判断，或用 keyword 监控 `"status":"ok"`。
 
 > 想要分钟级或多渠道告警（短信 / Slack / 微信），把 UptimeRobot / BetterStack / Cronitor 指向同一个 URL 即可：按 HTTP 200/503 判断，或用 keyword 监控 `"status":"ok"`。GitHub 的 cron 是"尽力而为"，高峰期可能延迟十几分钟，但对"项目被暂停"这类事故足够。
 
