@@ -89,6 +89,7 @@ export default function TeamDashboard() {
   const [inviteRole, setInviteRole] = useState<(typeof INVITABLE_ROLES)[number]>("member");
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
+  const [inviteSentTo, setInviteSentTo] = useState("");
   const [inviteCopied, setInviteCopied] = useState(false);
 
   const roleLabel = useCallback(
@@ -255,6 +256,7 @@ export default function TeamDashboard() {
     setInviteLoading(true);
     setActionError(null);
     setInviteUrl("");
+    setInviteSentTo("");
     try {
       const response = await fetch(`/api/workspaces/${activeId}/invites`, {
         method: "POST",
@@ -262,7 +264,7 @@ export default function TeamDashboard() {
         body: JSON.stringify({ email: inviteEmail.trim(), role: inviteRole }),
       });
       const data = (await response.json().catch(() => ({}))) as {
-        invite?: { url?: string };
+        invite?: { url?: string; emailSent?: boolean };
         error?: string;
       };
       if (!response.ok || !data.invite?.url) {
@@ -270,6 +272,7 @@ export default function TeamDashboard() {
         return;
       }
       setInviteUrl(data.invite.url);
+      if (data.invite.emailSent) setInviteSentTo(inviteEmail.trim());
       setInviteEmail("");
       await loadTeam(activeId);
     } catch {
@@ -488,6 +491,11 @@ export default function TeamDashboard() {
 
                     {inviteUrl && (
                       <div className="border-b border-border bg-muted/30 px-4 py-2">
+                        {inviteSentTo && (
+                          <p className="mb-1 text-[10.5px] text-positive-text">
+                            {t("已发送邀请邮件到")} {inviteSentTo}
+                          </p>
+                        )}
                         <p className="text-[10.5px] text-muted-foreground">
                           {t("链接只显示一次，复制后发给对方")}
                         </p>
