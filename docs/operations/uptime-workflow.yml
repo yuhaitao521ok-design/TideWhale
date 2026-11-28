@@ -1,0 +1,46 @@
+# uptime 监控模板
+#
+# 为什么放在 docs/ 而不是 .github/workflows/：
+#   推送 workflow 文件需要 GitHub token 具备 `workflow` scope，本机 gh 的 token
+#   没有该 scope（`refusing to allow an OAuth App to create or update workflow`）。
+#
+# 启用方式（任选其一）：
+#   A. 网页：GitHub → Add file → Create new file → 路径填 `.github/workflows/uptime.yml`
+#      → 把本文件（从第 20 行 `name:` 开始）整段粘进去 → Commit
+#   B. 命令行：先 `gh auth refresh -h github.com -s workflow` 授权，
+#      然后 `git mv docs/operations/uptime-workflow.yml .github/workflows/uptime.yml`
+#      并提交推送即可
+#
+# 作用：
+#   每 15 分钟打一次 /api/health —— 失败时 GitHub 会给仓库 owner 发邮件；
+#   同时让 Supabase Free 项目保持活跃（health 会真的读一次数据库）。
+
+name: uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health
+        env:
+          HEALTH_URL: https://offlineinvest.com/api/health
+        run: |
+          set -euo pipefail
+          body="$(curl -sS --max-time 25 -w $'\n%{http_code}' "$HEALTH_URL")"
+          code="$(printf '%s' "$body" | tail -n1)"
+          json="$(printf '%s' "$body" | sed '$d')"
+          echo "$json"
+          if [ "$code" != "200" ]; then
+            echo "::error::health returned HTTP $code"
+            exit 1
+          fi
+          printf '%s' "$json" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d.get('status')=='ok', d; db=d.get('database') or {}; c=d.get('cron') or {}; print('db reachable=%s latency=%sms; cron last run=%s min stale=%s' % (db.get('reachable'), db.get('latencyMs'), c.get('lastRunAgeMinutes'), c.get('stale')))"
