@@ -43,6 +43,7 @@ import {
   type CloudWatchlistSummary,
 } from "@/lib/watchlist-cloud";
 import { shareLinkStatus, type ShareLinkMeta } from "@/lib/share";
+import { readActiveWorkspace, withWorkspace, writeActiveWorkspace } from "@/lib/active-workspace";
 import {
   chartSection,
   parseSettingsCache,
@@ -136,9 +137,11 @@ const GROUP_MAP_KEY = "data-insider:watchlist-group-map:v1";
 const GROUP_COLLAPSED_KEY = "data-insider:watchlist-groups-collapsed:v1";
 const WATCHLIST_IMPORTED_PREFIX = "data-insider:watchlist-imported:";
 
-/** 上次选中的自选列表（按账号隔离），换设备时回落到默认列表 */
-function watchlistActiveKey(userId: string): string {
-  return `data-insider:user:${userId}:watchlist:active`;
+/** 上次选中的自选列表（按账号 + 工作区隔离），换设备时回落到默认列表 */
+function watchlistActiveKey(userId: string, workspaceId = ""): string {
+  return workspaceId
+    ? `data-insider:user:${userId}:watchlist:active:${workspaceId}`
+    : `data-insider:user:${userId}:watchlist:active`;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -256,6 +259,13 @@ export default function Dashboard() {
   const [storageMode, setStorageMode] = useState<"guest" | "cloud">("guest");
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
   const [cloudListId, setCloudListId] = useState<string | null>(null);
+  const [cloudWorkspaces, setCloudWorkspaces] = useState<
+    { id: string; name: string; role: string; personal: boolean }[]
+  >([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState("");
+  /** viewer 只能看：隐藏列表增删改与加标的入口（服务端 RLS 也会拒绝）。 */
+  const workspaceReadOnly =
+    cloudWorkspaces.find((workspace) => workspace.id === activeWorkspaceId)?.role === "viewer";
   const [cloudError, setCloudError] = useState<string | null>(null);
   const cloudRef = useRef<{ listId: string | null; version: number; skipNext: boolean }>({
     listId: null,
@@ -562,14 +572,47 @@ export default function Dashboard() {
 
         const userId = session.user.id;
 
+        // 工作区（Phase 3）：选中团队工作区时，自选股读写都走 ?workspaceId=。
+        const activeWorkspace = readActiveWorkspace();
+        setActiveWorkspaceId(activeWorkspace);
+        void fetch("/api/me/workspaces", { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (cancelled || !data) return;
+            const raw = (data as { workspaces?: unknown }).workspaces;
+            const list = Array.isArray(raw)
+              ? raw
+                  .map((item) => {
+                    const row = (item ?? {}) as Record<string, unknown>;
+                    return {
+                      id: typeof row.id === "string" ? row.id : "",
+                      name: typeof row.name === "string" ? row.name : "",
+                      role: typeof row.role === "string" ? row.role : "member",
+                      personal: row.personal === true,
+                    };
+                  })
+                  .filter((item) => item.id !== "")
+              : [];
+            setCloudWorkspaces(list);
+            // 已被移出团队时清掉本地选择，回到个人工作区。
+            if (activeWorkspace && !list.some((item) => item.id === activeWorkspace)) {
+              writeActiveWorkspace("");
+            }
+          })
+          .catch(() => undefined);
+
         // 多列表（Phase 1c）：先取元数据；迁移未应用或元数据为空时退回单列表路径。
-        const listsRes = await fetch("/api/me/watchlists", { cache: "no-store" });
+        const listsRes = await fetch(withWorkspace("/api/me/watchlists", activeWorkspace), {
+          cache: "no-store",
+        });
         const listsPayload = (await listsRes.json().catch(() => ({}))) as { lists?: unknown };
         if (cancelled) return;
 
         let summaries = listsRes.ok ? parseWatchlistSummaries(listsPayload.lists) : [];
         if (summaries.length > 0) {
-          const storedActive = window.localStorage.getItem(watchlistActiveKey(userId));
+          const storedActive = window.localStorage.getItem(
+            watchlistActiveKey(userId, activeWorkspace),
+          );
           const activeId = pickActiveListId(summaries, storedActive);
           if (!activeId) return;
 
@@ -580,6 +623,7 @@ export default function Dashboard() {
           const defaultSummary = summaries.find((list) => list.isDefault) ?? summaries[0];
           const importedKey = `${WATCHLIST_IMPORTED_PREFIX}${userId}`;
           if (
+            !activeWorkspace &&
             defaultSummary &&
             defaultSummary.itemCount === 0 &&
             defaultSummary.groupCount === 0 &&
@@ -638,12 +682,17 @@ export default function Dashboard() {
           setCloudUserId(userId);
           setStorageMode("cloud");
           applyListDetail(activeDetail);
-          window.localStorage.setItem(watchlistActiveKey(userId), activeDetail.watchlist.id);
+          window.localStorage.setItem(
+            watchlistActiveKey(userId, activeWorkspace),
+            activeDetail.watchlist.id,
+          );
           setCloudError(null);
           return;
         }
 
-        const response = await fetch("/api/me/watchlist", { cache: "no-store" });
+        const response = await fetch(withWorkspace("/api/me/watchlist", activeWorkspace), {
+          cache: "no-store",
+        });
         const payload = (await response.json().catch(() => ({}))) as {
           watchlist?: CloudWatchlistPayload | null;
           error?: string;
@@ -661,7 +710,7 @@ export default function Dashboard() {
         const hasLocal = watchlist.length > 0 || groups.length > 0;
 
         // First login: copy the current browser list into the new personal workspace once.
-        if (!hasRemote && hasLocal && !window.localStorage.getItem(importedKey)) {
+        if (!activeWorkspace && !hasRemote && hasLocal && !window.localStorage.getItem(importedKey)) {
           const normalized = normalizeGroupIds(groups, groupMap);
           const putResponse = await fetch("/api/me/watchlist", {
             method: "PUT",
@@ -816,7 +865,10 @@ export default function Dashboard() {
       }
       applyListDetail(payload.watchlist);
       if (cloudUserId) {
-        window.localStorage.setItem(watchlistActiveKey(cloudUserId), listId);
+        window.localStorage.setItem(
+          watchlistActiveKey(cloudUserId, readActiveWorkspace()),
+          listId,
+        );
       }
       return true;
     },
@@ -856,7 +908,7 @@ export default function Dashboard() {
       const response = await fetch("/api/me/watchlists", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, workspaceId: readActiveWorkspace() || undefined }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         id?: string;
@@ -899,7 +951,7 @@ export default function Dashboard() {
       const response = await fetch("/api/me/watchlists", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: listId, name }),
+        body: JSON.stringify({ id: listId, name, workspaceId: readActiveWorkspace() || undefined }),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         lists?: unknown;
@@ -936,7 +988,7 @@ export default function Dashboard() {
       cloudRef.current.skipNext = true;
 
       const response = await fetch(
-        `/api/me/watchlists?id=${encodeURIComponent(listId)}`,
+        withWorkspace(`/api/me/watchlists?id=${encodeURIComponent(listId)}`, readActiveWorkspace()),
         { method: "DELETE" },
       );
       const payload = (await response.json().catch(() => ({}))) as {
@@ -2157,6 +2209,7 @@ export default function Dashboard() {
   /* --------------------------------- 交互 --------------------------------- */
 
   function addSymbol(rawSymbol: string) {
+    if (workspaceReadOnly) return;
     const symbol = rawSymbol.trim().toUpperCase();
     const result = addToWatchlist(watchlist, symbol, MAX_WATCHLIST);
 
@@ -2181,6 +2234,7 @@ export default function Dashboard() {
   }
 
   function removeSymbol(symbol: string) {
+    if (workspaceReadOnly) return;
     const next = watchlist.filter((item) => item !== symbol);
     if (next.length === 0) return;
     setWatchlist(next);
@@ -2207,6 +2261,7 @@ export default function Dashboard() {
   }
 
   function toggleAddBox() {
+    if (workspaceReadOnly) return;
     setAddBoxOpen((prev) => !prev);
     setAddSymbolError(null);
     setGroupMenu(null);
@@ -2215,6 +2270,7 @@ export default function Dashboard() {
 
   /** 行内快速添加：代码 + 目标分组（symbolOverride 用于点击搜索结果时直接加入） */
   function submitAdd(symbolOverride?: string) {
+    if (workspaceReadOnly) return;
     const raw = (symbolOverride ?? addSymbolInput).trim().toUpperCase();
 
     if (!/^[A-Z0-9.^=-]{1,12}$/.test(raw)) {
@@ -2658,6 +2714,43 @@ export default function Dashboard() {
               </div>
             </div>
 
+            {storageMode === "cloud" && cloudWorkspaces.length > 1 && (
+              <div className="flex items-center gap-1.5 border-b border-border px-2 py-1">
+                <span className="shrink-0 text-[10px] text-muted-foreground">{t("工作区")}</span>
+                <select
+                  value={activeWorkspaceId}
+                  onChange={(event) => {
+                    writeActiveWorkspace(event.target.value);
+                    // 整个同步状态都绑定在单个列表上，重载最省心也最安全。
+                    window.location.reload();
+                  }}
+                  aria-label={t("工作区")}
+                  className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[11px] text-foreground outline-none"
+                >
+                  <option value="">{t("个人工作区")}</option>
+                  {cloudWorkspaces
+                    .filter((workspace) => !workspace.personal)
+                    .map((workspace) => (
+                      <option key={workspace.id} value={workspace.id}>
+                        {workspace.name} ·{" "}
+                        {workspace.role === "viewer"
+                          ? t("只读成员")
+                          : workspace.role === "admin"
+                            ? t("管理员")
+                            : workspace.role === "owner"
+                              ? t("所有者")
+                              : t("成员")}
+                      </option>
+                    ))}
+                </select>
+                {workspaceReadOnly && (
+                  <span className="shrink-0 rounded bg-muted px-1 text-[9.5px] text-muted-foreground">
+                    {t("只读")}
+                  </span>
+                )}
+              </div>
+            )}
+
             {storageMode === "cloud" && cloudLists.length > 0 && (
               <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
                 <div className="scroll-thin flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
@@ -2729,6 +2822,7 @@ export default function Dashboard() {
                       className="h-6 w-24 shrink-0 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
                     />
                   ) : (
+                    !workspaceReadOnly &&
                     cloudLists.length < MAX_WATCHLISTS && (
                       <button
                         type="button"
@@ -2753,7 +2847,7 @@ export default function Dashboard() {
                   )}
                 </div>
 
-                {cloudListId && (
+                {cloudListId && !workspaceReadOnly && (
                   <div className="flex shrink-0 items-center gap-0.5">
                     <button
                       type="button"
