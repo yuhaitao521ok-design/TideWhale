@@ -183,18 +183,17 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 - 首次登录的「本地列表导入云端」只在个人工作区执行，绝不把个人列表灌进团队工作区。
 - 迁移执行：`node scripts/db-sql.mjs supabase/migrations/xxx.sql`（用 `.env.local` 的 `SUPABASE_DB_URL`，事务包装）。
 
-研究池 / 回测库同样支持 `workspaceId`（`20261128130000_workspace_research_backtest.sql`）：
+研究池 / 回测数据同样支持 `workspaceId`（`20261128130000` 研究池与回测库、`20261128140000` 对比快照）：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET / PUT | `/api/me/research-pool[?workspaceId=]` | `get_workspace_research_pool` / `replace_workspace_research_pool` |
 | GET / PATCH | `/api/me/backtest-library[?workspaceId=]` | `get_workspace_backtest_library` / `replace_workspace_backtest_library` |
+| GET / PUT | `/api/me/backtest-snapshots[?workspaceId=]` | `get_workspace_backtest_snapshots` / `replace_workspace_backtest_snapshots` |
 
 - 同样是 `SECURITY INVOKER`：`workspace_not_found` → 404，`forbidden` → 403；`viewer` 只读。
-- **团队工作区不读写本地缓存**：个人缓存（`research-pool-cache` / `backtest-library-cache`）只服务个人工作区，避免把个人数据灌进共享池、或把团队数据留在本地。
-- 回测对比快照（`backtest_snapshots`）仍按用户个人存储，暂不跨工作区共享。
-
-
+- **团队工作区不读写本地缓存**：个人缓存（研究池 / 回测库 / 快照）只服务个人工作区，避免把个人数据灌进共享池，也避免团队数据留在本地。
+- 回测对比快照在工作区内**仍按用户隔离**（`user_id`）：同事看不到彼此的对比曲线，只共享「所属工作区」这一层。
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
