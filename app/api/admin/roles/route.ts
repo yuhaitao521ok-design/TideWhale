@@ -73,6 +73,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "跨站请求被拒绝", code: "invalid_origin" }, { status: 403 });
   }
 
+  // Authenticate first: unauthenticated callers should never reach input parsing.
+  const guard = await requireSuperAdmin(request);
+  if (!guard.ok) return guard.response;
+  const { identity, supabase, commit } = guard;
+
   let body: Record<string, unknown>;
   try {
     body = asObject(await request.json());
@@ -88,10 +93,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "角色不合法", code: "invalid_role" }, { status: 400 });
   }
   const role = body.role;
-
-  const guard = await requireSuperAdmin(request);
-  if (!guard.ok) return guard.response;
-  const { identity, supabase, commit } = guard;
 
   const profile = await findProfileIdByEmail(email);
   if (!profile) {
