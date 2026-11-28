@@ -4,7 +4,7 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "triggers": {
-    "crons": ["* * * * *"]
+    "crons": ["*/5 * * * *"]
   },
   "observability": {
     "enabled": true
@@ -17,6 +17,9 @@
   ],
   "vars": {
     "MAIN_WORKER_URL": "https://offlineinvest.com",
-    "PUBLIC_APP_URL": "https://offlineinvest.com"
+    "PUBLIC_APP_URL": "https://offlineinvest.com",
+    "ALERT_MARKET_HOURS": "regular",
+    "JOB_RETENTION_DAYS": "7",
+    "ALERT_EMAIL_DAILY_LIMIT": "80"
   }
 }

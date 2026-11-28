@@ -1,9 +1,13 @@
 # TideWhale 定时提醒 Worker（Phase 2）
 
-独立于主站（OpenNext）的小 Worker：Cloudflare Cron 每分钟跑一次，
-关掉页面也能评估价格提醒。
+独立于主站（OpenNext）的小 Worker：Cloudflare Cron **每 5 分钟**跑一次，
+关掉页面也能评估价格提醒。**只在美股交易时段拉报价**（`ALERT_MARKET_HOURS`），
+非交易时段只写一条 `skipped` 心跳——成本与配额的实测数据见
+[docs/operations/cost-guardrails.md](../../docs/operations/cost-guardrails.md)。
 
 ## 一次执行做什么
+
+交易时段内：
 
 1. `POST /rest/v1/rpc/active_alert_symbols`（service role）取所有 `active` 提醒的去重代码；
 2. 按批（默认 50，可用 `ALERT_BATCH_SIZE` 调小）请求主 Worker
@@ -11,12 +15,29 @@
 3. `POST /rest/v1/rpc/evaluate_price_alerts` 原子地记录 `last_checked_price`、
    写 `alert_events`、把穿越的提醒置为 `triggered`；
 4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计（`evaluated` / `quietDeferred` / `triggered` / `emails` / `pruned`），方便监控；
-5. 每天 03:xx UTC 的第一轮会调用 `prune_job_runs` 清理 7 天前的 `job_runs`（`JOB_RETENTION_DAYS` 可调，1–365），并用一条 `prune_job_runs` 标记行保证 12h 内只清一次；清理失败不影响提醒；
 5. 对 `channels` 含 `email` 的触发提醒：查 `profiles` 邮箱 → 渲染中 / 英邮件 →
-   Resend 发送（带 `List-Unsubscribe` 指向 `/unsubscribe?token=`）。
+   Resend 发送（带 `List-Unsubscribe` 指向 `/unsubscribe?token=`）；
+6. 连续 6 轮 `partial` / `error` 时给 `ADMIN_ALERT_EMAIL` 发一封「行情源连续失败」告警（冷却 120 分钟）。
+
+非交易时段（收盘 / 周末）：
+
+1. `job_runs` 写一行 `status = skipped`、`detail.skipped = market_regular_closed`；
+2. **不请求任何上游**，所以刷新令牌、报价、邮件都不产生调用；
+3. 03:xx UTC 的 `prune_job_runs` 清理照旧执行（不依赖开市）。
+
+> 心跳必须保留：`/api/health` 的 `cron.lastRunAgeMinutes` 只看「最近一条 `job_runs`」，
+> 停写心跳会让健康巡检每晚误报「cron 停了」。
 
 邮件未配置时只记日志（`{"type":"alert_triggered", ...}`），不会报错；
-发送结果写进 `job_runs.detail.emails = { sent, skipped, failed }`，失败不重试、不阻塞下一轮。
+发送结果写进 `job_runs.detail.emails = { sent, skipped, failed }`，被上限拦下时额外带
+`capped`。失败不重试、不阻塞下一轮。
+
+## 邮件与配额护栏
+
+- **每轮最多 20 封**（`MAX_EMAILS_PER_CYCLE`），防止单轮爆发；
+- **每天最多 80 封**（`ALERT_EMAIL_DAILY_LIMIT`，UTC 自然日），留在 Resend 免费 100 封/天以内；
+  统计口径是当天 `alert_events` 中 `channels` 含 `email` 的行数；
+- Resend 超额会返回 **429 拒发**（不产生费用），但被拦下的提醒不会重发，所以上限放在发送前。
 
 免打扰（`notification_preferences.quiet_hours_*`）在 `evaluate_price_alerts` 里生效：
 窗口内该提醒既不触发、也不更新 `last_checked_price`，只计入 `job_runs.detail.quietDeferred`；
@@ -38,7 +59,9 @@ Web Push 仍未接入（iOS 需 PWA）。
 | `ALERT_EMAIL_FROM` | secret（可选） | 例如 `TideWhale <alerts@yourdomain.com>`，需在 Resend 验证过域名 |
 | `ADMIN_ALERT_EMAIL` | secret（可选） | 健康巡检告警收件人；不配则只写日志不发信 |
 | `ALERT_BATCH_SIZE` | var（可选） | 每批代码数，1–50，默认 50 |
-| `JOB_RETENTION_DAYS` | var（可选） | `job_runs` 保留天数，默认 7（1–365） |
+| `JOB_RETENTION_DAYS` | var（可选） | `job_runs` 保留天数，默认 7（1–365）；已在 wrangler.jsonc 显式写 7 |
+| `ALERT_MARKET_HOURS` | var（可选） | `regular`（默认，09:30–16:00 ET）/ `extended`（04:00–20:00 ET）/ `off`（不门控，旧行为） |
+| `ALERT_EMAIL_DAILY_LIMIT` | var（可选） | 每天提醒邮件上限，默认 80（1–1000）；免费 Resend 是 100 封/天 |
 
 ## 健康巡检（内置 uptime）
 
@@ -63,6 +86,14 @@ curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
 curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
   "https://tidewhale-alerts.yuhaitao521ok.workers.dev/run?alert=1"
 # → { "alert": { "sent": true } }
+```
+
+只想验证「行情源连续失败」判定（跳过交易时段门控，不写心跳）：
+
+```bash
+curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
+  "https://tidewhale-alerts.yuhaitao521ok.workers.dev/run?failures=1"
+# → { ..., "failures": { "checked": true, "failures": 0, "sample": 6, "reason": "quotes_ok_0/6" } }
 ```
 
 ```powershell
@@ -115,5 +146,5 @@ limit 20;
 ## 注意
 
 - 这个 Worker 不参与 `npm run build:cf`，主站部署不受影响；它需要单独 `deploy:alerts`。
-- Cron 频率在 `wrangler.jsonc` 的 `triggers.crons` 改（`* * * * *` = 每分钟）。
-- 免费套餐 Cron 有配额；提醒量上来后可以改成 `*/2 * * * *` 或加交易时段门控。
+- Cron 频率在 `workers/alerts/wrangler.jsonc` 的 `triggers.crons` 改（当前 `*/5 * * * *`）；交易时段门控在 `src/market-hours.ts`，默认 `regular`（09:30–16:00 ET）。
+- 提醒延迟 = cron 间隔（5 分钟）+ 此轮执行时间（约 1 秒）；非交易时段不会评估，收盘后设置的新提醒会在下一次开盘后第一次评估。
