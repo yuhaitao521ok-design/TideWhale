@@ -1,17 +1,22 @@
 /**
  * TideWhale scheduled alerts Worker (Phase 2).
  *
- * Every minute Cloudflare calls `scheduled()`:
+ * Cloudflare calls `scheduled()` on every cron tick (every 5 minutes). Inside the US
+ * trading window it:
  *   1. read active alert symbols from Supabase (service role RPC);
  *   2. ask the main Worker for quotes (`/api/internal/quotes`);
  *   3. call `evaluate_price_alerts` so crossings are recorded atomically;
  *   4. write a `job_runs` heartbeat (start / finish) for monitoring.
- *
- * Email / push delivery is Phase 2c: triggered alerts are logged as structured
- * JSON until a queue + Resend binding is wired.
+ * Outside the window it only writes a `skipped` heartbeat, so the cost of the
+ * schedule stays proportional to actual trading hours.
  *
  * Deploy with `npm run deploy:alerts`; secrets are set through
  * `wrangler secret put --config workers/alerts/wrangler.jsonc <NAME>`.
+ *
+ * Cost guardrails (see docs/operations/cost-guardrails.md):
+ *   - `ALERT_MARKET_HOURS` (`regular` | `extended` | `off`) gates quote pulls;
+ *   - alert emails are capped per cycle and per UTC day (`ALERT_EMAIL_DAILY_LIMIT`);
+ *   - `JOB_RETENTION_DAYS` + `prune_job_runs` keep `job_runs` tiny.
  */
 
 import { isInternalAuthorized } from "../../../lib/internal";
@@ -19,10 +24,21 @@ import { signUnsubscribeToken } from "../../../lib/unsubscribe";
 import { alertEmailContent, sendAlertEmail, sendSystemEmail } from "./email";
 import {
   HEALTH_ALERT_COOLDOWN_MINUTES,
+  QUOTE_FAILURE_ALERT_COOLDOWN_MINUTES,
+  QUOTE_FAILURE_THRESHOLD,
   healthAlertContent,
   healthVerdict,
+  quoteFailureAlertContent,
+  quoteFailureVerdict,
   shouldCheckHealth,
 } from "./health";
+import {
+  DEFAULT_MARKET_MODE,
+  normalizeMarketMode,
+  shouldEvaluate,
+  skipReason,
+  type MarketMode,
+} from "./market-hours";
 import {
   chunk,
   parseEvaluateResult,
@@ -44,6 +60,14 @@ export interface Env {
   ALERT_BATCH_SIZE?: string;
   /** How many days of `job_runs` to keep (default 7, clamped 1..365). */
   JOB_RETENTION_DAYS?: string;
+  /**
+   * When to actually pull quotes / evaluate alerts:
+   * `regular` (default, 09:30–16:00 ET) · `extended` (04:00–20:00 ET) · `off`.
+   * Outside the window the cycle only writes a `skipped` heartbeat.
+   */
+  ALERT_MARKET_HOURS?: string;
+  /** Hard cap of alert emails per UTC day (default 80) to stay inside Resend limits. */
+  ALERT_EMAIL_DAILY_LIMIT?: string;
   /** Email delivery (Phase 2c); missing values simply skip sending. */
   RESEND_API_KEY?: string;
   ALERT_EMAIL_FROM?: string;
@@ -67,6 +91,10 @@ const TIMEOUT_MS = 15_000;
 /** One retry with a short backoff smooths over provider blips (502s). */
 const QUOTE_ATTEMPTS = 2;
 const QUOTE_RETRY_MS = 700;
+/** Safety valve: never send more than this many alert emails in a single cycle. */
+const MAX_EMAILS_PER_CYCLE = 20;
+/** Resend free tier allows 100/day; keep a margin for watchdog mail. */
+const DEFAULT_EMAIL_DAILY_LIMIT = 80;
 
 function trimUrl(value: string): string {
   return value.replace(/\/+$/, "");
@@ -214,12 +242,49 @@ async function recipientProfiles(env: Env, userIds: string[]): Promise<Map<strin
   return map;
 }
 
+/** Resend 免费版 100 封/天（UTC 自然日），默认留 20 封给运维告警邮件。 */
+export function emailDailyLimit(env: Env): number {
+  const configured = Number(env.ALERT_EMAIL_DAILY_LIMIT);
+  if (!Number.isFinite(configured)) return DEFAULT_EMAIL_DAILY_LIMIT;
+  return Math.min(1_000, Math.max(1, Math.trunc(configured)));
+}
+
+/**
+ * 今天（UTC）已经发过多少封提醒邮件 —— 用 `alert_events` 里 `channels` 含
+ * `email` 的行数近似（每封提醒邮件对应一条事件）。
+ * 查询失败返回 null，调用方按「只受单轮上限约束」处理，绝不因此不发信。
+ */
+async function emailsSentToday(env: Env): Promise<number | null> {
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  try {
+    const response = await supabase(
+      env,
+      `/rest/v1/alert_events?select=id&created_at=gte.${encodeURIComponent(
+        start.toISOString(),
+      )}&channels=cs.%7Bemail%7D&limit=1`,
+      {
+        headers: { Prefer: "count=exact", Range: "0-0", "Range-Unit": "items" },
+      },
+    );
+    if (!response.ok) return null;
+    const total = Number((response.headers.get("content-range") ?? "").split("/")[1]);
+    return Number.isFinite(total) ? total : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Sends at most one email per triggered alert; failures never abort the cycle. */
 async function deliverEmails(
   env: Env,
   triggered: TriggeredAlert[],
-): Promise<{ sent: number; skipped: number; failed: number }> {
-  const summary = { sent: 0, skipped: 0, failed: 0 };
+): Promise<{ sent: number; skipped: number; failed: number; capped?: number }> {
+  const summary: { sent: number; skipped: number; failed: number; capped?: number } = {
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+  };
   const emailAlerts = triggered.filter((alert) => alert.channels.includes("email"));
   if (emailAlerts.length === 0) return summary;
 
@@ -242,9 +307,27 @@ async function deliverEmails(
     return summary;
   }
 
+  // Daily budget: a hard stop before Resend returns 429, so a bug (or a burst of
+  // alerts) can never turn into a mysterious delivery outage.
+  const limit = emailDailyLimit(env);
+  const sentToday = await emailsSentToday(env);
+  const remaining = sentToday === null ? MAX_EMAILS_PER_CYCLE : Math.max(0, limit - sentToday);
+  const allowance = Math.min(MAX_EMAILS_PER_CYCLE, remaining);
+  if (allowance <= 0) {
+    summary.capped = emailAlerts.length;
+    console.warn(`alert emails capped (limit ${limit}, sent today ${sentToday ?? "?"})`);
+    return summary;
+  }
+
+  const batch = emailAlerts.slice(0, allowance);
+  if (batch.length < emailAlerts.length) {
+    summary.capped = emailAlerts.length - batch.length;
+    console.warn(`alert emails capped for this cycle: ${summary.capped} deferred`);
+  }
+
   const appUrl = trimUrl(env.PUBLIC_APP_URL);
 
-  for (const alert of emailAlerts) {
+  for (const alert of batch) {
     const recipient = profiles.get(alert.userId);
     if (!recipient) {
       summary.skipped += 1;
@@ -319,6 +402,136 @@ async function pruneIfDue(env: Env, now: Date): Promise<number | null> {
   }
   await finishRun(env, markerId, "ok", { deleted, keepDays });
   return deleted;
+}
+
+/**
+ * Non-trading-hours heartbeat.
+ *
+ * Outside the evaluation window we skip quotes entirely, but still write a
+ * `skipped` row so `/api/health` keeps seeing a fresh cron tick (otherwise the
+ * watchdog would email "cron stale" every night). `pruneIfDue` runs here too, so
+ * the 03:xx UTC cleanup does not depend on the market being open.
+ */
+async function recordSkippedCycle(env: Env, now: Date, reason: string): Promise<void> {
+  const jobId = await startRun(env, "price_alerts").catch(() => null);
+  const pruned = await pruneIfDue(env, now);
+  const detail: Record<string, unknown> = {
+    startedAt: now.toISOString(),
+    skipped: reason,
+    evaluated: 0,
+    triggered: 0,
+  };
+  if (pruned !== null) detail.pruned = pruned;
+  await finishRun(env, jobId, "skipped", detail);
+}
+
+/** 当前部署的评估窗口（`off` = 不门控）。 */
+export function marketMode(env: Env): MarketMode {
+  return normalizeMarketMode(env.ALERT_MARKET_HOURS ?? DEFAULT_MARKET_MODE);
+}
+
+interface QuoteFailureResult {
+  checked: boolean;
+  alert?: "sent" | "skipped" | "cooldown" | "failed";
+  failures?: number;
+  sample?: number;
+  reason?: string;
+}
+
+/**
+ * "The quote providers have been down for N cycles" alert.
+ *
+ * Prices are the one input alerts cannot work without: if every cycle is
+ * `partial`, crossings are silently missed. This watches the most recent
+ * `job_runs` rows and emails `ADMIN_ALERT_EMAIL` once per cooldown window.
+ */
+export async function runQuoteFailureCheck(
+  env: Env,
+  now: Date,
+  force = false,
+): Promise<QuoteFailureResult> {
+  const mode = marketMode(env);
+  if (!force && !shouldEvaluate(now, mode)) return { checked: false };
+
+  const since = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+  let statuses: string[];
+  try {
+    const response = await supabase(
+      env,
+      `/rest/v1/job_runs?select=status&job=eq.price_alerts&started_at=gte.${encodeURIComponent(
+        since,
+      )}&order=started_at.desc&limit=${QUOTE_FAILURE_THRESHOLD}`,
+    );
+    if (!response.ok) return { checked: false };
+    const rows = (await response.json().catch(() => [])) as { status?: unknown }[];
+    statuses = Array.isArray(rows) ? rows.map((row) => String(row.status ?? "")) : [];
+  } catch (error) {
+    console.warn(`quote failure lookup failed: ${error instanceof Error ? error.message : error}`);
+    return { checked: false };
+  }
+
+  const verdict = quoteFailureVerdict(statuses);
+  if (!verdict.alert) {
+    return { checked: true, failures: verdict.failures, sample: verdict.sample, reason: verdict.reason };
+  }
+
+  const cooldownSince = new Date(
+    now.getTime() - QUOTE_FAILURE_ALERT_COOLDOWN_MINUTES * 60_000,
+  ).toISOString();
+  try {
+    const marker = await supabase(
+      env,
+      `/rest/v1/job_runs?select=id&job=eq.quotes_alert&started_at=gte.${encodeURIComponent(
+        cooldownSince,
+      )}&limit=1`,
+    );
+    if (marker.ok) {
+      const rows = (await marker.json().catch(() => [])) as unknown[];
+      if (Array.isArray(rows) && rows.length > 0) {
+        return {
+          checked: true,
+          alert: "cooldown",
+          failures: verdict.failures,
+          sample: verdict.sample,
+          reason: verdict.reason,
+        };
+      }
+    }
+  } catch {
+    // A failed cooldown lookup must not mute the alert.
+  }
+
+  if (!env.ADMIN_ALERT_EMAIL || !env.RESEND_API_KEY || !env.ALERT_EMAIL_FROM) {
+    return {
+      checked: true,
+      alert: "skipped",
+      failures: verdict.failures,
+      sample: verdict.sample,
+      reason: verdict.reason,
+    };
+  }
+
+  const content = quoteFailureAlertContent({
+    statuses,
+    checkedAt: now,
+    appUrl: env.PUBLIC_APP_URL ? trimUrl(env.PUBLIC_APP_URL) : trimUrl(env.MAIN_WORKER_URL),
+  });
+  const sent = await sendSystemEmail(env, env.ADMIN_ALERT_EMAIL, content.subject, content.text);
+
+  const markerId = await startRun(env, "quotes_alert").catch(() => null);
+  await finishRun(env, markerId, sent.sent ? "ok" : "error", {
+    reason: verdict.reason,
+    statuses,
+    email: sent,
+  });
+
+  return {
+    checked: true,
+    alert: sent.sent ? "sent" : "failed",
+    failures: verdict.failures,
+    sample: verdict.sample,
+    reason: verdict.reason,
+  };
 }
 
 /** One full evaluation pass; exported so the smoke test can call it directly. */
@@ -484,7 +697,19 @@ export default {
     ctx: ExecutionContext,
   ): Promise<void> {
     const now = new Date(controller.scheduledTime);
-    ctx.waitUntil(runAlertCycle(env, now));
+    const mode = marketMode(env);
+
+    // Quotes are only worth pulling while the exchange is trading; outside the
+    // window we just keep the heartbeat fresh (see recordSkippedCycle).
+    const cycle = shouldEvaluate(now, mode)
+      ? runAlertCycle(env, now).then(() => runQuoteFailureCheck(env, now))
+      : recordSkippedCycle(env, now, skipReason(mode));
+
+    ctx.waitUntil(
+      cycle.catch((error) => {
+        console.warn(`alert cycle failed: ${error instanceof Error ? error.message : error}`);
+      }),
+    );
     ctx.waitUntil(
       runHealthCheck(env, now).then((result) => {
         if (result.checked) {
@@ -525,6 +750,10 @@ export default {
       }
 
       const result = await runAlertCycle(env);
+      if (url.searchParams.get("failures") === "1") {
+        const failures = await runQuoteFailureCheck(env, new Date(), true);
+        return Response.json({ ...result, failures });
+      }
       if (url.searchParams.get("health") !== "1") return Response.json(result);
 
       const health = await runHealthCheck(env, new Date(), true);

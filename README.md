@@ -792,7 +792,7 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 | `database.reachable` / `latencyMs` | 真实查一次 Postgres（读最新 `job_runs` 行），不是只看 auth 端点 |
 | `cron.lastRunAgeMinutes` / `stale` | 提醒 Worker 最近一次心跳距今多久；超过 30 分钟算 `stale` |
 
-**已内置告警（推荐，无需额外账号）**：alerts Worker 每 10 分钟通过 service binding 打一次 `/api/health`，不健康时给 `ADMIN_ALERT_EMAIL` 发邮件（冷却 60 分钟）。它本来就每分钟跑，所以比任何外部 cron 都及时，也不受 GitHub 定时任务延迟影响。
+**已内置告警（推荐，无需额外账号）**：alerts Worker 每 10 分钟通过 service binding 打一次 `/api/health`，不健康时给 `ADMIN_ALERT_EMAIL` 发邮件（冷却 60 分钟）。它每 5 分钟跑一轮，比任何外部 cron 都及时，也不受 GitHub 定时任务延迟影响。另外，当行情源**连续 6 轮**（约 30 分钟）全部失败时会单独发一封「价格提醒暂停评估」告警（冷却 120 分钟），避免静默漏报。
 
 可选的第二层：`docs/operations/uptime-workflow.yml` 是一个 GitHub Actions 模板（每 15 分钟打一次，失败会让 workflow 失败 → GitHub 邮件）。放在 `docs/` 而不是 `.github/workflows/`，因为推送 workflow 文件需要 token 具备 `workflow` scope；启用方式见文件顶部注释。
 
@@ -854,7 +854,7 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 
 ### 定时提醒 Worker（Phase 2）
 
-`workers/alerts/` 是独立于主站的小 Worker：Cloudflare Cron 每分钟评估云端价格提醒（关页也能触发），批量拉报价 → 写 `alert_events` → 记 `job_runs` 心跳。细节见 [workers/alerts/README.md](workers/alerts/README.md)。
+`workers/alerts/` 是独立于主站的小 Worker：Cloudflare Cron **每 5 分钟**在**美股交易时段**评估云端价格提醒（关页也能触发），批量拉报价 → 写 `alert_events` → 记 `job_runs` 心跳；非交易时段只写一条 `skipped` 心跳，不碰上游。成本与配额说明见 [docs/operations/cost-guardrails.md](docs/operations/cost-guardrails.md)，细节见 [workers/alerts/README.md](workers/alerts/README.md)。
 
 ```bash
 # 主 Worker 先加 Secret：INTERNAL_API_TOKEN=<随机串>（Settings → Variables and Secrets）
