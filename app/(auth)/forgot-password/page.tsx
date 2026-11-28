@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import PageShell from "@/components/PageShell";
+import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import AuthCard, { AuthMessage, authButtonClass, authInputClass } from "@/components/auth/AuthCard";
 import { useI18n } from "@/lib/i18n";
 
@@ -13,6 +14,8 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const onTurnstile = useCallback((token: string) => setTurnstileToken(token), []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,7 +26,7 @@ export default function ForgotPasswordPage() {
       const response = await fetch("/api/auth/forgot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
@@ -58,6 +61,8 @@ export default function ForgotPasswordPage() {
 
           {error && <AuthMessage tone="error">{error}</AuthMessage>}
           {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+
+          <TurnstileWidget onToken={onTurnstile} action="forgot" />
 
           <button type="submit" className={authButtonClass} disabled={loading}>
             {loading ? t("发送中…") : t("发送重置邮件")}

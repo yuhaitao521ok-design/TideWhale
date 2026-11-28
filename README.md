@@ -98,6 +98,10 @@ npm run build && npm start
 | `SUPABASE_SECRET_KEY` | 否 | `sb_secret_...`，**仅服务端**（jobs / admin），绝不下发浏览器 |
 | `INTERNAL_API_TOKEN` | 否 | jobs Worker 调 `/api/internal/*` 的共享密钥；不配置时内部接口返回 404 `internal_disabled` |
 | `UNSUBSCRIBE_SECRET` | 否 | 邮件退订链接的 HMAC 密钥；不配置时 `/api/unsubscribe` 返回 501 |
+| `RESEND_API_KEY` | 否 | Resend API Key：价格提醒邮件 + 团队邀请邮件；不配置时两者都跳过发送 |
+| `ALERT_EMAIL_FROM` | 否 | 发件人（必须是 Resend 已验证域名），邀请邮件复用同一地址 |
+| `TURNSTILE_SITE_KEY` | 否 | Cloudflare Turnstile 站点 key（公开）；与 secret 同时配置才生效 |
+| `TURNSTILE_SECRET_KEY` | 否 | Turnstile 服务端 key；只配一半时不启用，避免把用户锁在门外 |
 
 不配置 AI Key 时，行情功能完全可用，页面不会显示 AI 入口与面板，主界面更简洁。
 
@@ -110,6 +114,31 @@ npm run build && npm start
 - **`AUTH_ENABLED=0`（默认）**：登录入口隐藏，`/api/me/*` 统一返回 404 `auth_disabled`，页面与 API 行为不变。
 
 Supabase 项目、Google 登录、邮件模板、备份的配置步骤见 [docs/operations/supabase-setup.md](docs/operations/supabase-setup.md)，踩坑记录见 [supabase-field-notes.md](docs/operations/supabase-field-notes.md)。
+
+### 人机验证（Turnstile，可选）
+
+登录 / 注册 / 找回密码三个入口支持 Cloudflare Turnstile：
+
+1. Cloudflare Dashboard → Turnstile → Add site，拿到 **Site Key** 与 **Secret Key**
+2. 主 Worker 配置：
+   ```bash
+   wrangler secret put TURNSTILE_SECRET_KEY   # 服务端校验
+   ```
+   并在 Worker 变量里加 `TURNSTILE_SITE_KEY`（公开值，也可直接写在 `wrangler.jsonc` 的 `vars`）
+3. 生效方式：`/api/config` 会返回 `turnstileSiteKey`，前端据此渲染 widget；三个 auth 接口在服务端调 `siteverify` 校验，失败返回 400 `turnstile_failed`
+
+**只配一半 = 不启用**（防止用户被卡在门外）；本地不配也能正常登录。
+
+### 自定义域名（可选）
+
+分享 / 邀请链接用的是**请求 origin**，所以换域名后无需改代码：
+
+1. Cloudflare → Workers & Pages → `data-insider` → Settings → Domains & Routes → Add custom domain
+2. 按提示在 DNS 加记录（同账号 Cloudflare DNS 一般自动完成）
+3. 建议同时把 `wrangler.jsonc` 的 `routes` 写上（`custom_domain: true`），部署时自动绑定
+
+> 注意：Workers Builds 的预览地址（`*.workers.dev`）默认可用；绑定自有域名后可按需关闭 `workers.dev` 子域，减少暴露面。
+
 
 ### 常用脚本
 

@@ -9,6 +9,7 @@ import {
   readEmail,
   readPassword,
 } from "@/lib/auth/validation";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +43,17 @@ export async function POST(request: NextRequest) {
   if (!email || !password) {
     return NextResponse.json(
       { error: "请填写有效的邮箱和至少 8 位密码", code: "invalid_input" },
+      { status: 400 },
+    );
+  }
+
+  const turnstile = await verifyTurnstile(
+    body.turnstileToken,
+    request.headers.get("cf-connecting-ip"),
+  );
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: "人机验证未通过，请刷新后重试", code: "turnstile_failed" },
       { status: 400 },
     );
   }

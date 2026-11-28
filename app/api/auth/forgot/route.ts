@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase, isSameOrigin } from "@/lib/auth/route";
 import { asObject, readEmail } from "@/lib/auth/validation";
+import { verifyTurnstile } from "@/lib/turnstile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,6 +33,17 @@ export async function POST(request: NextRequest) {
   if (!email) {
     return NextResponse.json(
       { error: "邮箱格式不正确", code: "invalid_email" },
+      { status: 400 },
+    );
+  }
+
+  const turnstile = await verifyTurnstile(
+    asObject(payload).turnstileToken,
+    request.headers.get("cf-connecting-ip"),
+  );
+  if (!turnstile.ok) {
+    return NextResponse.json(
+      { error: "人机验证未通过，请刷新后重试", code: "turnstile_failed" },
       { status: 400 },
     );
   }

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import PageShell from "@/components/PageShell";
+import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import AuthCard, {
   AuthDivider,
   AuthMessage,
@@ -23,6 +24,8 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const onTurnstile = useCallback((token: string) => setTurnstileToken(token), []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +41,7 @@ export default function SignupPage() {
       const response = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, displayName }),
+        body: JSON.stringify({ email, password, displayName, turnstileToken }),
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
@@ -110,6 +113,8 @@ export default function SignupPage() {
 
           {error && <AuthMessage tone="error">{error}</AuthMessage>}
           {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+
+          <TurnstileWidget onToken={onTurnstile} action="signup" />
 
           <button type="submit" className={authButtonClass} disabled={loading}>
             {loading ? t("注册中…") : t("创建账号")}
