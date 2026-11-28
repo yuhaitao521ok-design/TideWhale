@@ -19,7 +19,7 @@ const LEGACY_HOSTS = parseHostList(process.env.LEGACY_HOSTS, [
  * Supabase on every request now that the matcher covers all paths.
  */
 const AUTH_ROUTE_RE =
-  /^\/(login|signup|forgot-password|reset-password|team|api\/(auth|me|workspaces|invites))(\/|$)/;
+  /^\/(login|signup|forgot-password|reset-password|team|admin|api\/(auth|me|workspaces|invites|admin))(\/|$)/;
 
 /**
  * 1. 307 legacy `*.workers.dev` → canonical domain (keeps old links working).

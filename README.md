@@ -800,6 +800,22 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 
 > 想要分钟级或多渠道告警（短信 / Slack / 微信），把 UptimeRobot / BetterStack / Cronitor 指向同一个 URL 即可：按 HTTP 200/503 判断，或用 keyword 监控 `"status":"ok"`。GitHub 的 cron 是"尽力而为"，高峰期可能延迟十几分钟，但对"项目被暂停"这类事故足够。
 
+### 运营后台（`/admin`）
+
+只有白名单邮箱登录后可见（默认 `yuhaitao521ok@gmail.com`，可用 `ADMIN_EMAILS="a@x.com,b@y.com"` 覆盖）：
+
+- **服务状态**：认证服务 / 数据库（含 `latencyMs`）/ 定时任务（上次运行距今几分钟）
+- **配置开关**：登录、Supabase、service role、Turnstile、邮件 —— **只显示开关，不显示任何密钥**
+- **数据总览**：用户、工作区、成员、待接受邀请、活跃提醒、24h 触发、分享链接、有效分享、24h Cron 次数、失败次数（带百分比）
+- **最近记录**：审计日志、分享链接（浏览数 / 状态）、Cron 任务、注册用户
+
+鉴权在**服务端**完成：
+
+- 未登录 → 「请先登录」+ `next=/admin` 回跳
+- 已登录但不在白名单 → 「你没有权限访问这个页面」，服务端**不加载任何数据**
+- `/api/admin/overview` 单独校验，未登录 401、非白名单 403
+- 页面 `noindex`，数据全部来自 service role 的汇总查询
+
 ### Staging（常驻预览站）
 
 合并到 `main` 后想直接看效果、又不想动生产，可以部署一个**常驻 staging Worker**（URL 固定，不随分支删除而消失）：
