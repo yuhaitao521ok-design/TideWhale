@@ -57,6 +57,14 @@ curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
 # → { "symbols": 2, "evaluated": 2, "triggered": [], "health": { "checked": true, "ok": true, "reason": "ok" } }
 ```
 
+想确认告警邮件能收到（会真的发一封，主题带 `[测试]`）：
+
+```bash
+curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
+  "https://tidewhale-alerts.yuhaitao521ok.workers.dev/run?alert=1"
+# → { "alert": { "sent": true } }
+```
+
 ```powershell
 npx wrangler secret put SUPABASE_URL --config workers/alerts/wrangler.jsonc
 npx wrangler secret put SUPABASE_SECRET_KEY --config workers/alerts/wrangler.jsonc

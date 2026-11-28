@@ -501,6 +501,29 @@ export default {
       if (!isInternalAuthorized(request.headers.get("x-internal-token"), env.INTERNAL_API_TOKEN)) {
         return new Response("unauthorized", { status: 401 });
       }
+
+      // `?alert=1` sends a sample alert (token-protected) so delivery can be checked
+      // without breaking the real health endpoint.
+      if (url.searchParams.get("alert") === "1") {
+        if (!env.ADMIN_ALERT_EMAIL || !env.RESEND_API_KEY || !env.ALERT_EMAIL_FROM) {
+          return Response.json({ sent: false, skipped: true });
+        }
+        const content = healthAlertContent({
+          report: { status: "degraded", database: { reachable: false }, cron: { stale: true } },
+          httpStatus: 503,
+          reason: "manual_test",
+          appUrl: env.PUBLIC_APP_URL ?? env.MAIN_WORKER_URL,
+          checkedAt: new Date(),
+        });
+        const sent = await sendSystemEmail(
+          env,
+          env.ADMIN_ALERT_EMAIL,
+          `[测试] ${content.subject}`,
+          content.text,
+        );
+        return Response.json({ alert: sent });
+      }
+
       const result = await runAlertCycle(env);
       if (url.searchParams.get("health") !== "1") return Response.json(result);
 
