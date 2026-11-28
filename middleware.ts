@@ -2,13 +2,46 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabaseConfig, isAuthEnabled } from "@/lib/auth/config";
+import { legacyRedirectUrl, parseHostList } from "@/lib/legacy-redirect";
 
 /**
- * Refresh Supabase auth cookies for auth routes. Other pages stay untouched so
- * public market data keeps its normal caching behaviour.
+ * Canonical domain. Overridable at runtime (`wrangler secret put CANONICAL_HOST`)
+ * so a future domain move does not need a code change.
+ */
+const CANONICAL_HOST = process.env.CANONICAL_HOST?.trim() || "offlineinvest.com";
+const LEGACY_HOSTS = parseHostList(process.env.LEGACY_HOSTS, [
+  "data-insider.yuhaitao521ok.workers.dev",
+]);
+
+/**
+ * Only these routes need the Supabase session refreshed. Everything else
+ * (market data, share pages, static-ish pages) returns early so we do not hit
+ * Supabase on every request now that the matcher covers all paths.
+ */
+const AUTH_ROUTE_RE =
+  /^\/(login|signup|forgot-password|reset-password|team|api\/(auth|me|workspaces|invites))(\/|$)/;
+
+/**
+ * 1. 308 legacy `*.workers.dev` → canonical domain (keeps old links working).
+ * 2. Refresh Supabase auth cookies for auth routes only.
  */
 export async function middleware(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+
+  const redirectUrl = legacyRedirectUrl({
+    host: request.headers.get("host") ?? request.nextUrl.host,
+    pathname,
+    search,
+    method: request.method,
+    canonicalHost: CANONICAL_HOST,
+    legacyHosts: LEGACY_HOSTS,
+  });
+  if (redirectUrl) {
+    return NextResponse.redirect(redirectUrl, 308);
+  }
+
   if (!isAuthEnabled()) return NextResponse.next();
+  if (!AUTH_ROUTE_RE.test(pathname)) return NextResponse.next();
 
   let response = NextResponse.next({ request });
 
@@ -46,15 +79,10 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/login",
-    "/signup",
-    "/forgot-password",
-    "/reset-password",
-    "/api/auth/:path*",
-    "/api/me/:path*",
-    "/api/workspaces/:path*",
-    "/api/invites/:path*",
-    "/team",
-  ],
+  /**
+   * Every path except Next internals and real files: the legacy-domain redirect
+   * has to see `/`, `/s/<token>`, `/news` … not just the auth routes (auth
+   * cookie refresh is gated inside the handler instead).
+   */
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\..*).*)"],
 };
