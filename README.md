@@ -129,6 +129,10 @@ Supabase 项目、Google 登录、邮件模板、备份的配置步骤见 [docs/
 
 **只配一半 = 不启用**（防止用户被卡在门外）；本地不配也能正常登录。
 
+> **Hostname 必须与访问域名一致**：widget 只会给 Turnstile 里登记过的 hostname 发 token。只登记 `offlineinvest.com` 时，从 `*.workers.dev` 打开登录页会显示 widget 报错、登录被服务端拒绝（`400 turnstile_failed`）。两个域名都要能登录，就在 site → **Hostnames** 里把 `data-insider.yuhaitao521ok.workers.dev` 也加上。
+>
+> 分享页 `/s/<token>` 与邀请页 `/invite/<token>` 不经过 Turnstile，旧域名下的这些链接不受影响。
+
 ### 自定义域名（可选）
 
 分享 / 邀请链接用的是**请求 origin**，所以换域名后无需改代码：
