@@ -143,7 +143,7 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 | --- | --- | --- | --- |
 | GET | `/api/me/workspaces` | 登录 | `{ workspaces: [{ id, name, role, isOwner, memberCount, personal, createdAt }] }`；个人工作区排在最前 |
 | GET | `/api/workspaces/:id/team` | 成员 | 面板聚合：`workspace / role / canManage / members / invites / audit`；`invites` 与 `audit` 仅 admin+ 返回 |
-| POST | `/api/workspaces/:id/invites` | admin+ | `{ email, role: admin\|member\|viewer, expiresInDays? }` → 201 `{ invite: { id, email, role, expiresAt, url } }`；token 只出现一次 |
+| POST | `/api/workspaces/:id/invites` | admin+ | `{ email, role: admin\|member\|viewer, expiresInDays? }` → 201 `{ invite: { id, email, role, expiresAt, url, emailSent } }`；token 只出现一次 |
 | DELETE | `/api/workspaces/:id/invites?id=` | admin+ | 撤销待接受邀请（删除待接受行，旧链接立即失效） |
 | PATCH | `/api/workspaces/:id/members` | admin+ | `{ userId, role }` 改角色；`owner` 只能由 owner 授予 / 收回 |
 | DELETE | `/api/workspaces/:id/members?userId=` | admin+ | 移除成员（owner 需先转让所有权） |
@@ -157,6 +157,7 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 - 角色边界由 RLS + `protect_workspace_owner` 触发器双重保证：admin 不能动 owner，owner 退出前必须转让；API 把触发器消息映射为 403 / 409，而不是 500。
 - 审计 action：`invite.created` / `invite.revoked` / `invite.accepted` / `member.role_changed` / `member.removed`；写入 best-effort，失败不影响主流程。
 - 非管理员拿到的成员邮箱是脱敏的（`a***@domain`）；管理员可见完整邮箱，便于识别成员。
+- 创建邀请时若配置了 `RESEND_API_KEY` + `ALERT_EMAIL_FROM`，会 best-effort 发送双语邀请邮件（发信失败不影响邀请落地，响应里 `emailSent: false`，前端退回复制链接）。
 
 ---
 

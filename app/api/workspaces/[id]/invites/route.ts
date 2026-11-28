@@ -4,6 +4,8 @@ import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase, isSameOrigin } from "@/lib/auth/route";
 import { asObject } from "@/lib/auth/validation";
+import { inviteEmailContent } from "@/lib/email/invite";
+import { isEmailConfigured, sendEmail } from "@/lib/email/send";
 import {
   canManageWorkspace,
   isInvitableRole,
@@ -132,6 +134,39 @@ export async function POST(
       metadata: { email, role, expiresAt },
     });
 
+    const inviteUrl = `${request.nextUrl.origin}/invite/${token}`;
+
+    // Best effort: a missing Resend key (or a delivery error) must not block
+    // the invite — the UI falls back to "copy the link".
+    let emailSent = false;
+    if (isEmailConfigured()) {
+      const [{ data: workspaceRow }, { data: profileRow }] = await Promise.all([
+        supabase.from("workspaces").select("name").eq("id", id).maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("display_name,email")
+          .eq("id", userData.user.id)
+          .maybeSingle(),
+      ]);
+
+      const workspace = asObject(workspaceRow ?? {});
+      const profile = asObject(profileRow ?? {});
+      const inviterName =
+        typeof profile.display_name === "string" && profile.display_name.trim()
+          ? profile.display_name.trim()
+          : (userData.user.email ?? "");
+
+      const content = inviteEmailContent({
+        workspaceName: typeof workspace.name === "string" ? workspace.name : "",
+        inviteUrl,
+        role,
+        inviterName,
+        expiresAt,
+      });
+      const result = await sendEmail({ to: email, ...content });
+      emailSent = result.sent;
+    }
+
     return commit(
       NextResponse.json(
         {
@@ -140,7 +175,8 @@ export async function POST(
             email,
             role,
             expiresAt,
-            url: `${request.nextUrl.origin}/invite/${token}`,
+            url: inviteUrl,
+            emailSent,
           },
         },
         { status: 201 },
