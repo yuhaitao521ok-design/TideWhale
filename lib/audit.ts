@@ -12,6 +12,8 @@ export const AUDIT_ACTIONS = {
   roleChanged: "member.role_changed",
   memberRemoved: "member.removed",
   platformRoleChanged: "platform.role_changed",
+  accountBanned: "platform.account_banned",
+  accountUnbanned: "platform.account_unbanned",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
