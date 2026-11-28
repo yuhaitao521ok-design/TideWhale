@@ -10,6 +10,12 @@ import { hasSupabaseConfig, isAuthEnabled } from "@/lib/auth/config";
 import { adminRest, hasAdminConfig } from "@/lib/db/admin";
 import { isEmailConfigured } from "@/lib/email/send";
 import { collectHealthProbe, type HealthProbe } from "@/lib/health-probe";
+import {
+  listPlatformMembers,
+  type PlatformIdentity,
+  type PlatformMember,
+} from "@/lib/platform-auth";
+import type { EffectiveRole } from "@/lib/platform-roles";
 import { isTurnstileEnabled } from "@/lib/turnstile";
 
 export interface AdminCounts {
@@ -57,6 +63,12 @@ export interface AdminUserRow {
 
 export interface AdminOverview {
   time: string;
+  viewer: {
+    email: string;
+    role: EffectiveRole;
+    canManage: boolean;
+  };
+  platform: PlatformMember[];
   config: {
     authEnabled: boolean;
     supabaseConfigured: boolean;
@@ -124,7 +136,10 @@ async function fetchRows(path: string): Promise<Record<string, unknown>[]> {
   }
 }
 
-export async function collectAdminOverview(now: Date = new Date()): Promise<AdminOverview> {
+export async function collectAdminOverview(
+  viewer: PlatformIdentity,
+  now: Date = new Date(),
+): Promise<AdminOverview> {
   const config = {
     authEnabled: isAuthEnabled(),
     supabaseConfigured: hasSupabaseConfig(),
@@ -133,9 +148,17 @@ export async function collectAdminOverview(now: Date = new Date()): Promise<Admi
     emailConfigured: isEmailConfigured(),
   };
 
+  const viewerInfo = {
+    email: viewer.email,
+    role: viewer.role,
+    canManage: viewer.canManage,
+  };
+
   if (!config.serviceRoleConfigured) {
     return {
       time: now.toISOString(),
+      viewer: viewerInfo,
+      platform: [],
       config,
       health: {
         authReachable: null,
@@ -149,17 +172,18 @@ export async function collectAdminOverview(now: Date = new Date()): Promise<Admi
     };
   }
 
-  return collectWithServiceRole(now, config);
+  return collectWithServiceRole(now, config, viewerInfo);
 }
 
 async function collectWithServiceRole(
   now: Date,
   config: AdminOverview["config"],
+  viewer: AdminOverview["viewer"],
 ): Promise<AdminOverview> {
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
   const encoded = encodeURIComponent(since);
 
-  const [health, countList, auditRows, shareRows, jobRows, userRows] = await Promise.all([
+  const [health, countList, auditRows, shareRows, jobRows, userRows, platform] = await Promise.all([
     collectHealthProbe({
       authEnabled: config.authEnabled,
       supabaseConfigured: config.supabaseConfigured,
@@ -188,6 +212,7 @@ async function collectWithServiceRole(
     fetchRows(
       "/rest/v1/profiles?select=email,display_name,created_at&order=created_at.desc&limit=10",
     ),
+    listPlatformMembers(),
   ]);
 
   const [users, workspaces, members, pendingInvites, alertsActive, alertEvents24h, shareLinks, shareLinksActive, jobRuns24h, jobFailures24h] =
@@ -210,6 +235,8 @@ async function collectWithServiceRole(
 
   return {
     time: now.toISOString(),
+    viewer,
+    platform,
     config,
     health,
     counts: {
