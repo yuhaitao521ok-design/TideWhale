@@ -1,18 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isAdminEmail, parseAdminEmails } from "@/lib/admin";
 import { collectAdminOverview } from "@/lib/admin-data";
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase } from "@/lib/auth/route";
+import { resolvePlatformIdentity } from "@/lib/platform-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/admin/overview — owner-only ops dashboard data.
+ * GET /api/admin/overview — platform console data.
  *
- * Auth is checked here (not just in the page): the page renders nothing without
- * a matching session, and this endpoint refuses with 401/403 as well.
+ * super_admin and admin may read; everything else gets 401 / 403. The page
+ * enforces the same rule server-side, this endpoint is the second lock.
  */
 export async function GET(request: NextRequest) {
   if (!isAuthEnabled()) {
@@ -28,14 +28,17 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const allowlist = parseAdminEmails(process.env.ADMIN_EMAILS);
-    if (!isAdminEmail(userData.user.email, allowlist)) {
+    const identity = await resolvePlatformIdentity({
+      id: userData.user.id,
+      email: userData.user.email,
+    });
+    if (!identity.canViewConsole) {
       return commit(
         NextResponse.json({ error: "没有权限", code: "forbidden" }, { status: 403 }),
       );
     }
 
-    const overview = await collectAdminOverview();
+    const overview = await collectAdminOverview(identity);
     return commit(
       NextResponse.json(overview, { headers: { "Cache-Control": "no-store" } }),
     );
@@ -46,3 +49,4 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+

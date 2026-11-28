@@ -9,6 +9,7 @@ import { useI18n } from "@/lib/i18n";
 type SessionResponse = {
   authEnabled: boolean;
   user: SessionUser | null;
+  platform?: { role?: string; canViewConsole?: boolean; canManage?: boolean } | null;
 };
 
 /** Header account menu. Hidden when AUTH_ENABLED is off. */
@@ -16,6 +17,7 @@ export default function AuthMenu() {
   const { t } = useI18n();
   const [authEnabled, setAuthEnabled] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [canViewConsole, setCanViewConsole] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -29,6 +31,7 @@ export default function AuthMenu() {
         if (cancelled) return;
         setAuthEnabled(Boolean(data.authEnabled));
         setUser(data.user ?? null);
+        setCanViewConsole(Boolean(data.platform?.canViewConsole));
       })
       .catch(() => {
         if (!cancelled) setAuthEnabled(false);
@@ -111,6 +114,16 @@ export default function AuthMenu() {
             <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
+          {canViewConsole && (
+            <Link
+              href="/admin"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center rounded-lg bg-accent-soft px-2.5 py-1.5 text-left text-[12px] font-medium text-accent transition-colors hover:bg-hover"
+            >
+              {t("后台管理")}
+            </Link>
+          )}
           <Link
             href="/team"
             role="menuitem"

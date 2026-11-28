@@ -11,12 +11,14 @@ export const AUDIT_ACTIONS = {
   inviteAccepted: "invite.accepted",
   roleChanged: "member.role_changed",
   memberRemoved: "member.removed",
+  platformRoleChanged: "platform.role_changed",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 
 export interface AuditEntry {
-  workspaceId: string;
+  /** null for site-wide events (platform roles) that are not bound to a workspace. */
+  workspaceId: string | null;
   userId: string;
   action: AuditAction;
   metadata?: Record<string, unknown>;
