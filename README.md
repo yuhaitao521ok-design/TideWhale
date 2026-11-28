@@ -751,6 +751,8 @@ npm run preview:cf               # 构建并在本地 Workers 运行时预览
 npm run deploy:cf                # 构建并直接部署（需 wrangler login 或 CLOUDFLARE_API_TOKEN）
 ```
 
+> ⚠️ **不要直接跑裸的 `npx wrangler deploy`**。它会把 Dashboard 里的明文变量（`AUTH_ENABLED` / `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `LLM_*`）一起清掉，症状是 `/api/health` 立刻变成 `503 {"auth":{"enabled":false},"database":{"reachable":false}}`——密钥（wrangler secret）不受影响，只有明文变量会丢。要么用 `npm run deploy:cf`（OpenNext 的 deploy 会带 `--keep-vars`），要么手动补 `npx wrangler deploy --keep-vars`；事故后可用 `.env.local` 的值 `--var KEY:value` 逐项恢复，再用 `npx wrangler versions view <id> --name data-insider` 核对 Bindings 是否齐全。
+
 #### 注意事项
 
 - 建议使用 **Workers Paid** 计划：免费套餐单请求 10ms CPU，`MAX` 周期解析较大的 JSON 时可能超限；付费为 30s。
