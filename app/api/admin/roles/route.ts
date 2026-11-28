@@ -1,15 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { changeUserRole, type RoleChangeError } from "@/lib/admin-users";
 import { AUDIT_ACTIONS, recordAudit } from "@/lib/audit";
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase, isSameOrigin } from "@/lib/auth/route";
 import { asObject } from "@/lib/auth/validation";
 import {
   findProfileIdByEmail,
-  platformRoleOf,
-  removePlatformRole,
   resolvePlatformIdentity,
-  upsertPlatformRole,
   type PlatformIdentity,
 } from "@/lib/platform-auth";
 import { isAssignableRole } from "@/lib/platform-roles";
@@ -59,11 +57,20 @@ async function requireSuperAdmin(request: NextRequest): Promise<Guarded> {
   return { ok: true, identity, supabase, commit };
 }
 
+const ERROR_STATUS: Record<RoleChangeError, { status: number; error: string; code: string }> = {
+  self_forbidden: { status: 400, error: "不能修改自己的权限", code: "self_forbidden" },
+  super_admin_protected: {
+    status: 403,
+    error: "不能修改超级管理员",
+    code: "super_admin_protected",
+  },
+  role_write_failed: { status: 500, error: "权限保存失败", code: "role_write_failed" },
+  not_configured: { status: 503, error: "服务未配置", code: "not_configured" },
+};
+
 /**
- * POST /api/admin/roles — grant `admin` / `vip1-3` to an existing account.
- *
- * Guards: caller must be super_admin, target must exist, target cannot be the
- * caller, and an existing super_admin row can never be overwritten here.
+ * POST /api/admin/roles — grant `admin` / `vip1-3` by email or userId.
+ * Guards live in `changeUserRole`: no self-edits, no touching super admins.
  */
 export async function POST(request: NextRequest) {
   if (!isAuthEnabled()) {
@@ -85,48 +92,37 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "请求格式错误", code: "invalid_json" }, { status: 400 });
   }
 
-  const email = normalizeInviteEmail(body.email);
-  if (!email) {
-    return NextResponse.json({ error: "邮箱不合法", code: "invalid_email" }, { status: 400 });
-  }
   if (!isAssignableRole(body.role)) {
     return NextResponse.json({ error: "角色不合法", code: "invalid_role" }, { status: 400 });
   }
   const role = body.role;
 
-  const profile = await findProfileIdByEmail(email);
-  if (!profile) {
-    return commit(
-      NextResponse.json(
-        { error: "该邮箱还没有注册账号", code: "profile_not_found" },
-        { status: 404 },
-      ),
-    );
-  }
-  if (profile.id === identity.userId) {
-    return commit(
-      NextResponse.json({ error: "不能修改自己的权限", code: "self_forbidden" }, { status: 400 }),
-    );
+  let targetId = typeof body.userId === "string" ? body.userId : "";
+  let targetEmail = "";
+
+  if (!targetId) {
+    const email = normalizeInviteEmail(body.email);
+    if (!email) {
+      return NextResponse.json({ error: "邮箱不合法", code: "invalid_email" }, { status: 400 });
+    }
+    const profile = await findProfileIdByEmail(email);
+    if (!profile) {
+      return commit(
+        NextResponse.json(
+          { error: "该邮箱还没有注册账号", code: "profile_not_found" },
+          { status: 404 },
+        ),
+      );
+    }
+    targetId = profile.id;
+    targetEmail = profile.email;
   }
 
-  const previous = await platformRoleOf(profile.id);
-  if (previous === "super_admin") {
+  const result = await changeUserRole({ actorId: identity.userId, targetId, role });
+  if (!result.ok) {
+    const mapped = ERROR_STATUS[result.error];
     return commit(
-      NextResponse.json(
-        { error: "不能修改超级管理员", code: "super_admin_protected" },
-        { status: 403 },
-      ),
-    );
-  }
-
-  const saved = await upsertPlatformRole({
-    userId: profile.id,
-    role,
-    grantedBy: identity.userId,
-  });
-  if (!saved) {
-    return commit(
-      NextResponse.json({ error: "权限保存失败", code: "role_write_failed" }, { status: 500 }),
+      NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status }),
     );
   }
 
@@ -134,12 +130,13 @@ export async function POST(request: NextRequest) {
     workspaceId: null,
     userId: identity.userId,
     action: AUDIT_ACTIONS.platformRoleChanged,
-    metadata: { email: profile.email, role, previous: previous ?? "none" },
+    metadata: { userId: targetId, email: targetEmail, role },
   });
-  return commit(NextResponse.json({ ok: true, role, email: profile.email }));
+
+  return commit(NextResponse.json({ ok: true, role, userId: targetId }));
 }
 
-/** DELETE /api/admin/roles?userId=<uuid> — revoke a platform role. */
+/** DELETE /api/admin/roles?userId=<uuid> — clear a platform role. */
 export async function DELETE(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.json({ error: "认证未启用", code: "auth_disabled" }, { status: 404 });
@@ -158,26 +155,12 @@ export async function DELETE(request: NextRequest) {
       NextResponse.json({ error: "缺少 userId", code: "invalid_input" }, { status: 400 }),
     );
   }
-  if (userId === identity.userId) {
-    return commit(
-      NextResponse.json({ error: "不能撤销自己的权限", code: "self_forbidden" }, { status: 400 }),
-    );
-  }
 
-  const previous = await platformRoleOf(userId);
-  if (previous === "super_admin") {
+  const result = await changeUserRole({ actorId: identity.userId, targetId: userId, role: null });
+  if (!result.ok) {
+    const mapped = ERROR_STATUS[result.error];
     return commit(
-      NextResponse.json(
-        { error: "不能撤销超级管理员", code: "super_admin_protected" },
-        { status: 403 },
-      ),
-    );
-  }
-
-  const removed = await removePlatformRole(userId);
-  if (!removed) {
-    return commit(
-      NextResponse.json({ error: "权限撤销失败", code: "role_write_failed" }, { status: 500 }),
+      NextResponse.json({ error: mapped.error, code: mapped.code }, { status: mapped.status }),
     );
   }
 
@@ -185,7 +168,7 @@ export async function DELETE(request: NextRequest) {
     workspaceId: null,
     userId: identity.userId,
     action: AUDIT_ACTIONS.platformRoleChanged,
-    metadata: { removed: userId, previous: previous ?? "none" },
+    metadata: { userId, role: "none" },
   });
 
   return commit(NextResponse.json({ ok: true }));

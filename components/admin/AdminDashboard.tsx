@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import type { AdminOverview } from "@/lib/admin-data";
+import UserDirectory from "@/components/admin/UserDirectory";
 import { useI18n } from "@/lib/i18n";
+import type { AdminOverview } from "@/lib/admin-data";
 
 function formatTime(value: string | null): string {
   if (!value) return "—";
@@ -96,58 +97,8 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
     window.setTimeout(() => setRefreshing(false), 800);
   }
 
-  const { health, config, counts, recent, viewer, platform } = data;
+  const { health, config, counts, recent, viewer } = data;
   const cronOk = health.cronLastRunAgeMinutes === null ? null : health.cronLastRunAgeMinutes <= 30;
-
-  const [grantEmail, setGrantEmail] = useState("");
-  const [grantRoleValue, setGrantRoleValue] = useState<"admin" | "vip1" | "vip2" | "vip3">("admin");
-  const [roleBusy, setRoleBusy] = useState(false);
-  const [roleError, setRoleError] = useState<string | null>(null);
-
-  async function grantRole() {
-    if (!grantEmail.trim()) return;
-    setRoleBusy(true);
-    setRoleError(null);
-    try {
-      const response = await fetch("/api/admin/roles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: grantEmail.trim(), role: grantRoleValue }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) {
-        setRoleError(payload.error || t("权限保存失败"));
-        return;
-      }
-      setGrantEmail("");
-      router.refresh();
-    } catch {
-      setRoleError(t("权限保存失败"));
-    } finally {
-      setRoleBusy(false);
-    }
-  }
-
-  async function revokeRole(userId: string) {
-    setRoleBusy(true);
-    setRoleError(null);
-    try {
-      const response = await fetch(
-        `/api/admin/roles?userId=${encodeURIComponent(userId)}`,
-        { method: "DELETE" },
-      );
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) {
-        setRoleError(payload.error || t("权限撤销失败"));
-        return;
-      }
-      router.refresh();
-    } catch {
-      setRoleError(t("权限撤销失败"));
-    } finally {
-      setRoleBusy(false);
-    }
-  }
 
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-6">
@@ -314,96 +265,8 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       </section>
 
 
-      <section className="mb-4 rounded-xl border border-border bg-card">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
-          <h2 className="text-[12.5px] font-medium text-foreground">{t("权限管理")}</h2>
-          <span className="text-[10px] text-muted-foreground">
-            {viewer.canManage
-              ? t("超级管理员可授权 / 撤销")
-              : t("只有超级管理员可以修改权限")}
-          </span>
-        </header>
+      <UserDirectory canManage={viewer.canManage} viewerEmail={viewer.email} />
 
-        {viewer.canManage && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-border px-3.5 py-2">
-            <input
-              type="email"
-              value={grantEmail}
-              onChange={(event) => setGrantEmail(event.target.value)}
-              placeholder={t("邮箱")}
-              aria-label={t("邮箱")}
-              className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
-            />
-            <select
-              value={grantRoleValue}
-              onChange={(event) =>
-                setGrantRoleValue(event.target.value as "admin" | "vip1" | "vip2" | "vip3")
-              }
-              aria-label={t("角色")}
-              className="h-7 rounded-md border border-border bg-background px-1.5 text-[11px] text-foreground outline-none"
-            >
-              <option value="admin">{t("管理员")}</option>
-              <option value="vip1">{t("VIP 1")}</option>
-              <option value="vip2">{t("VIP 2")}</option>
-              <option value="vip3">{t("VIP 3")}</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => void grantRole()}
-              disabled={roleBusy || !grantEmail.trim()}
-              className="h-7 rounded-md bg-foreground px-2.5 text-[11px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              {t("授权")}
-            </button>
-          </div>
-        )}
-
-        {roleError && (
-          <p className="border-b border-border bg-negative-soft px-3.5 py-1.5 text-[11px] text-negative-text">
-            {roleError}
-          </p>
-        )}
-
-        {platform.length === 0 ? (
-          <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {platform.map((member) => (
-              <li
-                key={member.userId}
-                className="flex flex-wrap items-center gap-2 px-3.5 py-1.5"
-              >
-                <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground/85">
-                  {member.email}
-                  {member.email === viewer.email && (
-                    <span className="ml-1.5 rounded bg-accent-soft px-1 text-[9px] text-accent">
-                      {t("你")}
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 text-[10.5px] text-muted-foreground">
-                  {roleLabel(member.role, t)}
-                </span>
-                <span className="num shrink-0 text-[10px] text-muted-foreground">
-                  {formatTime(member.grantedAt)}
-                </span>
-                {viewer.canManage &&
-                  member.role !== "super_admin" &&
-                  member.email !== viewer.email && (
-                    <button
-                      type="button"
-                      onClick={() => void revokeRole(member.userId)}
-                      disabled={roleBusy}
-                      className="shrink-0 rounded px-1 text-[10.5px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
-                    >
-                      {t("撤销")}
-                    </button>
-                  )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card">
