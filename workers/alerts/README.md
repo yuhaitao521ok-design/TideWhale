@@ -36,8 +36,26 @@ Web Push 仍未接入（iOS 需 PWA）。
 | `UNSUBSCRIBE_SECRET` | secret | 必须与主 Worker 的 `UNSUBSCRIBE_SECRET` 完全一致（Worker 签发、主站验签） |
 | `RESEND_API_KEY` | secret（可选） | 不配则不发邮件，只记日志 |
 | `ALERT_EMAIL_FROM` | secret（可选） | 例如 `TideWhale <alerts@yourdomain.com>`，需在 Resend 验证过域名 |
+| `ADMIN_ALERT_EMAIL` | secret（可选） | 健康巡检告警收件人；不配则只写日志不发信 |
 | `ALERT_BATCH_SIZE` | var（可选） | 每批代码数，1–50，默认 50 |
 | `JOB_RETENTION_DAYS` | var（可选） | `job_runs` 保留天数，默认 7（1–365） |
+
+## 健康巡检（内置 uptime）
+
+除了跑提醒，这个 Worker 每 **10 分钟**还会通过 `MAIN_WORKER` service binding 打一次主站的 `/api/health`：
+
+- `200` 且 `status: "ok"` → 视为健康，只打一行结构化日志
+- 否则（`5xx` / `degraded` / 连不上）→ 给 `ADMIN_ALERT_EMAIL` 发一封纯文本告警，内容含 `database.reachable`、`cron.lastRunAgeMinutes` 等线索
+- **冷却 60 分钟**：靠 `job_runs` 里的 `health_alert` 标记行，避免每分钟刷屏
+- 与提醒流程**互相独立**（`Promise.allSettled`）：Supabase 挂了导致提醒失败时，健康巡检仍会报警
+
+手动验证（不会发信，除非真的不健康）：
+
+```bash
+curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
+  "https://tidewhale-alerts.yuhaitao521ok.workers.dev/run?health=1"
+# → { "symbols": 2, "evaluated": 2, "triggered": [], "health": { "checked": true, "ok": true, "reason": "ok" } }
+```
 
 ```powershell
 npx wrangler secret put SUPABASE_URL --config workers/alerts/wrangler.jsonc

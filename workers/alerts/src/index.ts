@@ -16,7 +16,13 @@
 
 import { isInternalAuthorized } from "../../../lib/internal";
 import { signUnsubscribeToken } from "../../../lib/unsubscribe";
-import { alertEmailContent, sendAlertEmail } from "./email";
+import { alertEmailContent, sendAlertEmail, sendSystemEmail } from "./email";
+import {
+  HEALTH_ALERT_COOLDOWN_MINUTES,
+  healthAlertContent,
+  healthVerdict,
+  shouldCheckHealth,
+} from "./health";
 import {
   chunk,
   parseEvaluateResult,
@@ -43,6 +49,8 @@ export interface Env {
   ALERT_EMAIL_FROM?: string;
   PUBLIC_APP_URL?: string;
   UNSUBSCRIBE_SECRET?: string;
+  /** Health-watchdog recipient; when unset the check still runs but never emails. */
+  ADMIN_ALERT_EMAIL?: string;
 }
 
 interface ScheduledController {
@@ -382,16 +390,111 @@ export async function runAlertCycle(
   }
 }
 
+interface HealthCheckResult {
+  checked: boolean;
+  ok?: boolean;
+  reason?: string;
+  alert?: "sent" | "skipped" | "cooldown" | "failed";
+}
+
+/**
+ * Pings the main Worker's `/api/health` through the service binding every 10
+ * minutes and emails `ADMIN_ALERT_EMAIL` when it is not `ok`. A `health_alert`
+ * marker row keeps the same failure from emailing more than once an hour.
+ *
+ * Runs independently of `runAlertCycle` on purpose: if Supabase is down the
+ * alert cycle throws, but the health watchdog must still be able to report it.
+ */
+export async function runHealthCheck(
+  env: Env,
+  now: Date,
+  force = false,
+): Promise<HealthCheckResult> {
+  if (!force && !shouldCheckHealth(now)) return { checked: false };
+
+  const url = `${trimUrl(env.MAIN_WORKER_URL)}/api/health`;
+  let httpStatus = 0;
+  let report: unknown = null;
+
+  try {
+    const init = { signal: AbortSignal.timeout(TIMEOUT_MS) };
+    // Same-zone workers.dev fetches bypass the target Worker, so prefer the binding.
+    const response = env.MAIN_WORKER
+      ? await env.MAIN_WORKER.fetch(new Request(url, init))
+      : await fetch(url, init);
+    httpStatus = response.status;
+    report = await response.json().catch(() => null);
+  } catch (error) {
+    console.warn(`health check unreachable: ${error instanceof Error ? error.message : error}`);
+  }
+
+  const verdict = healthVerdict(httpStatus, report);
+  if (verdict.ok) return { checked: true, ok: true, reason: verdict.reason };
+
+  const since = new Date(now.getTime() - HEALTH_ALERT_COOLDOWN_MINUTES * 60_000).toISOString();
+  try {
+    const marker = await supabase(
+      env,
+      `/rest/v1/job_runs?select=id&job=eq.health_alert&started_at=gte.${encodeURIComponent(
+        since,
+      )}&limit=1`,
+    );
+    if (marker.ok) {
+      const rows = (await marker.json().catch(() => [])) as unknown[];
+      if (Array.isArray(rows) && rows.length > 0) {
+        return { checked: true, ok: false, reason: verdict.reason, alert: "cooldown" };
+      }
+    }
+  } catch {
+    // A failed cooldown lookup must not mute the alert.
+  }
+
+  if (!env.ADMIN_ALERT_EMAIL || !env.RESEND_API_KEY || !env.ALERT_EMAIL_FROM) {
+    return { checked: true, ok: false, reason: verdict.reason, alert: "skipped" };
+  }
+
+  const content = healthAlertContent({
+    report,
+    httpStatus,
+    reason: verdict.reason,
+    appUrl: env.PUBLIC_APP_URL ? trimUrl(env.PUBLIC_APP_URL) : trimUrl(env.MAIN_WORKER_URL),
+    checkedAt: now,
+  });
+  const sent = await sendSystemEmail(env, env.ADMIN_ALERT_EMAIL, content.subject, content.text);
+
+  const markerId = await startRun(env, "health_alert").catch(() => null);
+  await finishRun(env, markerId, sent.sent ? "ok" : "error", {
+    reason: verdict.reason,
+    httpStatus,
+    email: sent,
+  });
+
+  return {
+    checked: true,
+    ok: false,
+    reason: verdict.reason,
+    alert: sent.sent ? "sent" : "failed",
+  };
+}
+
 export default {
   async scheduled(
     controller: ScheduledController,
     env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
-    ctx.waitUntil(runAlertCycle(env, new Date(controller.scheduledTime)));
+    const now = new Date(controller.scheduledTime);
+    ctx.waitUntil(runAlertCycle(env, now));
+    ctx.waitUntil(
+      runHealthCheck(env, now).then((result) => {
+        if (result.checked) {
+          console.log(JSON.stringify({ type: "health_check", ...result }));
+        }
+      }),
+    );
   },
 
-  /** Manual run for smoke tests: `GET /run` with `X-Internal-Token`. */
+  /** Manual run for smoke tests: `GET /run` (add `?health=1` to also probe health). */
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/run") {
@@ -399,7 +502,10 @@ export default {
         return new Response("unauthorized", { status: 401 });
       }
       const result = await runAlertCycle(env);
-      return Response.json(result);
+      if (url.searchParams.get("health") !== "1") return Response.json(result);
+
+      const health = await runHealthCheck(env, new Date(), true);
+      return Response.json({ ...result, health });
     }
     return new Response("tidewhale alerts worker", { status: 200 });
   },

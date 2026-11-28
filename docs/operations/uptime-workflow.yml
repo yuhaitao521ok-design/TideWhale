@@ -14,6 +14,9 @@
 # 作用：
 #   每 15 分钟打一次 /api/health —— 失败时 GitHub 会给仓库 owner 发邮件；
 #   同时让 Supabase Free 项目保持活跃（health 会真的读一次数据库）。
+#
+# 注意：主站已经有内置告警（alerts Worker 每 10 分钟巡检 + Resend 邮件，见
+# workers/alerts/README.md），这个 workflow 只是可选的第二层（GitHub 邮件 / 留痕）。
 
 name: uptime
 

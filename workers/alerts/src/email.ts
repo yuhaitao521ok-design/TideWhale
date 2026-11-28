@@ -112,6 +112,38 @@ export function alertEmailContent(
   return { subject, html, text };
 }
 
+/** Sends a plain-text system email (health watchdog); skipped without keys. */
+export async function sendSystemEmail(
+  env: EmailEnv,
+  to: string,
+  subject: string,
+  text: string,
+): Promise<SendResult> {
+  if (!env.RESEND_API_KEY || !env.ALERT_EMAIL_FROM) return { sent: false, skipped: true };
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: env.ALERT_EMAIL_FROM,
+        to: [to],
+        subject,
+        text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!response.ok) return { sent: false, error: `resend_${response.status}` };
+    return { sent: true };
+  } catch (error) {
+    return { sent: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** Sends one email through Resend; skipped when the keys are missing. */
 export async function sendAlertEmail(
   env: EmailEnv,
