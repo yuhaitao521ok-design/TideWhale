@@ -1,5 +1,8 @@
 /**
- * Canonical-domain redirect (308) for legacy `*.workers.dev` hosts.
+ * Canonical-domain redirect (307 Temporary Redirect) for legacy `*.workers.dev`
+ * hosts. 307 (not 301/308) on purpose: browsers do not cache it permanently, so
+ * switching the canonical domain back never leaves visitors stuck on a stale
+ * redirect.
  *
  * The production site lives on `offlineinvest.com`; the workers.dev hostname is
  * kept as a pure entry point so old bookmarks / share links / invites land on
