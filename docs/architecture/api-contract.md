@@ -414,7 +414,8 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 - 有效期默认 **30 天**（1–365）；过期 / 撤销 / token 错误统一提示，且不返回原表数据。
 - token = 32 字节随机 base64url；数据库只存 `sha256(token)`；原始 token 只在创建响应出现一次。
 - 页面会 best-effort 累加 `view_count` / `last_viewed_at`。
-- 目前支持 `watchlist` 与 `research_pool`；`backtest` / `report` 待后续。
+- 目前支持 `watchlist` / `research_pool` / `backtest`；`report` 待后续。
+- `backtest`：回测在浏览器里算，客户端把结果冻结后提交 `{ resourceType: "backtest", resourceId, snapshot }`；服务端只做形状/大小校验（`buildBacktestShareSnapshot`），不重算。曲线降采样到 ≤120 点，指标（总收益 / 年化 / 最大回撤 / 夏普 / 交易次数）原样冻结。
 
 ---
 
