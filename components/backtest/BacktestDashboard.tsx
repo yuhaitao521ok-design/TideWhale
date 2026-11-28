@@ -9,6 +9,7 @@ import StrategyPicker from "@/components/backtest/StrategyPicker";
 import SymbolLibrary from "@/components/backtest/SymbolLibrary";
 import SymbolPicker from "@/components/backtest/SymbolPicker";
 import { useI18n } from "@/lib/i18n";
+import { readActiveWorkspace, withWorkspace } from "@/lib/active-workspace";
 import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
 import {
   DEFAULT_PARAMS,
@@ -246,7 +247,11 @@ export default function BacktestDashboard() {
         const response = await fetch("/api/me/backtest-library", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ data: snapshot, expectedVersion: libraryRef.current.version }),
+          body: JSON.stringify({
+            data: snapshot,
+            expectedVersion: libraryRef.current.version,
+            workspaceId: readActiveWorkspace() || undefined,
+          }),
         });
         const payload = (await response.json().catch(() => ({}))) as {
           library?: { version: number; data: unknown } | null;
@@ -255,7 +260,7 @@ export default function BacktestDashboard() {
 
         if (response.ok && payload.library) {
           libraryRef.current.version = payload.library.version;
-          writeLibraryCache(cloudUserId, snapshot);
+          if (!readActiveWorkspace()) writeLibraryCache(cloudUserId, snapshot);
           setCloudError(null);
           continue;
         }
@@ -265,7 +270,7 @@ export default function BacktestDashboard() {
           libraryRef.current.version = payload.library.version;
           libraryRef.current.skipNext = true;
           librarySnapshotRef.current = remote;
-          writeLibraryCache(cloudUserId, remote);
+          if (!readActiveWorkspace()) writeLibraryCache(cloudUserId, remote);
           setLibrary(remote);
           setCloudError(t("回测库已在其他设备更新，已同步最新版本"));
           break;
@@ -290,7 +295,10 @@ export default function BacktestDashboard() {
 
     void (async () => {
       try {
-        const response = await fetch("/api/me/backtest-library", { cache: "no-store" });
+        const response = await fetch(
+          withWorkspace("/api/me/backtest-library", readActiveWorkspace()),
+          { cache: "no-store" },
+        );
         const payload = (await response.json().catch(() => ({}))) as {
           library?: { version: number; data: unknown } | null;
           error?: string;
@@ -305,6 +313,15 @@ export default function BacktestDashboard() {
         const remote = sanitizeLibrary(payload.library.data);
         libraryRef.current.version = payload.library.version;
         libraryRef.current.ready = true;
+
+        // 团队工作区：云端为唯一事实来源（空库就是空库），不读也不写个人缓存。
+        const activeWorkspace = readActiveWorkspace();
+        if (activeWorkspace) {
+          librarySnapshotRef.current = remote;
+          libraryRef.current.skipNext = true;
+          setLibrary(remote);
+          return;
+        }
 
         if (remote.symbols.length > 0) {
           librarySnapshotRef.current = remote;
@@ -337,7 +354,7 @@ export default function BacktestDashboard() {
   useEffect(() => {
     librarySnapshotRef.current = library;
     if (!libraryReady || !cloudUserId || !libraryRef.current.ready) return;
-    writeLibraryCache(cloudUserId, library);
+    if (!readActiveWorkspace()) writeLibraryCache(cloudUserId, library);
     if (libraryRef.current.skipNext) {
       libraryRef.current.skipNext = false;
       return;

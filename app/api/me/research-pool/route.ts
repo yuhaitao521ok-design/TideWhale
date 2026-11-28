@@ -9,22 +9,37 @@ import {
   sanitizeResearchSymbols,
   type CloudResearchPool,
 } from "@/lib/research-pool-cloud";
+import { isUuid } from "@/lib/team";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MISSING_RPC = /does not exist|PGRST202|42883/i;
 
+/** Optional workspace selector: `null` = personal workspace, `"invalid"` = reject. */
+function parseWorkspaceId(value: unknown): string | null | "invalid" {
+  if (value === undefined || value === null || value === "") return null;
+  return typeof value === "string" && isUuid(value) ? value : "invalid";
+}
+
 function toPayload(raw: unknown): CloudResearchPool {
   return parseResearchPool(raw) ?? { id: "", name: "My Research", version: 0, symbols: [] };
 }
 
-/** GET /api/me/research-pool — the signed-in user's default research pool. */
+/** GET /api/me/research-pool[?workspaceId=<uuid>] — default pool. */
 export async function GET(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.json(
       { error: "认证未启用", code: "auth_disabled" },
       { status: 404 },
+    );
+  }
+
+  const workspaceId = parseWorkspaceId(request.nextUrl.searchParams.get("workspaceId"));
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
     );
   }
 
@@ -38,7 +53,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("get_my_research_pool");
+    const { data, error } = workspaceId
+      ? await supabase.rpc("get_workspace_research_pool", { p_ws: workspaceId })
+      : await supabase.rpc("get_my_research_pool");
     if (error) {
       // Code can ship before the migration is applied; keep the UI quiet in that case.
       if (MISSING_RPC.test(error.message ?? "")) {
@@ -108,6 +125,14 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  const workspaceId = parseWorkspaceId(body.workspaceId);
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { supabase, commit } = createRouteSupabase(request);
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -118,10 +143,16 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("replace_my_research_pool", {
-      p_symbols: symbols,
-      p_expected_version: expectedVersion,
-    });
+    const { data, error } = workspaceId
+      ? await supabase.rpc("replace_workspace_research_pool", {
+          p_ws: workspaceId,
+          p_symbols: symbols,
+          p_expected_version: expectedVersion,
+        })
+      : await supabase.rpc("replace_my_research_pool", {
+          p_symbols: symbols,
+          p_expected_version: expectedVersion,
+        });
 
     if (error) {
       const message = error.message ?? "";
@@ -136,7 +167,9 @@ export async function PUT(request: NextRequest) {
       }
 
       if (message.includes("version_conflict")) {
-        const { data: latest } = await supabase.rpc("get_my_research_pool");
+        const { data: latest } = workspaceId
+          ? await supabase.rpc("get_workspace_research_pool", { p_ws: workspaceId })
+          : await supabase.rpc("get_my_research_pool");
         return commit(
           NextResponse.json(
             {
@@ -159,6 +192,24 @@ export async function PUT(request: NextRequest) {
           NextResponse.json(
             { error: "研究池数据不合法", code: "invalid_research_pool" },
             { status: 400 },
+          ),
+        );
+      }
+
+      if (message.includes("forbidden")) {
+        return commit(
+          NextResponse.json(
+            { error: "只读成员不能修改研究池", code: "forbidden" },
+            { status: 403 },
+          ),
+        );
+      }
+
+      if (message.includes("workspace_not_found")) {
+        return commit(
+          NextResponse.json(
+            { error: "工作区不存在", code: "workspace_not_found" },
+            { status: 404 },
           ),
         );
       }

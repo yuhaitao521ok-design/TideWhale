@@ -17,6 +17,7 @@ import TrendAlignment from "@/components/research/TrendAlignment";
 import type { ResearchRow, ResearchSortKey } from "@/components/research/types";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { readActiveWorkspace, withWorkspace } from "@/lib/active-workspace";
 import {
   MAX_RESEARCH_SYMBOLS,
   parseResearchPool,
@@ -197,6 +198,7 @@ export default function ResearchDashboard() {
           body: JSON.stringify({
             symbols: snapshot,
             expectedVersion: poolSyncRef.current.version,
+            workspaceId: readActiveWorkspace() || undefined,
           }),
         });
         const payload = (await response.json().catch(() => ({}))) as {
@@ -207,7 +209,7 @@ export default function ResearchDashboard() {
         if (response.ok && payload.pool) {
           const saved = parseResearchPool(payload.pool);
           if (saved) poolSyncRef.current.version = saved.version;
-          cachePoolSymbols(cloudUserId, snapshot);
+          if (!readActiveWorkspace()) cachePoolSymbols(cloudUserId, snapshot);
           setCloudError(null);
           continue;
         }
@@ -218,7 +220,7 @@ export default function ResearchDashboard() {
             poolSyncRef.current.version = remote.version;
             poolSyncRef.current.skipNext = true;
             symbolsSnapshotRef.current = remote.symbols;
-            cachePoolSymbols(cloudUserId, remote.symbols);
+            if (!readActiveWorkspace()) cachePoolSymbols(cloudUserId, remote.symbols);
             setSymbols(remote.symbols);
           }
           setCloudError(t("研究池已在其他设备更新，已同步最新版本"));
@@ -244,7 +246,9 @@ export default function ResearchDashboard() {
 
     void (async () => {
       try {
-        const response = await fetch("/api/me/research-pool", { cache: "no-store" });
+        const response = await fetch(withWorkspace("/api/me/research-pool", readActiveWorkspace()), {
+          cache: "no-store",
+        });
         const payload = (await response.json().catch(() => ({}))) as {
           pool?: unknown;
           error?: string;
@@ -258,16 +262,22 @@ export default function ResearchDashboard() {
 
         const cloud = parseResearchPool(payload.pool);
         const cloudSymbols = cloud?.symbols ?? [];
-        const cached = parseResearchPoolCache(
-          window.localStorage.getItem(researchPoolCacheKey(cloudUserId)),
+        // 团队工作区：云端为唯一事实来源，绝不把个人缓存 / 本地列表灌进共享池。
+        const activeWorkspace = readActiveWorkspace();
+        const cached = activeWorkspace
+          ? null
+          : parseResearchPoolCache(
+              window.localStorage.getItem(researchPoolCacheKey(cloudUserId)),
+            );
+        const next = sanitizeResearchSymbols(
+          activeWorkspace ? cloudSymbols : pickResearchSymbols(cloudSymbols, cached, symbols),
         );
-        const next = sanitizeResearchSymbols(pickResearchSymbols(cloudSymbols, cached, symbols));
 
         poolSyncRef.current.version = cloud?.version ?? 0;
         poolSyncRef.current.ready = true;
         poolSyncRef.current.skipNext = true;
         symbolsSnapshotRef.current = next;
-        cachePoolSymbols(cloudUserId, next);
+        if (!activeWorkspace) cachePoolSymbols(cloudUserId, next);
         setSymbols(next);
 
         if (!sameResearchSymbols(next, cloudSymbols)) {
@@ -289,7 +299,7 @@ export default function ResearchDashboard() {
   useEffect(() => {
     if (!cloudUserId || !poolSyncRef.current.ready) return;
     symbolsSnapshotRef.current = symbols;
-    cachePoolSymbols(cloudUserId, symbols);
+    if (!readActiveWorkspace()) cachePoolSymbols(cloudUserId, symbols);
     if (poolSyncRef.current.skipNext) {
       poolSyncRef.current.skipNext = false;
       return;
