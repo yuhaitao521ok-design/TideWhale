@@ -148,6 +148,107 @@
   --shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
   --ring: rgba(129, 140, 248, 0.4);
 }
+/* -------------------------------------------------------------------------- */
+/*  后台专属强调色                                                               */
+/*  仅覆盖带 data-admin-accent 的子树（后台根节点），主站不受影响                  */
+/*  取值与 lib/admin-appearance.ts 的 ADMIN_ACCENTS 一一对应                      */
+/* -------------------------------------------------------------------------- */
+
+[data-admin-accent="indigo"] {
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(99, 102, 241, 0.08);
+}
+
+.dark [data-admin-accent="indigo"] {
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-foreground: #0a0a0b;
+  --accent-soft: rgba(129, 140, 248, 0.12);
+}
+
+[data-admin-accent="azure"] {
+  --accent: #0284c7;
+  --accent-hover: #0369a1;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(2, 132, 199, 0.08);
+  --ring: rgba(2, 132, 199, 0.35);
+}
+
+.dark [data-admin-accent="azure"] {
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-foreground: #0a0a0b;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --ring: rgba(56, 189, 248, 0.4);
+}
+
+[data-admin-accent="emerald"] {
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(5, 150, 105, 0.08);
+  --ring: rgba(5, 150, 105, 0.35);
+}
+
+.dark [data-admin-accent="emerald"] {
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-foreground: #0a0a0b;
+  --accent-soft: rgba(52, 211, 153, 0.12);
+  --ring: rgba(52, 211, 153, 0.4);
+}
+
+[data-admin-accent="rose"] {
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(225, 29, 72, 0.08);
+  --ring: rgba(225, 29, 72, 0.35);
+}
+
+.dark [data-admin-accent="rose"] {
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-foreground: #0a0a0b;
+  --accent-soft: rgba(251, 113, 133, 0.12);
+  --ring: rgba(251, 113, 133, 0.4);
+}
+
+[data-admin-accent="amber"] {
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(217, 119, 6, 0.08);
+  --ring: rgba(217, 119, 6, 0.35);
+}
+
+.dark [data-admin-accent="amber"] {
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-foreground: #0a0a0b;
+  --accent-soft: rgba(251, 191, 36, 0.12);
+  --ring: rgba(251, 191, 36, 0.4);
+}
+
+[data-admin-accent="slate"] {
+  --accent: #475569;
+  --accent-hover: #334155;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(71, 85, 105, 0.08);
+  --ring: rgba(71, 85, 105, 0.35);
+}
+
+.dark [data-admin-accent="slate"] {
+  --accent: #94a3b8;
+  --accent-hover: #cbd5e1;
+  --accent-foreground: #0a0a0b;
+  --accent-soft: rgba(148, 163, 184, 0.12);
+  --ring: rgba(148, 163, 184, 0.4);
+}
+
+
 
 @theme inline {
   --color-background: var(--background);

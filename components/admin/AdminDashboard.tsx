@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import AdminAppearance from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
 import { useI18n } from "@/lib/i18n";
+import { ADMIN_ACCENT_FOLLOW, adminAccentAttribute, readAdminAccent, type AdminAccentChoice } from "@/lib/admin-appearance";
 import type { AdminOverview } from "@/lib/admin-data";
 
 function formatTime(value: string | null): string {
@@ -100,6 +102,12 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
   const { t } = useI18n();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
+  const [accent, setAccent] = useState<AdminAccentChoice>(ADMIN_ACCENT_FOLLOW);
+
+  // 首帧用「跟随站点」保证与 SSR 输出一致，挂载后再读本地偏好
+  useEffect(() => {
+    setAccent(readAdminAccent(typeof window === "undefined" ? null : window.localStorage));
+  }, []);
 
   function refresh() {
     setRefreshing(true);
@@ -111,7 +119,10 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
   const cronOk = health.cronLastRunAgeMinutes === null ? null : health.cronLastRunAgeMinutes <= 30;
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 py-6">
+    <div
+      data-admin-accent={adminAccentAttribute(accent)}
+      className="mx-auto w-full max-w-[1200px] px-4 py-6"
+    >
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -131,7 +142,8 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AdminAppearance accent={accent} onChange={setAccent} />
           <Link
             href="/"
             className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
