@@ -66,7 +66,19 @@ export async function GET(request: NextRequest) {
       return commit(NextResponse.json({ watchlist: data }));
     }
 
-    const { data, error } = await supabase.rpc("get_my_watchlist");
+    const workspaceId = request.nextUrl.searchParams.get("workspaceId") ?? "";
+    if (workspaceId && !isUuid(workspaceId)) {
+      return commit(
+        NextResponse.json(
+          { error: "工作区不合法", code: "invalid_workspace" },
+          { status: 400 },
+        ),
+      );
+    }
+
+    const { data, error } = workspaceId
+      ? await supabase.rpc("get_workspace_watchlist", { p_ws: workspaceId })
+      : await supabase.rpc("get_my_watchlist");
     if (error) {
       return commit(
         NextResponse.json(
@@ -76,6 +88,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Personal: `{ workspaceId, watchlist }`; team without a list: `watchlist: null`.
     return commit(NextResponse.json({ watchlist: data ?? null }));
   } catch {
     return NextResponse.json(

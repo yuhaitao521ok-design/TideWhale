@@ -14,6 +14,16 @@ export const dynamic = "force-dynamic";
 
 const MISSING_RPC = /does not exist|PGRST202|42883/i;
 
+/**
+ * Optional workspace selector. `null` keeps the legacy personal-workspace
+ * behaviour (older clients / signed-out-safe defaults); `"invalid"` is a
+ * rejected value so handlers can answer 400 instead of silently falling back.
+ */
+function parseWorkspaceId(value: unknown): string | null | "invalid" {
+  if (value === undefined || value === null || value === "") return null;
+  return typeof value === "string" && isUuid(value) ? value : "invalid";
+}
+
 function toPayload(raw: unknown) {
   return parseWatchlistsPayload(raw) ?? { workspaceId: "", lists: [] };
 }
@@ -33,6 +43,12 @@ function mapWriteError(message: string): WriteFailure | null {
   if (message.includes("watchlist_not_found")) {
     return { status: 404, error: "自选列表不存在", code: "watchlist_not_found" };
   }
+  if (message.includes("workspace_not_found")) {
+    return { status: 404, error: "工作区不存在", code: "workspace_not_found" };
+  }
+  if (message.includes("forbidden")) {
+    return { status: 403, error: "只读成员不能修改自选列表", code: "forbidden" };
+  }
   if (
     message.includes("duplicate key") ||
     message.includes("watchlists_name_key") ||
@@ -43,12 +59,20 @@ function mapWriteError(message: string): WriteFailure | null {
   return null;
 }
 
-/** GET /api/me/watchlists — list metadata for the personal workspace. */
+/** GET /api/me/watchlists[?workspaceId=<uuid>] — list metadata. */
 export async function GET(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.json(
       { error: "认证未启用", code: "auth_disabled" },
       { status: 404 },
+    );
+  }
+
+  const workspaceId = parseWorkspaceId(request.nextUrl.searchParams.get("workspaceId"));
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
     );
   }
 
@@ -62,7 +86,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("get_my_watchlists");
+    const { data, error } = workspaceId
+      ? await supabase.rpc("get_workspace_watchlists", { p_ws: workspaceId })
+      : await supabase.rpc("get_my_watchlists");
     if (error) {
       // Code can ship before the migration is applied; keep the UI quiet.
       if (MISSING_RPC.test(error.message ?? "")) {
@@ -120,6 +146,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const workspaceId = parseWorkspaceId(body.workspaceId);
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { supabase, commit } = createRouteSupabase(request);
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -130,7 +164,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("create_my_watchlist", { p_name: name });
+    const { data, error } = workspaceId
+      ? await supabase.rpc("create_workspace_watchlist", { p_ws: workspaceId, p_name: name })
+      : await supabase.rpc("create_my_watchlist", { p_name: name });
 
     if (error) {
       const message = error.message ?? "";
@@ -204,6 +240,14 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
+  const workspaceId = parseWorkspaceId(body.workspaceId);
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { supabase, commit } = createRouteSupabase(request);
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -214,10 +258,16 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("rename_my_watchlist", {
-      p_list_id: id,
-      p_name: name,
-    });
+    const { data, error } = workspaceId
+      ? await supabase.rpc("rename_workspace_watchlist", {
+          p_ws: workspaceId,
+          p_list_id: id,
+          p_name: name,
+        })
+      : await supabase.rpc("rename_my_watchlist", {
+          p_list_id: id,
+          p_name: name,
+        });
 
     if (error) {
       const message = error.message ?? "";
@@ -275,6 +325,14 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
+  const workspaceId = parseWorkspaceId(request.nextUrl.searchParams.get("workspaceId"));
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { supabase, commit } = createRouteSupabase(request);
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -285,7 +343,9 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("delete_my_watchlist", { p_list_id: id });
+    const { data, error } = workspaceId
+      ? await supabase.rpc("delete_workspace_watchlist", { p_ws: workspaceId, p_list_id: id })
+      : await supabase.rpc("delete_my_watchlist", { p_list_id: id });
 
     if (error) {
       const message = error.message ?? "";

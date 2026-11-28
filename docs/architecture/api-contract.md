@@ -164,6 +164,26 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 
 自选列表属于 workspace；个人用户只有一个 Personal Workspace，但可以建多个列表。
 
+#### 已实现（Phase 3）：按工作区读写自选股
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/me/watchlists?workspaceId=` | 指定工作区的列表元数据（缺省仍是个人工作区） |
+| GET | `/api/me/watchlist?workspaceId=` | 指定工作区的默认（或第一个）列表内容；无列表时 `watchlist: null` |
+| GET | `/api/me/watchlist?listId=` | 单列表内容（listId 已隐含工作区，RLS 校验） |
+| PUT | `/api/me/watchlist` | 原子替换 `replace_my_watchlist`（按列表校验版本；RLS 校验可编辑） |
+| POST | `/api/me/watchlists` | `{ name, workspaceId? }` → `create_workspace_watchlist` |
+| PATCH | `/api/me/watchlists` | `{ id, name, workspaceId? }` → `rename_workspace_watchlist` |
+| DELETE | `/api/me/watchlists?id=&workspaceId=` | `delete_workspace_watchlist` |
+
+- 新 RPC（`20261128120000_workspace_watchlists.sql`）：`get_workspace_watchlist(s)` / `create_workspace_watchlist` / `rename_workspace_watchlist` / `delete_workspace_watchlist`，全部 `SECURITY INVOKER`：先 `is_ws_member` 再 `can_edit_ws`，把 RLS 的静默过滤变成明确的 `workspace_not_found`（404）与 `forbidden`（403）。
+- `viewer` 可读不可写：写接口 403，前端同时隐藏列表增删改与加标的入口。
+- 前端把选择存在 `data-insider.active-workspace.v1`；**切换工作区会整页重载**，避免 A 工作区的同步状态写进 B（`cloudListId` / 版本号 / 每列表缓存都绑定在单个列表上）。
+- 首次登录的「本地列表导入云端」只在个人工作区执行，绝不把个人列表灌进团队工作区。
+- 迁移执行：`node scripts/db-sql.mjs supabase/migrations/xxx.sql`（用 `.env.local` 的 `SUPABASE_DB_URL`，事务包装）。
+- 研究池 / 回测仍固定个人工作区，属后续工作。
+
+
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/api/workspaces/:ws/watchlists` | 成员 | 列表 + 每个列表的 items（可选 `?include=items`） |
