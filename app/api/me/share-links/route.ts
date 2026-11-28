@@ -229,6 +229,27 @@ export async function POST(request: NextRequest) {
 
       snapshot = built;
       targetId = candidateId;
+    } else if (resourceType === "report") {
+      const raw = asObject(body.snapshot);
+      const built = parseShareSnapshot({
+        ...raw,
+        type: "report",
+        createdAt: new Date().toISOString(),
+      });
+      if (!built) {
+        return commit(
+          NextResponse.json(
+            { error: "简报内容为空，无法分享", code: "invalid_share" },
+            { status: 400 },
+          ),
+        );
+      }
+
+      snapshot = built;
+      targetId =
+        typeof body.resourceId === "string" && UUID_RE.test(body.resourceId)
+          ? body.resourceId
+          : crypto.randomUUID();
     } else {
       const { data: poolRaw, error: poolError } = await supabase.rpc("get_my_research_pool");
       if (poolError || !poolRaw) {

@@ -42,7 +42,7 @@ import {
   type CloudWatchlistPayload,
   type CloudWatchlistSummary,
 } from "@/lib/watchlist-cloud";
-import { shareLinkStatus, type ShareLinkMeta } from "@/lib/share";
+import { shareLinkStatus, buildReportShareSnapshot, type ShareLinkMeta } from "@/lib/share";
 import { readActiveWorkspace, withWorkspace, writeActiveWorkspace } from "@/lib/active-workspace";
 import {
   chartSection,
@@ -1080,6 +1080,70 @@ export default function Dashboard() {
       // 剪贴板不可用：输入框可手动复制
     }
   }, [shareUrl]);
+
+  /**
+   * 市场简报：指数 + 自选概览 + 波动最大的几只，冻结成只读分享页。
+   * 用普通函数（不是 useCallback）：它读取稍后才定义的 `breadth`，只在点击时执行。
+   */
+  async function createReportShare() {
+    setShareLoading(true);
+    setShareError(null);
+    try {
+      const indexRows = Object.values(indices).map((item) => ({
+        symbol: item.symbol,
+        name: item.name,
+        price: item.price,
+        changePercent: item.changePercent,
+      }));
+
+      const movers = watchlist
+        .map((symbol) => quotes[symbol])
+        .filter((item): item is Quote => Boolean(item) && item.changePercent !== null)
+        .sort((a, b) => Math.abs(b.changePercent ?? 0) - Math.abs(a.changePercent ?? 0))
+        .slice(0, 8)
+        .map((item) => ({
+          symbol: item.symbol,
+          price: item.price,
+          changePercent: item.changePercent,
+        }));
+
+      const snapshot = buildReportShareSnapshot({
+        indices: indexRows,
+        movers,
+        breadth: breadth
+          ? {
+              count: breadth.total,
+              advancers: breadth.up,
+              decliners: breadth.down,
+              averageChangePercent: breadth.average,
+            }
+          : null,
+      });
+      if (!snapshot) {
+        setShareError(t("暂无可分享的行情数据"));
+        return;
+      }
+
+      const response = await fetch("/api/me/share-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resourceType: "report", snapshot }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        link?: { url?: string };
+        error?: string;
+      };
+      if (!response.ok || !payload.link?.url) {
+        setShareError(payload.error || t("创建分享链接失败"));
+        return;
+      }
+      setShareUrl(payload.link.url);
+    } catch {
+      setShareError(t("创建分享链接失败"));
+    } finally {
+      setShareLoading(false);
+    }
+  }
 
   const revokeShareLink = useCallback(
     async (id: string) => {
@@ -2938,6 +3002,20 @@ export default function Dashboard() {
                     <p className="mt-1 text-[9.5px] leading-4 text-muted-foreground">
                       {t("链接 30 天内有效")} · {t("快照内容不会随原列表变化")}
                     </p>
+
+                    <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border pt-1.5">
+                      <span className="text-[9.5px] leading-4 text-muted-foreground">
+                        {t("或生成一份市场简报（指数 + 自选概览）")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void createReportShare()}
+                        disabled={shareLoading}
+                        className="h-6 shrink-0 rounded-md border border-border px-2 text-[10px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent disabled:opacity-50"
+                      >
+                        {t("生成简报")}
+                      </button>
+                    </div>
                   </>
                 )}
 
