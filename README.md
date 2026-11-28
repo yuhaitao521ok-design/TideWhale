@@ -825,6 +825,10 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
   - 封禁走 **Supabase Auth admin API**（`ban_duration`），刷新令牌立即失效；`account_bans` 记录原因与操作人
   - 管理员只能看列表，没有下拉与按钮（服务端同样拦截）
 - **最近记录**：审计日志、分享链接（浏览数 / 状态）、Cron 任务、注册用户
+- **后台配色**：头部右侧 6 个色块（跟随站点 / 靛蓝 / 蔚蓝 / 翠绿 / 玫红 / 琥珀 / 石板灰）+ 亮暗切换
+  - 强调色通过后台根节点的 `data-admin-accent` 覆盖 CSS 变量（`app/globals.css`），**只作用于 `/admin`，不影响主站**
+  - 选择存在 `localStorage` 的 `data-insider:admin-accent`；非法值自动回落到「跟随站点」
+  - 亮暗开关复用全站 `data-insider:theme`，与主站共用同一个偏好
 
 鉴权在服务端完成：未登录 → 提示登录；无控制台权限 → 提示无权限（**不加载任何数据**）；`/api/admin/overview` 与 `/api/admin/roles` 各自校验（401 / 403）。页面 `noindex`。
 
