@@ -65,12 +65,22 @@ export function AdminDenied({
             {t("当前账号")}：{email}
           </p>
         )}
-        <Link
-          href={reason === "login" ? "/login?next=/admin" : "/"}
-          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90"
-        >
-          {reason === "login" ? t("去登录") : t("回到首页")}
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Link
+            href={reason === "login" ? "/login?next=/admin" : "/"}
+            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90"
+          >
+            {reason === "login" ? t("去登录") : t("回到首页")}
+          </Link>
+          {reason === "login" && (
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-[12.5px] font-medium text-foreground transition-colors hover:border-accent/40 hover:text-accent"
+            >
+              {t("回到首页")}
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -122,6 +132,12 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/"
+            className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
+          >
+            ← {t("回到首页")}
+          </Link>
           <Link
             href="/api/health"
             className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[11.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent"
