@@ -386,7 +386,10 @@ export default function BacktestDashboard() {
         const response = await fetch("/api/me/backtest-snapshots", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ snapshots: payload }),
+          body: JSON.stringify({
+            snapshots: payload,
+            workspaceId: readActiveWorkspace() || undefined,
+          }),
         });
         const data = (await response.json().catch(() => ({}))) as {
           snapshots?: unknown;
@@ -394,7 +397,7 @@ export default function BacktestDashboard() {
         };
 
         if (response.ok) {
-          writeSnapshotsCache(cloudUserId, snapshotsSnapshotRef.current);
+          if (!readActiveWorkspace()) writeSnapshotsCache(cloudUserId, snapshotsSnapshotRef.current);
           setCloudError(null);
           continue;
         }
@@ -418,7 +421,10 @@ export default function BacktestDashboard() {
 
     void (async () => {
       try {
-        const response = await fetch("/api/me/backtest-snapshots", { cache: "no-store" });
+        const response = await fetch(
+          withWorkspace("/api/me/backtest-snapshots", readActiveWorkspace()),
+          { cache: "no-store" },
+        );
         const payload = (await response.json().catch(() => ({}))) as {
           snapshots?: unknown;
           error?: string;
@@ -431,6 +437,16 @@ export default function BacktestDashboard() {
         }
 
         const cloud = payloadToSnapshots(payload.snapshots);
+        // 团队工作区：云端为准，个人缓存既不读也不写。
+        const activeWorkspace = readActiveWorkspace();
+        if (activeWorkspace) {
+          snapshotsRef.current.ready = true;
+          snapshotsSnapshotRef.current = cloud;
+          snapshotsRef.current.skipNext = true;
+          setSnapshots(cloud);
+          return;
+        }
+
         const cached = parseSnapshotsCache(
           window.localStorage.getItem(snapshotsCacheKey(cloudUserId)),
         );
@@ -462,7 +478,7 @@ export default function BacktestDashboard() {
   useEffect(() => {
     snapshotsSnapshotRef.current = snapshots;
     if (!cloudUserId || !snapshotsRef.current.ready) return;
-    writeSnapshotsCache(cloudUserId, snapshots);
+    if (!readActiveWorkspace()) writeSnapshotsCache(cloudUserId, snapshots);
     if (snapshotsRef.current.skipNext) {
       snapshotsRef.current.skipNext = false;
       return;

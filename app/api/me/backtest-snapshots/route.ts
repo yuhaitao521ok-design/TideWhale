@@ -13,6 +13,14 @@ const MISSING_RPC = /does not exist|PGRST202|42883/i;
 /** Snapshots carry ~400 equity points each; 6 of them are ~50KB. */
 const MAX_SNAPSHOTS_BYTES = 512 * 1024;
 const SYMBOL_RE = /^[A-Z0-9.^=-]{1,12}$/;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Optional workspace selector: `null` = personal workspace, `"invalid"` = reject. */
+function parseWorkspaceId(value: unknown): string | null | "invalid" {
+  if (value === undefined || value === null || value === "") return null;
+  return typeof value === "string" && UUID_RE.test(value) ? value : "invalid";
+}
 
 function toIso(value: unknown): string | null {
   if (typeof value !== "string" || !value) return null;
@@ -40,12 +48,20 @@ function readSnapshot(raw: unknown): Record<string, unknown> | null {
   return { id, label, result, createdAt };
 }
 
-/** GET /api/me/backtest-snapshots — comparison snapshots of the signed-in user. */
+/** GET /api/me/backtest-snapshots[?workspaceId=<uuid>] — comparison snapshots. */
 export async function GET(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.json(
       { error: "认证未启用", code: "auth_disabled" },
       { status: 404 },
+    );
+  }
+
+  const workspaceId = parseWorkspaceId(request.nextUrl.searchParams.get("workspaceId"));
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
     );
   }
 
@@ -59,7 +75,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("get_my_backtest_snapshots");
+    const { data, error } = workspaceId
+      ? await supabase.rpc("get_workspace_backtest_snapshots", { p_ws: workspaceId })
+      : await supabase.rpc("get_my_backtest_snapshots");
     if (error) {
       if (MISSING_RPC.test(error.message ?? "")) {
         return commit(
@@ -140,6 +158,14 @@ export async function PUT(request: NextRequest) {
     );
   }
 
+  const workspaceId = parseWorkspaceId(body.workspaceId);
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { supabase, commit } = createRouteSupabase(request);
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -150,9 +176,14 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("replace_my_backtest_snapshots", {
-      p_snapshots: snapshots,
-    });
+    const { data, error } = workspaceId
+      ? await supabase.rpc("replace_workspace_backtest_snapshots", {
+          p_ws: workspaceId,
+          p_snapshots: snapshots,
+        })
+      : await supabase.rpc("replace_my_backtest_snapshots", {
+          p_snapshots: snapshots,
+        });
 
     if (error) {
       const message = error.message ?? "";
@@ -176,6 +207,24 @@ export async function PUT(request: NextRequest) {
           NextResponse.json(
             { error: "快照数据不合法", code: "invalid_snapshots" },
             { status: 400 },
+          ),
+        );
+      }
+
+      if (message.includes("forbidden")) {
+        return commit(
+          NextResponse.json(
+            { error: "只读成员不能保存回测快照", code: "forbidden" },
+            { status: 403 },
+          ),
+        );
+      }
+
+      if (message.includes("workspace_not_found")) {
+        return commit(
+          NextResponse.json(
+            { error: "工作区不存在", code: "workspace_not_found" },
+            { status: 404 },
           ),
         );
       }
