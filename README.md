@@ -781,6 +781,23 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
   - 规则在 `lib/legacy-redirect.ts`，可用 `wrangler secret put CANONICAL_HOST` / `LEGACY_HOSTS`（逗号分隔）覆盖默认值，无需改代码
 - 分享 / 邀请 / 邮件链接都用**请求 origin** 生成，换域名无需改代码；**注意**：cookie 与 localStorage 按域名隔离，新域名下需要重新登录
 
+### 健康检查与告警
+
+`GET https://offlineinvest.com/api/health`（公开、无密钥、`no-store`）：
+
+| 字段 | 含义 |
+| --- | --- |
+| `status` | `ok` / `degraded`；**degraded 时 HTTP 返回 503**，任何 uptime 服务都能按状态码告警 |
+| `auth.supabaseReachable` | Supabase auth 是否可达（Free 项目被暂停时这里最先变 `false`） |
+| `database.reachable` / `latencyMs` | 真实查一次 Postgres（读最新 `job_runs` 行），不是只看 auth 端点 |
+| `cron.lastRunAgeMinutes` / `stale` | 提醒 Worker 最近一次心跳距今多久；超过 30 分钟算 `stale` |
+
+已经内置一个是免费的模板：`docs/operations/uptime-workflow.yml`，每 15 分钟打一次 `/api/health`，失败会让 workflow 失败 → GitHub 给仓库 owner 发邮件。它同时**让 Supabase Free 项目保持活跃**（health 会真的读一次库，不会因为 7 天无活动被暂停）。
+
+> 模板放在 `docs/` 而不是 `.github/workflows/`，因为推送 workflow 文件需要 token 具备 `workflow` scope。启用方式见文件顶部注释：网页新建 `.github/workflows/uptime.yml` 粘贴，或先 `gh auth refresh -h github.com -s workflow` 再 `git mv` 后推送。
+
+> 想要分钟级或多渠道告警（短信 / Slack / 微信），把 UptimeRobot / BetterStack / Cronitor 指向同一个 URL 即可：按 HTTP 200/503 判断，或用 keyword 监控 `"status":"ok"`。GitHub 的 cron 是"尽力而为"，高峰期可能延迟十几分钟，但对"项目被暂停"这类事故足够。
+
 ### Staging（常驻预览站）
 
 合并到 `main` 后想直接看效果、又不想动生产，可以部署一个**常驻 staging Worker**（URL 固定，不随分支删除而消失）：
