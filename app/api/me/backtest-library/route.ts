@@ -12,6 +12,15 @@ const MISSING_RPC = /does not exist|PGRST202|42883/i;
 /** Must stay in sync with the `octet_length(...) > 32768` guard in SQL. */
 const MAX_LIBRARY_BYTES = 32 * 1024;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Optional workspace selector: `null` = personal workspace, `"invalid"` = reject. */
+function parseWorkspaceId(value: unknown): string | null | "invalid" {
+  if (value === undefined || value === null || value === "") return null;
+  return typeof value === "string" && UUID_RE.test(value) ? value : "invalid";
+}
+
 function toPayload(raw: unknown) {
   const source = asObject(raw);
   return {
@@ -20,12 +29,20 @@ function toPayload(raw: unknown) {
   };
 }
 
-/** GET /api/me/backtest-library — the signed-in user's backtest library. */
+/** GET /api/me/backtest-library[?workspaceId=<uuid>] — the backtest library. */
 export async function GET(request: NextRequest) {
   if (!isAuthEnabled()) {
     return NextResponse.json(
       { error: "认证未启用", code: "auth_disabled" },
       { status: 404 },
+    );
+  }
+
+  const workspaceId = parseWorkspaceId(request.nextUrl.searchParams.get("workspaceId"));
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
     );
   }
 
@@ -39,7 +56,9 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("get_my_backtest_library");
+    const { data, error } = workspaceId
+      ? await supabase.rpc("get_workspace_backtest_library", { p_ws: workspaceId })
+      : await supabase.rpc("get_my_backtest_library");
     if (error) {
       if (MISSING_RPC.test(error.message ?? "")) {
         return commit(
@@ -102,6 +121,14 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
+  const workspaceId = parseWorkspaceId(body.workspaceId);
+  if (workspaceId === "invalid") {
+    return NextResponse.json(
+      { error: "工作区不合法", code: "invalid_workspace" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { supabase, commit } = createRouteSupabase(request);
     const { data: userData, error: userError } = await supabase.auth.getUser();
@@ -112,10 +139,16 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.rpc("replace_my_backtest_library", {
-      p_data: library,
-      p_expected_version: expectedVersion,
-    });
+    const { data, error } = workspaceId
+      ? await supabase.rpc("replace_workspace_backtest_library", {
+          p_ws: workspaceId,
+          p_data: library,
+          p_expected_version: expectedVersion,
+        })
+      : await supabase.rpc("replace_my_backtest_library", {
+          p_data: library,
+          p_expected_version: expectedVersion,
+        });
 
     if (error) {
       const message = error.message ?? "";
@@ -130,7 +163,9 @@ export async function PATCH(request: NextRequest) {
       }
 
       if (message.includes("version_conflict")) {
-        const { data: latest } = await supabase.rpc("get_my_backtest_library");
+        const { data: latest } = workspaceId
+          ? await supabase.rpc("get_workspace_backtest_library", { p_ws: workspaceId })
+          : await supabase.rpc("get_my_backtest_library");
         return commit(
           NextResponse.json(
             {
@@ -148,6 +183,24 @@ export async function PATCH(request: NextRequest) {
           NextResponse.json(
             { error: "回测库数据不合法", code: "invalid_library" },
             { status: 400 },
+          ),
+        );
+      }
+
+      if (message.includes("forbidden")) {
+        return commit(
+          NextResponse.json(
+            { error: "只读成员不能修改回测库", code: "forbidden" },
+            { status: 403 },
+          ),
+        );
+      }
+
+      if (message.includes("workspace_not_found")) {
+        return commit(
+          NextResponse.json(
+            { error: "工作区不存在", code: "workspace_not_found" },
+            { status: 404 },
           ),
         );
       }
