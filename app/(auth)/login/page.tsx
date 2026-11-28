@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import PageShell from "@/components/PageShell";
+import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import AuthCard, {
   AuthDivider,
   AuthMessage,
@@ -22,6 +23,8 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [nextPath, setNextPath] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const onTurnstile = useCallback((token: string) => setTurnstileToken(token), []);
 
   // `?next=` lets invite links bounce back after signing in. Read it from the
   // URL instead of useSearchParams so the page stays statically renderable.
@@ -38,7 +41,7 @@ export default function LoginPage() {
       const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
@@ -88,6 +91,8 @@ export default function LoginPage() {
           </label>
 
           {error && <AuthMessage tone="error">{error}</AuthMessage>}
+
+          <TurnstileWidget onToken={onTurnstile} action="login" />
 
           <button type="submit" className={authButtonClass} disabled={loading}>
             {loading ? t("登录中…") : t("登录")}
