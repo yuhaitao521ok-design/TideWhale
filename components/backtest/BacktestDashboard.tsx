@@ -151,6 +151,9 @@ export default function BacktestDashboard() {
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
   const [snapshots, setSnapshots] = useState<BacktestSnapshot[]>([]);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareCopied, setShareCopied] = useState(false);
+  const [shareBusyId, setShareBusyId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const urlSyncedRef = useRef(false);
@@ -694,6 +697,76 @@ export default function BacktestDashboard() {
     }
   }
 
+  /** 把一组快照冻结成只读分享链接（服务端只做校验，不重算回测）。 */
+  async function shareSnapshot(item: BacktestSnapshot) {
+    setShareBusyId(item.id);
+    try {
+      const strategy = item.label
+        .replace(item.symbol, "")
+        .replace(/^[\s·+-]+/, "")
+        .trim();
+      const response = await fetch("/api/me/share-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resourceType: "backtest",
+          resourceId: item.id,
+          snapshot: {
+            id: item.id,
+            title: item.label,
+            symbols: [item.symbol],
+            backtest: {
+              symbol: item.symbol,
+              range: item.range,
+              interval: item.interval,
+              strategy: strategy || item.label,
+              initialCapital: item.stats.initialCapital,
+              totalReturn: item.stats.totalReturn,
+              benchmarkReturn: item.stats.benchmarkReturn,
+              cagr: item.stats.cagr,
+              maxDrawdown: item.stats.maxDrawdown,
+              maxDrawdownDays: item.stats.maxDrawdownDays,
+              sharpe: item.stats.sharpe,
+              tradeCount: item.stats.tradeCount,
+            },
+            equity: item.equity,
+          },
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        link?: { url?: string };
+        error?: string;
+      };
+      if (!response.ok || !data.link?.url) {
+        setCloudError(data.error || t("分享失败"));
+        return;
+      }
+      setShareUrl(data.link.url);
+      try {
+        await navigator.clipboard.writeText(data.link.url);
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 2000);
+      } catch {
+        // 手动复制即可
+      }
+    } catch {
+      setCloudError(t("分享失败"));
+    } finally {
+      setShareBusyId(null);
+    }
+  }
+
+  async function copyShareUrl() {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareCopied(true);
+      window.setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // 输入框可手动复制
+    }
+  }
+
   function commitSymbol(next: string) {
     if (!SYMBOL_RE.test(next)) return;
     // 新代码不在当前分组里时切回「所有标的」，否则用户会觉得刚搜的代码没进列表
@@ -1219,6 +1292,16 @@ export default function BacktestDashboard() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => void shareSnapshot(item)}
+                            disabled={shareBusyId === item.id}
+                            aria-label={t("分享")}
+                            title={t("分享")}
+                            className="text-muted-foreground transition-colors hover:text-accent disabled:opacity-50"
+                          >
+                            ↗
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => deleteSnapshot(item.id)}
                             aria-label={t("删除")}
                             title={t("删除")}
@@ -1231,6 +1314,39 @@ export default function BacktestDashboard() {
                     })}
                     <span className="ml-auto text-[9.5px] text-muted-foreground/70">
                       {t("最多同时对比 3 组")}
+                    </span>
+                  </div>
+                )}
+
+                {shareUrl && (
+                  <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-accent-soft/40 px-4 py-2">
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      {t("分享链接")}
+                    </span>
+                    <input
+                      readOnly
+                      value={shareUrl}
+                      onFocus={(event) => event.currentTarget.select()}
+                      aria-label={t("分享链接")}
+                      className="h-6 min-w-0 flex-1 rounded border border-border bg-card px-1.5 text-[10.5px] text-foreground outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void copyShareUrl()}
+                      className="h-6 shrink-0 rounded-md bg-foreground px-1.5 text-[10px] font-medium text-background"
+                    >
+                      {shareCopied ? t("已复制") : t("复制链接")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShareUrl("")}
+                      aria-label={t("收起")}
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                    >
+                      ×
+                    </button>
+                    <span className="w-full text-[9.5px] text-muted-foreground/70">
+                      {t("快照内容已冻结，不会随后续分析变化")} · 30 {t("天")}
                     </span>
                   </div>
                 )}

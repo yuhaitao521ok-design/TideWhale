@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_SHARE_DAYS,
   MAX_SHARE_DAYS,
+  MAX_SHARE_EQUITY_POINTS,
+  buildBacktestShareSnapshot,
   buildShareSnapshot,
+  downsamplePoints,
   generateShareToken,
   hashShareToken,
   isShareExpired,
@@ -88,6 +91,87 @@ test("shareLinkStatus：撤销优先，其次过期", () => {
     ),
     "revoked",
   );
+});
+
+test("buildBacktestShareSnapshot：冻结指标 + 降采样曲线", () => {
+  const equity = Array.from({ length: 500 }, (_, index) => ({ t: index, v: 100 + index }));
+  const snapshot = buildBacktestShareSnapshot({
+    title: "AAPL · 均线交叉",
+    symbol: "aapl",
+    range: "1y",
+    interval: "1d",
+    strategy: "均线交叉",
+    initialCapital: 10000,
+    totalReturn: 12.5,
+    benchmarkReturn: 8.1,
+    cagr: 9.2,
+    maxDrawdown: -14.3,
+    maxDrawdownDays: 42,
+    sharpe: 0.87,
+    tradeCount: 6,
+    equity,
+    createdAt: "2026-11-28T00:00:00Z",
+  });
+
+  assert.ok(snapshot);
+  assert.equal(snapshot?.type, "backtest");
+  assert.equal(snapshot?.backtest?.symbol, "AAPL");
+  assert.equal(snapshot?.backtest?.totalReturn, 12.5);
+  assert.equal(snapshot?.symbols[0], "AAPL");
+  assert.equal(snapshot?.equity?.length, MAX_SHARE_EQUITY_POINTS);
+  // 首尾必须保留，否则曲线形状会失真
+  assert.equal(snapshot?.equity?.[0].t, 0);
+  assert.equal(snapshot?.equity?.[MAX_SHARE_EQUITY_POINTS - 1].t, 499);
+});
+
+test("buildBacktestShareSnapshot：非法标的返回 null", () => {
+  assert.equal(
+    buildBacktestShareSnapshot({
+      title: "bad",
+      symbol: "not a symbol!",
+      range: "1y",
+      interval: "1d",
+      strategy: "x",
+      initialCapital: 1,
+      totalReturn: null,
+      benchmarkReturn: null,
+      cagr: null,
+      maxDrawdown: null,
+      maxDrawdownDays: null,
+      sharpe: null,
+      tradeCount: 0,
+      equity: [],
+    }),
+    null,
+  );
+});
+
+test("parseShareSnapshot：回测快照可从 JSONB 还原，缺失指标变 null", () => {
+  const parsed = parseShareSnapshot({
+    type: "backtest",
+    title: "MSFT · RSI",
+    createdAt: "2026-11-28T00:00:00Z",
+    backtest: { symbol: "MSFT", range: "6mo", interval: "1d", strategy: "RSI 反转" },
+    equity: [
+      { t: 1, v: 100 },
+      { t: "bad", v: 101 },
+      { t: 2, v: 102 },
+    ],
+  });
+
+  assert.ok(parsed);
+  assert.equal(parsed?.backtest?.totalReturn, null);
+  assert.equal(parsed?.backtest?.tradeCount, 0);
+  assert.equal(parsed?.equity?.length, 2);
+});
+
+test("downsamplePoints：点数不足时原样返回", () => {
+  const points = [
+    { t: 1, v: 1 },
+    { t: 2, v: 2 },
+  ];
+  assert.deepEqual(downsamplePoints(points, 120), points);
+  assert.deepEqual(downsamplePoints(points, 1), points);
 });
 
 test("buildShareSnapshot：空列表也能构造出稳定结构", () => {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { useI18n } from "@/lib/i18n";
+import { formatNumber, formatPercent } from "@/lib/format";
 import type { ShareSnapshot } from "@/lib/share";
 
 function SymbolChips({ symbols }: { symbols: string[] }) {
@@ -21,9 +22,51 @@ function SymbolChips({ symbols }: { symbols: string[] }) {
   );
 }
 
+/** Frozen equity curve: no axes, just the shape (details live in the metrics grid). */
+function EquitySparkline({ points }: { points: { t: number; v: number }[] }) {
+  const width = 560;
+  const height = 110;
+  const pad = 6;
+  const values = points.map((point) => point.v);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const step = points.length > 1 ? (width - pad * 2) / (points.length - 1) : 0;
+  const path = points
+    .map((point, index) => {
+      const x = pad + index * step;
+      const y = pad + (1 - (point.v - min) / span) * (height - pad * 2);
+      return `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(" ");
+  const up = points[points.length - 1].v >= points[0].v;
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label="equity"
+      className={`mt-3 h-[110px] w-full ${up ? "text-positive" : "text-negative"}`}
+    >
+      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-muted/30 px-2.5 py-1.5">
+      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="num text-[13px] font-medium text-foreground">{value}</p>
+    </div>
+  );
+}
+
 /** Read-only rendering of a frozen share snapshot. */
 export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
   const { t } = useI18n();
+  const backtest = snapshot.backtest ?? null;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
@@ -35,23 +78,49 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
           {snapshot.title}
         </h1>
         <p className="num mt-1 text-[11.5px] text-muted-foreground">
-          {t("共")} {snapshot.symbols.length} {t("只")} · {snapshot.createdAt.slice(0, 10)}
+          {backtest ? (
+            <>
+              {backtest.symbol} · {backtest.range} / {backtest.interval}
+              {backtest.strategy ? ` · ${backtest.strategy}` : ""} ·{" "}
+              {snapshot.createdAt.slice(0, 10)}
+            </>
+          ) : (
+            <>
+              {t("共")} {snapshot.symbols.length} {t("只")} · {snapshot.createdAt.slice(0, 10)}
+            </>
+          )}
         </p>
 
-        <div className="mt-4">
-          {snapshot.groups.length > 0 ? (
-            <div className="space-y-3">
-              {snapshot.groups.map((group) => (
-                <div key={group.name}>
-                  <p className="text-[11px] font-medium text-muted-foreground">{group.name}</p>
-                  <SymbolChips symbols={group.symbols} />
-                </div>
-              ))}
+        {backtest ? (
+          <div className="mt-3">
+            {snapshot.equity && snapshot.equity.length > 1 && (
+              <EquitySparkline points={snapshot.equity} />
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <Stat label={t("总收益")} value={formatPercent(backtest.totalReturn)} />
+              <Stat label={t("买入持有")} value={formatPercent(backtest.benchmarkReturn)} />
+              <Stat label={t("年化收益")} value={formatPercent(backtest.cagr)} />
+              <Stat label={t("最大回撤")} value={formatPercent(backtest.maxDrawdown)} />
+              <Stat label={t("夏普比率")} value={formatNumber(backtest.sharpe)} />
+              <Stat label={t("交易次数")} value={String(backtest.tradeCount)} />
             </div>
-          ) : (
-            <SymbolChips symbols={snapshot.symbols} />
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="mt-4">
+            {snapshot.groups.length > 0 ? (
+              <div className="space-y-3">
+                {snapshot.groups.map((group) => (
+                  <div key={group.name}>
+                    <p className="text-[11px] font-medium text-muted-foreground">{group.name}</p>
+                    <SymbolChips symbols={group.symbols} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <SymbolChips symbols={snapshot.symbols} />
+            )}
+          </div>
+        )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <Link

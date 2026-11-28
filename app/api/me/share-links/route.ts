@@ -10,6 +10,7 @@ import {
   hashShareToken,
   isShareResourceType,
   normalizeShareDays,
+  parseShareSnapshot,
   type ShareSnapshot,
 } from "@/lib/share";
 
@@ -193,6 +194,41 @@ export async function POST(request: NextRequest) {
 
       snapshot = buildWatchlistSnapshot(payload as WatchlistPayload);
       targetId = listId;
+    } else if (resourceType === "backtest") {
+      // The backtest runs in the browser, so the client freezes the summary and
+      // we only validate its shape/size before storing it.
+      const raw = asObject(body.snapshot);
+      const built = parseShareSnapshot({
+        ...raw,
+        type: "backtest",
+        createdAt: new Date().toISOString(),
+      });
+      if (!built) {
+        return commit(
+          NextResponse.json(
+            { error: "回测结果不完整，无法分享", code: "invalid_share" },
+            { status: 400 },
+          ),
+        );
+      }
+
+      const candidateId =
+        typeof body.resourceId === "string" && UUID_RE.test(body.resourceId)
+          ? body.resourceId
+          : typeof raw.id === "string" && UUID_RE.test(raw.id)
+            ? raw.id
+            : "";
+      if (!candidateId) {
+        return commit(
+          NextResponse.json(
+            { error: "回测快照标识不合法", code: "invalid_share" },
+            { status: 400 },
+          ),
+        );
+      }
+
+      snapshot = built;
+      targetId = candidateId;
     } else {
       const { data: poolRaw, error: poolError } = await supabase.rpc("get_my_research_pool");
       if (poolError || !poolRaw) {
