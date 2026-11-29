@@ -56,6 +56,7 @@ import {
 } from "@/lib/user-settings";
 import {
   cloudToLocalAlerts,
+  isUuid,
   localAlertsToPayload,
   mergeAlerts,
   normalizeAlertIds,
@@ -1487,8 +1488,12 @@ export default function Dashboard() {
 
         const cloud = cloudToLocalAlerts(payload.alerts);
         const cached = parseAlertsCache(window.localStorage.getItem(alertsCacheKey(cloudUserId)));
-        // 该账号在这台设备上的缓存优先；没有缓存时用当前（匿名的）提醒做首次导入。
-        const localSource = cached.length > 0 ? cached : alerts;
+        // 匿名列表（data-insider:alerts:v1）是整个浏览器共享的 key：同一浏览器换过账号后，
+        // 里面可能残留上一个账号同步下来的提醒，而且带着对方的 uuid（服务端生成的）。
+        // 首次导入只取真正本地创建的（非 uuid）提醒，避免把别人的 id 带进自己的账号。
+        const anonymousOnly = alerts.filter((item) => !isUuid(item.id));
+        // 该账号在这台设备上的缓存优先；没有缓存时用本地匿名提醒做首次导入。
+        const localSource = cached.length > 0 ? cached : anonymousOnly;
         const merged = normalizeAlertIds(mergeAlerts(localSource, cloud)).alerts;
 
         alertsSyncRef.current.ready = true;
