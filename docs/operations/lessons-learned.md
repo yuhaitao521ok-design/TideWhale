@@ -81,7 +81,22 @@ npx wrangler versions view <id> --name data-insider  # 7 secret + 7 var 都在
 - **现在的做法**：工具链升到 `@opennextjs/cloudflare 1.20.19` + `wrangler 4.169`（10 → 2）；剩余 `next → postcss` 需要 Next 16 大版本，单独评估
 - **细节**：README「依赖与安全」
 
-## 10. 本地引用越攒越多（见 git-hygiene）
+## 10. 本地「通过」但 CI 挂：因为解析 tsc 输出时把错误吞掉了
+
+- **现象**：本地 `npx tsc --noEmit` 看起来干净，推送后 CI 的 Typecheck 报
+  `tests/dashboard-storage.test.ts(30,3): error TS2322: Type 'number' is not assignable to type 'string'`
+- **根因**：为了少看噪音，把输出 `Out-File` 成 UTF-16 再用 `(Get-Content ...) -ne ''` 过滤，
+  管道里只剩下 `True`，真正的 `error TS` 行被过滤掉/编码成乱码
+- **现在的做法**：判错要用**退出码或精确模式**，不要靠"看起来没有输出"：
+  ```powershell
+  npx tsc --noEmit; $LASTEXITCODE                      # 0 = 通过
+  npx tsc --noEmit 2>&1 | Select-String 'error TS'     # 只看错误行
+  ```
+  同理适用于 `npm test`（看 `ℹ fail 0`）和 `npm run build`（看 `Compiled successfully`）。
+- **附带教训**：`PriceAlert.createdAt` 是 **ISO 字符串**、`triggeredPrice` 是必填字段——
+  构造测试假数据时按接口定义来，别凭印象写数字时间戳。
+
+## 11. 本地引用越攒越多（见 git-hygiene）
 
 - **现象**：`git branch -a` 里一堆已合并的 `origin/*`，`for-each-ref` 里还有 `refs/cline/*`、`refs/agents/*` 检查点
 - **根因**：远端删分支后本地缓存不会自动消失；agent 工具会写本地检查点引用
