@@ -1,0 +1,88 @@
+# 经验教训索引（2026-11 这一轮踩过的坑）
+
+> 每条都标注了**现象 → 根因 → 现在的做法**，并指向细节文档。
+> 新加的功能上线前，先扫一眼第 5 节「上线前自检」。
+
+## 1. 超管在后台显示成「普通用户」
+
+- **现象**：`/admin` 用户列表里，环境变量白名单里的超管显示「普通用户」；改角色、封禁原因写入也一直失败
+- **根因**：`platform_members` / `account_bans` 两张表只 `enable row level security`，**没有 grant 表级权限给 `service_role`**。PostgREST 返回 `42501 permission denied`，而 `admin-users.ts` 的读取层把非 2xx 静默变成 `[]`
+- **现在的做法**：
+  - 迁移 `20261128170000_grant_service_role.sql` 显式 `grant select/insert/update/delete ... to service_role` + `revoke ... from anon, authenticated`
+  - 角色解析统一走 `effectiveRole(email, dbRole, allowlist)`（环境变量白名单优先，DB 读失败也不会把超管降级）
+  - 读取失败必须 `console.warn`，不准静默吞错
+- **细节**：README「运营后台」+ [supabase-field-notes.md](supabase-field-notes.md) 的迁移章节
+
+## 2. `/api/health` 突然 503、登录全挂
+
+- **现象**：`503 {"status":"degraded","auth":{"enabled":false},"database":{"reachable":false}}`
+- **根因**：一次裸的 `npx wrangler deploy`（当时 `deploy:cf` 遇到 API 超时）把 **Dashboard 里的明文变量**清空；`wrangler secret` 不受影响，所以只有 `AUTH_ENABLED`/`SUPABASE_URL` 丢失
+- **现在的做法**：非机密变量全部写进 `wrangler.jsonc` 的 `vars`，任何部署路径都会带上；`--keep-vars` 保留（多一层保险）
+- **细节**：README「部署到 Cloudflare」的变量说明
+
+## 3. 合并后线上没更新
+
+- **现象**：几个 PR 合并后 `wrangler deployments list` 看不到新部署
+- **根因**：① 早期几次构建**根本没触发**（GitHub 授权过期）；② 授权恢复后 **PR 预览构建**用 Cloudflare 默认的 `npx wrangler versions upload`，目标预览 Worker 名（`data-insider-<分支>`）与 `wrangler.jsonc` 的 `data-insider` 不一致 → 构建成功、最后 5 秒 deploying 失败
+- **现在的做法**：生产分支（main）构建本身是正常的，会自动部署；**PR 上的红叉是装饰性的**，不阻塞合并。要看 PR 效果用常驻 staging Worker
+- **细节**：README「Workers Builds 面板怎么填」
+
+## 4. 仓库没有 CI，回归全靠人肉
+
+- **现象**：改完只靠本地手动跑 typecheck / test
+- **根因**：`.github/workflows/` 里只有备份任务
+- **现在的做法**：`ci.yml` 在 PR 与 push main 时跑 `npm ci` + `typecheck` + `check:i18n` + `test`（约 30 秒），不部署、不需要密钥
+- **细节**：README「CI（GitHub Actions）」
+
+## 5. 上线前自检（合并前逐条过）
+
+```powershell
+npm run typecheck        # 类型
+npm run check:i18n       # 新增文案是否补了简/繁/英
+npm test                 # 单元测试
+npm run build            # 改了 app/ 路由或 metadata 时必须
+```
+
+合并后：
+
+```powershell
+git fetch --prune && git pull --ff-only     # 同步
+curl -s https://offlineinvest.com/api/health # status=ok
+npx wrangler versions view <id> --name data-insider  # 7 secret + 7 var 都在
+```
+
+收尾清理见 [git-hygiene.md](git-hygiene.md)。
+
+## 6. 价格提醒的邮件链路「写完没验证」
+
+- **现象**：`alert_events` 长期为 0，Resend / 退订 token / `List-Unsubscribe` 全都没被真实触发过
+- **根因**：功能上线时只验证了"评估逻辑"，没验证"发信与退订"
+- **现在的做法**：造一条临时提醒端到端跑一遍（发信 → 收信 → 退订），跑完清理；步骤与清理 SQL 见 [workers/alerts/README.md](../../workers/alerts/README.md) 的「端到端验证」
+
+## 7. 提醒 cron 频率与交易时段
+
+- **现象**：24h 内 1,441 轮里有 513 轮（35.6%）`partial` —— 那些分钟提醒完全没被评估
+- **根因**：每分钟都拉 Yahoo/Nasdaq，出口 IP 被限流
+- **现在的做法**：cron 改 5 分钟 + `ALERT_MARKET_HOURS=regular`（只在美国交易时段拉报价，其余时段只写 `skipped` 心跳）。上游请求 1,950/天 → 约 78/天
+- **待办**：**必须在一个真实交易日复核 partial 率**（周末/闭市时段全是 `skipped`，证明不了效果）
+- **细节**：[cost-guardrails.md](cost-guardrails.md)
+
+## 8. curl 拿到的是旧页面 / 404
+
+- **现象**：`/sitemap.xml` 明明刚上线，`curl` 却返回 404 的 HTML
+- **根因**：Cloudflare 边缘缓存（或刚部署完的旧版本仍在传播）
+- **现在的做法**：验证时加 `-H 'cache-control: no-cache'` 和随机 query，例如
+  `curl -s "https://offlineinvest.com/sitemap.xml?x=$RANDOM"`；同时确认 `content_type` 而不是只看状态码
+
+## 9. 依赖审计里的"高危"要看清在哪条链路
+
+- **现象**：`npm audit --omit=dev` 报 10 个（6 high / 4 moderate）
+- **根因**：其中 8 个在**构建工具链**（`@opennextjs/cloudflare → glob`、`wrangler → miniflare → undici`），不在 Worker 运行时（线上跑 workerd）
+- **现在的做法**：工具链升到 `@opennextjs/cloudflare 1.20.19` + `wrangler 4.169`（10 → 2）；剩余 `next → postcss` 需要 Next 16 大版本，单独评估
+- **细节**：README「依赖与安全」
+
+## 10. 本地引用越攒越多（见 git-hygiene）
+
+- **现象**：`git branch -a` 里一堆已合并的 `origin/*`，`for-each-ref` 里还有 `refs/cline/*`、`refs/agents/*` 检查点
+- **根因**：远端删分支后本地缓存不会自动消失；agent 工具会写本地检查点引用
+- **现在的做法**：**每次任务收尾固定跑 5 条检查**（详见 [git-hygiene.md](git-hygiene.md)）
