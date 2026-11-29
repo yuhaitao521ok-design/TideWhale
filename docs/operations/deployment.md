@@ -119,9 +119,9 @@ npm ci → npm run typecheck → npm run check:i18n → npm test
 npm audit --omit=dev        # 看运行时与构建链的已知漏洞
 ```
 
-- 2026-11-29 处理完：`@opennextjs/cloudflare` 升到 1.20.19、`wrangler` 升到 4.169，审计项 **10 → 2**
-- 剩余 2 个是 `next → postcss`（`GHSA-qx2v-qp2m-jg93`），`fixAvailable` 指向 **Next 16（大版本）**，需要单独排期
+- 2026-11-29 处理完：`next` 升到 **16.4.6**、`@opennextjs/cloudflare` 升到 1.20.19、`wrangler` 升到 4.169 —— `npm audit --omit=dev` 从 **10 个降到 0**
 - 判断严重性时先看**链路位置**：Worker 运行时是 workerd，`wrangler → miniflare → undici` 这类只影响构建机，不等于线上可被利用
+- Next 16 的验证方式：`build:cf` → staging 部署 → 逐个页面 200 + `/api/quotes` 真实取价，再合并（详见 [lessons-learned.md](lessons-learned.md) 第 9 条）
 
 ## 收尾检查清单（每次任务必做）
 

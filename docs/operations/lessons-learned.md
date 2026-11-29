@@ -78,7 +78,8 @@ npx wrangler versions view <id> --name data-insider  # 7 secret + 7 var 都在
 
 - **现象**：`npm audit --omit=dev` 报 10 个（6 high / 4 moderate）
 - **根因**：其中 8 个在**构建工具链**（`@opennextjs/cloudflare → glob`、`wrangler → miniflare → undici`），不在 Worker 运行时（线上跑 workerd）
-- **现在的做法**：工具链升到 `@opennextjs/cloudflare 1.20.19` + `wrangler 4.169`（10 → 2）；剩余 `next → postcss` 需要 Next 16 大版本，单独评估
+- **现在的做法**：`@opennextjs/cloudflare 1.20.19` + `wrangler 4.169` 先把工具链的 8 个清掉（10 → 2）；随后把 `next` 从 15.5.29 升到 **16.4.6**（OpenNext 1.20.19 的 peer 已支持 `>=16.4.5`），最后剩的 `next → postcss` 也消失，**`npm audit --omit=dev` 归零**
+- **大版本升级怎么验证**（可复用）：`npx tsc --noEmit` → `npm test` → `npm run build:cf` → `npm run deploy:staging` → 逐个页面 curl 状态码 + `/api/quotes` 真实取价 → 才合并到 main
 - **细节**：README「依赖与安全」
 
 ## 10. 本地「通过」但 CI 挂：因为解析 tsc 输出时把错误吞掉了
