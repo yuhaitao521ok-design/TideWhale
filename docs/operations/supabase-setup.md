@@ -66,7 +66,7 @@ Dashboard 顶部 **Connect** → **Connection string** → **Session pooler**；
 
 - 选 **Session mode**（端口 `5432`），不是 Transaction mode（`6543`）。
 - 复制 host / user / password / database：
-  - host 形如 `aws-0-ap-northeast-1.pooler.supabase.com`
+  - host 形如 `aws-1-ap-northeast-1.pooler.supabase.com`（当前项目为 `aws-1-...`；始终以 Dashboard → Connect → Session pooler 复制出来的为准）
   - user 形如 `postgres.<project-ref>`
   - database：`postgres`
   - port：`5432`
@@ -81,11 +81,11 @@ AUTH_ENABLED=0
 SUPABASE_URL=https://<ref>.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 SUPABASE_SECRET_KEY=sb_secret_...
-SUPABASE_DB_HOST=aws-0-ap-northeast-1.pooler.supabase.com
+SUPABASE_DB_HOST=aws-1-ap-northeast-1.pooler.supabase.com
 SUPABASE_DB_USER=postgres.<ref>
 SUPABASE_DB_PASSWORD=<database password>
 SUPABASE_DB_NAME=postgres
-SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres
+SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres
 ```
 
 > `SUPABASE_SECRET_KEY` 等价于旧的 `service_role`：**只在服务端使用，绝不进浏览器**。
@@ -122,11 +122,13 @@ npm run dev
 
 不需要本地 clone，也不需要把任何 key 发给我。
 
-1. 打开迁移文件（GitHub Raw）：
-   `https://raw.githubusercontent.com/yuhaitao521ok-design/TideWhale/main/supabase/migrations/20261122000000_init.sql`
-2. 全选复制。
-3. Supabase Dashboard → **SQL Editor → New query**，粘贴，点 **Run**。
-4. 如果提示扩展权限：**Database → Extensions** 启用 `pgcrypto`、`citext`，再重跑。
+1. 打开仓库 `supabase/migrations/` 目录，按文件名升序**逐个**打开（当前共 20 个；init 文件的 Raw 地址示例：
+   `https://raw.githubusercontent.com/yuhaitao521ok-design/TideWhale/main/supabase/migrations/20261122000000_init.sql`）。
+2. 每个文件全选复制到 Supabase Dashboard → **SQL Editor → New query**，点 **Run**。
+3. 如果提示扩展权限：**Database → Extensions** 启用 `pgcrypto`、`citext`，再重跑。
+4. 后续新增迁移也要同样执行；更推荐直接用方式 B 的 `supabase db push --remote` 一次推完。
+
+> ⚠️ 只执行 `20261122000000_init.sql` **不够**：RPC、团队、分享、权限等都在后面的迁移里。
 
 迁移中的建表/索引/触发器都写了 `if not exists` / `drop ... if exists`，重复执行是安全的。
 
@@ -165,8 +167,10 @@ npx supabase db push --remote
 - 如果报 IPv6 / 连接失败，改用 Session pooler：
 
 ```bash
-npx supabase db push "--remote=postgresql://postgres.wosopgzeikqyfgvhdyzw:<password>@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
+npx supabase db push "--remote=postgresql://postgres.wosopgzeikqyfgvhdyzw:<password>@aws-1-ap-northeast-1.pooler.supabase.com:5432/postgres?sslmode=require"
 ```
+
+> 示例里的 ref / host 仅作占位；实际值以 Dashboard → Connect → Session pooler 复制出来的为准（当前项目是 `aws-1-...`）。
 
 执行完**不需要 push 回 GitHub**；数据库迁移不改代码。
 
@@ -348,7 +352,7 @@ age-keygen -o age-key.txt
 
 | Secret | 值 |
 | --- | --- |
-| `SUPABASE_DB_HOST` | `aws-0-ap-northeast-1.pooler.supabase.com` |
+| `SUPABASE_DB_HOST` | `aws-1-ap-northeast-1.pooler.supabase.com` |
 | `SUPABASE_DB_USER` | `postgres.<ref>` |
 | `SUPABASE_DB_PASSWORD` | 数据库密码 |
 | `SUPABASE_DB_NAME` | `postgres` |
@@ -359,15 +363,12 @@ age-keygen -o age-key.txt
 | `R2_BUCKET` | `tidewhale-backups` |
 | `AGE_PUBLIC_KEY` | `age1...` |
 
-### 6.5 把 workflow 放到 GitHub
+### 6.5 workflow 文件
 
-由于本仓库的自动化账号没有 `workflows` 权限，workflow 文件放在
-`docs/operations/backup-supabase.workflow.yml`，需要你手动复制一次：
-
-1. GitHub 仓库 → **Add file → Create new file**
-2. 文件名填 `.github/workflows/backup-supabase.yml`
-3. 把 `docs/operations/backup-supabase.workflow.yml` 的内容整段粘贴进去
-4. Commit（用你自己的账号，或用有 workflows 权限的账号）
+`.github/workflows/backup-supabase.yml` **已经在仓库中**，无需手动复制；
+`docs/operations/backup-supabase.workflow.yml` 保留为源文件副本。
+历史上因为自动化账号没有 `workflows` 权限曾需要手工添加，现已完成；
+后续若要修改该 workflow，仍可能需要在 GitHub 网页手动编辑。
 
 ### 6.6 跑一次
 
