@@ -248,6 +248,100 @@
   --ring: rgba(148, 163, 184, 0.4);
 }
 
+/* -------------------------------------------------------------------------- */
+/*  后台页面底色                                                                 */
+/*  覆盖背景 / 卡片 / 弹层 / 弱化块 / 分隔线，让「换底色」真的是整页换色           */
+/*  取值与 lib/admin-appearance.ts 的 ADMIN_SURFACES 一一对应                     */
+/*  只写「面」不写「字」：前景色保持原样，保证对比度不退化                          */
+/* -------------------------------------------------------------------------- */
+
+[data-admin-surface="cool"] {
+  --background: #f4f7fa;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --muted: #e9eef4;
+  --border: #dce4ed;
+  --border-strong: #c4d0dc;
+  --overlay: rgba(15, 23, 42, 0.04);
+  --hover: rgba(15, 23, 42, 0.06);
+}
+
+.dark [data-admin-surface="cool"] {
+  --background: #080b10;
+  --card: #0d1219;
+  --popover: #121821;
+  --muted: #1a2130;
+  --border: #232c3a;
+  --border-strong: #33404f;
+  --overlay: rgba(255, 255, 255, 0.05);
+  --hover: rgba(255, 255, 255, 0.09);
+}
+
+[data-admin-surface="warm"] {
+  --background: #faf6f0;
+  --card: #fffdf9;
+  --popover: #fffdf9;
+  --muted: #f2e9dc;
+  --border: #e7dccb;
+  --border-strong: #d5c5ad;
+  --overlay: rgba(66, 45, 20, 0.04);
+  --hover: rgba(66, 45, 20, 0.06);
+}
+
+.dark [data-admin-surface="warm"] {
+  --background: #0d0b08;
+  --card: #14110d;
+  --popover: #1a1611;
+  --muted: #221d16;
+  --border: #2e271e;
+  --border-strong: #443a2b;
+  --overlay: rgba(255, 255, 255, 0.05);
+  --hover: rgba(255, 255, 255, 0.09);
+}
+
+[data-admin-surface="slate"] {
+  --background: #f1f2f4;
+  --card: #fbfbfc;
+  --popover: #ffffff;
+  --muted: #e5e7ea;
+  --border: #d6d9de;
+  --border-strong: #b9bec6;
+  --overlay: rgba(15, 23, 42, 0.04);
+  --hover: rgba(15, 23, 42, 0.07);
+}
+
+.dark [data-admin-surface="slate"] {
+  --background: #0b0c0d;
+  --card: #121315;
+  --popover: #17181b;
+  --muted: #1e2024;
+  --border: #2a2d32;
+  --border-strong: #3d4147;
+  --overlay: rgba(255, 255, 255, 0.05);
+  --hover: rgba(255, 255, 255, 0.09);
+}
+
+[data-admin-surface="ocean"] {
+  --background: #eef6fa;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --muted: #dfeef5;
+  --border: #cbe2ec;
+  --border-strong: #a8cedd;
+  --overlay: rgba(8, 47, 63, 0.04);
+  --hover: rgba(8, 47, 63, 0.06);
+}
+
+.dark [data-admin-surface="ocean"] {
+  --background: #061317;
+  --card: #0a1a20;
+  --popover: #0e2028;
+  --muted: #122a33;
+  --border: #1b3a45;
+  --border-strong: #275059;
+  --overlay: rgba(255, 255, 255, 0.05);
+  --hover: rgba(255, 255, 255, 0.09);
+}
 
 
 @theme inline {
