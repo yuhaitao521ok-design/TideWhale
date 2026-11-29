@@ -97,7 +97,20 @@ npx wrangler versions view <id> --name data-insider  # 7 secret + 7 var 都在
 - **附带教训**：`PriceAlert.createdAt` 是 **ISO 字符串**、`triggeredPrice` 是必填字段——
   构造测试假数据时按接口定义来，别凭印象写数字时间戳。
 
-## 11. 本地引用越攒越多（见 git-hygiene）
+## 11. 一个取不到报价的代码，会让整批报价 502，提醒静默停摆
+
+- **现象**：`job_runs` 里 100% 的 `partial` 都写着
+  `internal quotes 502 …?symbols=BTC-USD%2CSKHY`，两条提醒在那段时间完全没被评估
+- **根因**：`BTC-USD` 是加密对，Nasdaq 接口不覆盖；Yahoo 一旦进入 60 秒冷却，
+  `loadQuotes` 的**整批**请求就全灭 → 502，一个代码拖死所有代码
+- **现在的做法**：
+  1. 交给 Nasdaq 之前先用 `nasdaqCovers()` 过滤（加密 / 指数 / 期货不参与）
+  2. 批量仍全灭时，按**单个代码**走图表接口抢救（`lib/quotes-rescue.ts`，不同 API 路径与限流桶），
+     能捞回多少算多少
+- **怎么发现的**：把「复核 partial 率」固化成 `npm run stats:jobs`（带失败原因 Top3）后一眼看到
+- **细节**：[cost-guardrails.md](cost-guardrails.md) 的「2026-11-29 已定位的一个真实原因」
+
+## 12. 本地引用越攒越多（见 git-hygiene）
 
 - **现象**：`git branch -a` 里一堆已合并的 `origin/*`，`for-each-ref` 里还有 `refs/cline/*`、`refs/agents/*` 检查点
 - **根因**：远端删分支后本地缓存不会自动消失；agent 工具会写本地检查点引用

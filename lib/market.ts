@@ -1,6 +1,7 @@
 import { cached } from "@/lib/cache";
 import { getChart as yahooChart, getQuotes as yahooQuotes, UpstreamError } from "@/lib/yahoo";
 import { nasdaqChart, nasdaqQuotes } from "@/lib/nasdaq";
+import { rescueQuotes } from "@/lib/quotes-rescue";
 import {
   INTERVAL_CONFIG,
   defaultIntervalFor,
@@ -68,8 +69,44 @@ export async function loadQuotes(symbols: string[]): Promise<{
       }
     }
 
-    const fallback = await nasdaqQuotes(symbols);
+    // Nasdaq 覆盖不到加密 / 指数 / 期货，只把这些交给它，避免它们污染整批结果
+    const nasdaqSymbols = symbols.filter(nasdaqCovers);
+    const fallback =
+      nasdaqSymbols.length > 0
+        ? await nasdaqQuotes(nasdaqSymbols)
+        : { quotes: [], errors: [] as { symbol: string; message: string }[] };
+
     if (fallback.quotes.length === 0) {
+      // 逐符号抢救：走图表接口（不同 API 路径 / 不同限流桶），能捞回多少算多少。
+      // 典型场景：Yahoo 报价被限流 + 提醒里含 BTC-USD，整批 502 会让提醒彻底停摆。
+      const rescued = await rescueQuotes({
+        symbols,
+        attempt: async (symbol) => {
+          try {
+            const chart = await yahooChart(symbol, "5D");
+            return chart.quote ?? null;
+          } catch {
+            return null;
+          }
+        },
+      });
+
+      if (rescued.quotes.length > 0) {
+        console.warn(
+          `[market] 批量报价失败，逐符号抢救回 ${rescued.quotes.length}/${symbols.length}：`,
+          rescued.failed,
+        );
+        return {
+          quotes: rescued.quotes,
+          errors: rescued.failed.map((symbol) => ({
+            symbol,
+            message: "该代码暂时取不到报价",
+          })),
+          fetchedAt: new Date().toISOString(),
+          provider: "yahoo" as Provider,
+        };
+      }
+
       console.warn("[market] Nasdaq 报价全部失败：", fallback.errors);
       const allMissing =
         fallback.errors.length === symbols.length &&

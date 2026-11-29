@@ -22,7 +22,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "check:links": "node scripts/check-links.mjs"
+    "check:links": "node scripts/check-links.mjs",
+    "stats:jobs": "node scripts/job-stats.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
