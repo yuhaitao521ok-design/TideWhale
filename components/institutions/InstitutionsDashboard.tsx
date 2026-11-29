@@ -22,6 +22,7 @@ import {
   type ThirteenFSummary,
 } from "@/lib/institutions";
 import { DEFAULT_WATCHLIST } from "@/lib/types";
+import { initials, quarterLabel, signedCompact, signedMoney } from "@/lib/institutions-format";
 
 type Tab = "overview" | "correlation" | "investors" | "symbol";
 
@@ -51,19 +52,6 @@ const OVERVIEW_CACHE_KEY = "institutions:overview:v2";
 const CORR_CACHE_KEY = "institutions:correlation:v1";
 const OVERVIEW_CACHE_TTL = 6 * 60 * 60 * 1000;
 
-/** 头像用的首字母 / 首字 */
-function initials(name: string): string {
-  const trimmed = name.trim();
-  const cjk = /[\u4e00-\u9fff]/.exec(trimmed);
-  if (cjk) return cjk[0];
-  return trimmed
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
-
 function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   return (
     <span
@@ -85,28 +73,6 @@ function WeightBar({ percent }: { percent: number | null }) {
       />
     </span>
   );
-}
-
-/** 2026-06-30 → 2026 Q2 */
-function quarterLabel(period: string | null): string {
-  if (!period) return "--";
-  const match = /^(\d{4})-(\d{2})/.exec(period);
-  if (!match) return period;
-  const month = Number(match[2]);
-  if (!Number.isFinite(month) || month < 1 || month > 12) return period;
-  return `${match[1]} Q${Math.ceil(month / 3)}`;
-}
-
-function signedCompact(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return "--";
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return `${sign}${formatCompact(Math.abs(value))}`;
-}
-
-function signedMoney(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return "--";
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return `${sign}$${formatCompact(Math.abs(value))}`;
 }
 
 /** 持仓明细「较上季」列：加仓绿、减仓红、新建仓直接标文字 */
