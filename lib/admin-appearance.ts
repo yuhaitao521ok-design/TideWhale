@@ -1,158 +1,396 @@
 /**
- * 后台（/admin）专属外观：**明暗 × 强调色 × 页面底色**。
+ * 后台（/admin）外观：**三个独立色槽**
  *
- * 主站的强调色由 app/globals.css 的 `:root` / `.dark` 决定，后台默认沿用；
- * 这里提供三组可选项，只通过后台根节点上的 `data-*` 属性生效，因此：
+ *   1. `page`   —— 页面底色（最底层整页背景）
+ *   2. `card`   —— 卡片底色（所有「框里面」的面板 / 弹层 / 弱化块）
+ *   3. `accent` —— 按钮色（主按钮、链接、聚焦环）
  *
- *   - `data-admin-accent`   → 强调色（按钮、链接、聚焦环）
- *   - `data-admin-surface`  → 页面底色（`--background` / `--card` / `--muted` / `--border`）
+ * 任意 hex 都可以用：内置色板 + 取色器 + 预设方案 + 随机配色。
+ * 文字色、分隔线、悬停层等派生量由 `buildAdminThemeVars()` 按对比度自动算出，
+ * 所以再夸张的底色也不会出现看不清的字。
  *
- * 切换后不会影响主站页面。
+ * 所有变量都是**内联到后台根节点**的 CSS 自定义属性，主站完全不受影响。
  */
 
-/** `site` 表示跟随主站配色（不输出属性）。 */
-export const ADMIN_ACCENT_FOLLOW = "site";
-
-export const ADMIN_ACCENTS = ["indigo", "azure", "emerald", "rose", "amber", "slate"] as const;
-
-export type AdminAccent = (typeof ADMIN_ACCENTS)[number];
-
-export type AdminAccentChoice = AdminAccent | typeof ADMIN_ACCENT_FOLLOW;
-
-export const ADMIN_ACCENT_KEY = "data-insider:admin-accent";
-
-/** 与 lib/i18n.ts 的词条 key 保持一致（取简体中文原文）。 */
-export const ADMIN_ACCENT_LABELS: Record<AdminAccentChoice, string> = {
-  [ADMIN_ACCENT_FOLLOW]: "跟随站点",
-  indigo: "靛蓝",
-  azure: "蔚蓝",
-  emerald: "翠绿",
-  rose: "玫红",
-  amber: "琥珀",
-  slate: "石板灰",
-};
-
-/** 色块预览用的取值，仅用于 UI，不参与 CSS 变量计算。 */
-export const ADMIN_ACCENT_SWATCH: Record<AdminAccentChoice, string> = {
-  [ADMIN_ACCENT_FOLLOW]: "linear-gradient(135deg, #a1a1aa 0%, #a1a1aa 45%, #6366f1 55%, #6366f1 100%)",
-  indigo: "#6366f1",
-  azure: "#0284c7",
-  emerald: "#059669",
-  rose: "#e11d48",
-  amber: "#d97706",
-  slate: "#475569",
-};
-
 /* -------------------------------------------------------------------------- */
-/*  页面底色                                                                    */
+/*  类型与色板                                                                  */
 /* -------------------------------------------------------------------------- */
 
-export const ADMIN_SURFACE_FOLLOW = "site";
+export type AdminColorSlot = "page" | "card" | "accent";
+
+export type AdminColorOption = { name: string; hex: string };
+
+/** 页面底色：浅色与深色各有 8 档，避免只有「白 / 黑」两种选择。 */
+export const ADMIN_PAGE_COLORS: AdminColorOption[] = [
+  { name: "纯白", hex: "#ffffff" },
+  { name: "雾灰", hex: "#f4f5f7" },
+  { name: "奶油", hex: "#fbf7ef" },
+  { name: "樱花", hex: "#fdf2f5" },
+  { name: "薄荷", hex: "#eef9f4" },
+  { name: "天空", hex: "#eef4fb" },
+  { name: "薰衣草", hex: "#f4f2ff" },
+  { name: "沙丘", hex: "#f6eee3" },
+  { name: "石墨", hex: "#1c1c1f" },
+  { name: "午夜蓝", hex: "#0b1220" },
+  { name: "深海", hex: "#06202b" },
+  { name: "森林", hex: "#0d1b16" },
+  { name: "葡萄酒", hex: "#2a1120" },
+  { name: "紫夜", hex: "#140f2e" },
+  { name: "炭灰", hex: "#26262b" },
+  { name: "咖啡", hex: "#241b12" },
+];
+
+/** 卡片底色：比页面略亮（深色系）或略白（浅色系），保证层次分明。 */
+export const ADMIN_CARD_COLORS: AdminColorOption[] = [
+  { name: "纸白", hex: "#ffffff" },
+  { name: "象牙", hex: "#fdfaf5" },
+  { name: "浅灰", hex: "#fafafa" },
+  { name: "淡蓝", hex: "#f2f7fd" },
+  { name: "淡绿", hex: "#f3faf6" },
+  { name: "淡紫", hex: "#f7f4ff" },
+  { name: "淡粉", hex: "#fdf4f7" },
+  { name: "米色", hex: "#fcf8f1" },
+  { name: "玄青", hex: "#17171a" },
+  { name: "蓝黑", hex: "#111a2b" },
+  { name: "青黑", hex: "#0b1f26" },
+  { name: "墨绿", hex: "#10231c" },
+  { name: "酒红", hex: "#241018" },
+  { name: "深紫", hex: "#1a1430" },
+  { name: "焦糖", hex: "#211a12" },
+  { name: "纯黑", hex: "#0a0a0b" },
+];
+
+/** 按钮色：高饱和，浅底深底都能看清。 */
+export const ADMIN_ACCENT_COLORS: AdminColorOption[] = [
+  { name: "靛蓝", hex: "#6366f1" },
+  { name: "蔚蓝", hex: "#0ea5e9" },
+  { name: "青碧", hex: "#06b6d4" },
+  { name: "翠绿", hex: "#10b981" },
+  { name: "苔绿", hex: "#84cc16" },
+  { name: "柠檬", hex: "#eab308" },
+  { name: "琥珀", hex: "#f59e0b" },
+  { name: "橘橙", hex: "#f97316" },
+  { name: "珊瑚", hex: "#fb7185" },
+  { name: "玫红", hex: "#e11d48" },
+  { name: "洋红", hex: "#d946ef" },
+  { name: "紫罗兰", hex: "#8b5cf6" },
+  { name: "石板灰", hex: "#64748b" },
+  { name: "墨黑", hex: "#111827" },
+  { name: "褐棕", hex: "#92400e" },
+  { name: "孔雀", hex: "#0d9488" },
+];
+
+export const ADMIN_COLOR_SLOTS: Record<AdminColorSlot, AdminColorOption[]> = {
+  page: ADMIN_PAGE_COLORS,
+  card: ADMIN_CARD_COLORS,
+  accent: ADMIN_ACCENT_COLORS,
+};
+
+/** 一套完整配色：三个色槽都是有效 hex。 */
+export type AdminPalette = { page: string; card: string; accent: string };
+
+export type AdminTheme = "light" | "dark";
+
+/** 站点默认配色（「跟随站点」时什么都不输出，这里只用于起手式和预设回退）。 */
+export function sitePalette(theme: AdminTheme): AdminPalette {
+  return theme === "dark"
+    ? { page: "#0a0a0b", card: "#0f0f11", accent: "#818cf8" }
+    : { page: "#ffffff", card: "#ffffff", accent: "#6366f1" };
+}
+
+/** 预设方案：每组都已经调过三个色槽的关系，点一下就是一套完整主题。 */
+export type AdminPreset = { name: string } & AdminPalette;
+
+export const ADMIN_PRESETS: AdminPreset[] = [
+  { name: "午夜蓝", page: "#0b1220", card: "#131c2e", accent: "#60a5fa" },
+  { name: "森林", page: "#0d1b16", card: "#132a22", accent: "#34d399" },
+  { name: "赛博", page: "#0a0a1f", card: "#161631", accent: "#22d3ee" },
+  { name: "落日", page: "#2a1120", card: "#3a1729", accent: "#fb923c" },
+  { name: "奶油", page: "#fbf7ef", card: "#fffdf9", accent: "#d97706" },
+  { name: "樱花", page: "#fdf2f5", card: "#ffffff", accent: "#db2777" },
+  { name: "海盐", page: "#eef6f8", card: "#ffffff", accent: "#0d9488" },
+  { name: "紫罗兰", page: "#f4f2ff", card: "#ffffff", accent: "#7c3aed" },
+  { name: "沙漠", page: "#f6eee3", card: "#fdfaf5", accent: "#c2410c" },
+  { name: "极简", page: "#f2f2f3", card: "#ffffff", accent: "#111827" },
+];
+
+export const ADMIN_PALETTE_KEY = "data-insider:admin-palette:v1";
+
+/* -------------------------------------------------------------------------- */
+/*  颜色工具（纯函数，方便单测）                                                  */
+/* -------------------------------------------------------------------------- */
+
+const HEX_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+/** 支持 `#abc` / `#AABBCC`，其余一律返回 null。 */
+export function normalizeHex(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  if (!HEX_RE.test(raw)) return null;
+  const hex = raw.toLowerCase();
+  if (hex.length === 4) {
+    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`;
+  }
+  return hex;
+}
+
+export function hexToRgb(hex: string): [number, number, number] {
+  const safe = normalizeHex(hex) ?? "#000000";
+  return [
+    Number.parseInt(safe.slice(1, 3), 16),
+    Number.parseInt(safe.slice(3, 5), 16),
+    Number.parseInt(safe.slice(5, 7), 16),
+  ];
+}
+
+function clampChannel(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+export function rgbToHex(r: number, g: number, b: number): string {
+  const hex = (value: number) => clampChannel(value).toString(16).padStart(2, "0");
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+/** `weight` 是「第二个颜色的占比」：0 → a，1 → b。 */
+export function mixHex(a: string, b: string, weight: number): string {
+  const t = Math.max(0, Math.min(1, weight));
+  const [ar, ag, ab] = hexToRgb(a);
+  const [br, bg, bb] = hexToRgb(b);
+  return rgbToHex(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t);
+}
+
+export function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgb(hex);
+  const a = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+function srgbChannel(value: number): number {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/** WCAG 相对亮度（0 = 纯黑，1 = 纯白）。 */
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex);
+  return 0.2126 * srgbChannel(r) + 0.7152 * srgbChannel(g) + 0.0722 * srgbChannel(b);
+}
+
+/** WCAG 对比度，1 ~ 21。 */
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+export const ADMIN_TEXT_DARK = "#0b0b0d";
+export const ADMIN_TEXT_LIGHT = "#f7f7f8";
 
 /**
- * 底色预设：`surface` 决定背景 / 卡片 / 分隔线 / 弱化块的色阶。
- * 每个预设都在 globals.css 里同时定义亮色与暗色两套变量。
+ * 正文可读的最低对比度。WCAG AA 是 4.5，这里取 4.4 是有意的：
+ * 明度中段的色（如靛蓝 #6366f1）无论配黑字还是白字都只能到 ~4.4，
+ * 与其为了 0.1 把用户选的颜色改掉，不如承认这条边界。
  */
-export const ADMIN_SURFACES = ["cool", "warm", "slate", "ocean"] as const;
+export const ADMIN_MIN_TEXT_CONTRAST = 4.4;
 
-export type AdminSurface = (typeof ADMIN_SURFACES)[number];
-
-export type AdminSurfaceChoice = AdminSurface | typeof ADMIN_SURFACE_FOLLOW;
-
-export const ADMIN_SURFACE_KEY = "data-insider:admin-surface";
-
-export const ADMIN_SURFACE_LABELS: Record<AdminSurfaceChoice, string> = {
-  [ADMIN_SURFACE_FOLLOW]: "跟随站点",
-  cool: "冷雾",
-  warm: "暖砂",
-  slate: "石墨",
-  ocean: "深海",
-};
-
-/** 底色预览：用两层色块模拟「页面背景 + 卡片」。 */
-export const ADMIN_SURFACE_SWATCH: Record<AdminSurfaceChoice, string> = {
-  [ADMIN_SURFACE_FOLLOW]: "linear-gradient(135deg, #ffffff 0%, #ffffff 55%, #a1a1aa 55%, #a1a1aa 100%)",
-  cool: "linear-gradient(135deg, #f5f7fa 0%, #f5f7fa 55%, #ffffff 55%, #ffffff 100%)",
-  warm: "linear-gradient(135deg, #faf7f2 0%, #faf7f2 55%, #fffdf9 55%, #fffdf9 100%)",
-  slate: "linear-gradient(135deg, #f1f3f5 0%, #f1f3f5 55%, #ffffff 55%, #ffffff 100%)",
-  ocean: "linear-gradient(135deg, #eef6fa 0%, #eef6fa 55%, #ffffff 55%, #ffffff 100%)",
-};
-
-export function isAdminAccent(value: unknown): value is AdminAccent {
-  return typeof value === "string" && (ADMIN_ACCENTS as readonly string[]).includes(value);
+/** 在给定底色上选正文色：先挑对比更高的那一侧，再在该侧里优先用「柔和的」灰阶。 */
+export function readableForeground(background: string): string {
+  const preferDark = contrastRatio(background, "#000000") >= contrastRatio(background, "#ffffff");
+  const [soft, pure] = preferDark
+    ? [ADMIN_TEXT_DARK, "#000000"]
+    : [ADMIN_TEXT_LIGHT, "#ffffff"];
+  return contrastRatio(background, soft) >= ADMIN_MIN_TEXT_CONTRAST ? soft : pure;
 }
 
-export function isAdminAccentChoice(value: unknown): value is AdminAccentChoice {
-  return value === ADMIN_ACCENT_FOLLOW || isAdminAccent(value);
+/** 按钮上的文字：纯白 / 纯黑，比带灰的色阶更容易过 AA。 */
+export function readableAccentForeground(accent: string): string {
+  return contrastRatio(accent, "#ffffff") >= contrastRatio(accent, "#000000") ? "#ffffff" : "#000000";
 }
 
-/** 任意输入 → 合法选项，非法值统一回落到「跟随站点」。 */
-export function normalizeAdminAccent(value: unknown): AdminAccentChoice {
-  return isAdminAccentChoice(value) ? value : ADMIN_ACCENT_FOLLOW;
+/** 底色是否偏暗（用于选语义色与描边强度）。 */
+export function isDarkColor(hex: string): boolean {
+  return relativeLuminance(hex) < 0.35;
 }
 
-/** 写入 `data-admin-accent` 的值：跟随站点时返回 undefined（不渲染属性）。 */
-export function adminAccentAttribute(choice: AdminAccentChoice): AdminAccent | undefined {
-  return choice === ADMIN_ACCENT_FOLLOW ? undefined : choice;
+/** 次级文字：从前景往底色退，退到刚好不糊（≥ 3:1）为止。 */
+function mutedForeground(background: string, foreground: string): string {
+  for (const weight of [0.42, 0.34, 0.26, 0.18, 0.1]) {
+    const candidate = mixHex(foreground, background, weight);
+    if (contrastRatio(candidate, background) >= 3) return candidate;
+  }
+  return foreground;
 }
 
-export function isAdminSurface(value: unknown): value is AdminSurface {
-  return typeof value === "string" && (ADMIN_SURFACES as readonly string[]).includes(value);
+
+/* -------------------------------------------------------------------------- */
+/*  生成 CSS 变量                                                                */
+/* -------------------------------------------------------------------------- */
+
+export type AdminThemeVars = Record<string, string>;
+
+/**
+ * 三个色槽 → 后台根节点的内联 CSS 变量。
+ * 只输出「面」与「字」，不碰图表、K 线等业务色。
+ */
+export function buildAdminThemeVars(palette: AdminPalette): AdminThemeVars {
+  const pageInput = normalizeHex(palette.page);
+  const card = normalizeHex(palette.card);
+  const accent = normalizeHex(palette.accent);
+  const vars: AdminThemeVars = {};
+
+  if (pageInput && card) {
+    // 正文颜色按「卡片」定（绝大多数文字都在卡片里），再把页面底往卡片方向拉，
+    // 保证「白页面 + 黑卡片」这种极端组合下，页面上的标题也不会糊成一片。
+    const cardFg = readableForeground(card);
+    const dark = isDarkColor(card);
+    let background = pageInput;
+    for (let step = 0; step < 10 && contrastRatio(cardFg, background) < ADMIN_MIN_TEXT_CONTRAST; step += 1) {
+      background = mixHex(background, card, 0.2);
+    }
+
+    vars["--background"] = background;
+    vars["--foreground"] = cardFg;
+    vars["--card"] = card;
+    vars["--popover"] = card;
+    vars["--muted"] = mixHex(card, cardFg, 0.07);
+    vars["--muted-foreground"] = mutedForeground(card, cardFg);
+    vars["--border"] = mixHex(card, cardFg, 0.14);
+    vars["--border-strong"] = mixHex(card, cardFg, 0.28);
+    vars["--overlay"] = hexToRgba(cardFg, dark ? 0.06 : 0.04);
+    vars["--hover"] = hexToRgba(cardFg, dark ? 0.1 : 0.065);
+
+    // 涨跌语义色跟着明暗走，避免深色底上出现发暗的绿色文字
+    vars["--positive-text"] = dark ? "#34dfaa" : "#007544";
+    vars["--negative-text"] = dark ? "#ff6b87" : "#bf0024";
+    vars["--positive-soft"] = dark ? "rgba(52, 223, 170, 0.14)" : "rgba(0, 191, 111, 0.08)";
+    vars["--negative-soft"] = dark ? "rgba(255, 107, 135, 0.14)" : "rgba(255, 45, 85, 0.08)";
+  } else if (pageInput) {
+    vars["--background"] = pageInput;
+    vars["--foreground"] = readableForeground(pageInput);
+  } else if (card) {
+    vars["--card"] = card;
+    vars["--popover"] = card;
+  }
+
+  if (accent) {
+    const accentFg = readableAccentForeground(accent);
+    vars["--accent"] = accent;
+    vars["--accent-hover"] = mixHex(accent, accentFg, 0.16);
+    vars["--accent-foreground"] = accentFg;
+    vars["--accent-soft"] = hexToRgba(accent, 0.14);
+    vars["--ring"] = hexToRgba(accent, 0.45);
+  }
+
+  return vars;
 }
 
-export function isAdminSurfaceChoice(value: unknown): value is AdminSurfaceChoice {
-  return value === ADMIN_SURFACE_FOLLOW || isAdminSurface(value);
+/* -------------------------------------------------------------------------- */
+/*  随机配色                                                                    */
+/* -------------------------------------------------------------------------- */
+
+function hslToHex(hue: number, saturation: number, lightness: number): string {
+  const h = ((hue % 360) + 360) % 360;
+  const s = Math.max(0, Math.min(1, saturation));
+  const l = Math.max(0, Math.min(1, lightness));
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const segment = Math.floor(h / 60) % 6;
+  const [r, g, b] =
+    segment === 0
+      ? [c, x, 0]
+      : segment === 1
+        ? [x, c, 0]
+        : segment === 2
+          ? [0, c, x]
+          : segment === 3
+            ? [0, x, c]
+            : segment === 4
+              ? [x, 0, c]
+              : [c, 0, x];
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
 }
 
-export function normalizeAdminSurface(value: unknown): AdminSurfaceChoice {
-  return isAdminSurfaceChoice(value) ? value : ADMIN_SURFACE_FOLLOW;
+/**
+ * 随机配色：不是三团乱色，而是先挑一个「和谐关系」（同类 / 互补 / 三分），
+ * 再在这个关系里取底色与按钮色，最后按对比度兜底，保证生成出来能看。
+ */
+export function randomPalette(random: () => number = Math.random): AdminPalette {
+  const dark = random() < 0.5;
+  const baseHue = random() * 360;
+  const rule = Math.floor(random() * 3);
+  const accentHue = baseHue + (rule === 0 ? 28 : rule === 1 ? 180 : 120);
+  const tint = 0.12 + random() * 0.32;
+
+  const page = dark
+    ? hslToHex(baseHue, tint, 0.06 + random() * 0.08)
+    : hslToHex(baseHue, tint * 0.6, 0.92 + random() * 0.06);
+  const card = dark
+    ? hslToHex(baseHue, tint * 0.8, 0.11 + random() * 0.08)
+    : hslToHex(baseHue, tint * 0.35, 0.975 + random() * 0.02);
+
+  let accent = hslToHex(
+    accentHue,
+    0.55 + random() * 0.35,
+    dark ? 0.58 + random() * 0.14 : 0.38 + random() * 0.14,
+  );
+
+  // 按钮色与卡片底色至少要有 3:1，否则按钮会「陷」进卡片里
+  for (let guard = 0; guard < 12 && contrastRatio(accent, card) < 3; guard += 1) {
+    accent = dark ? mixHex(accent, "#ffffff", 0.08) : mixHex(accent, "#000000", 0.08);
+  }
+
+  return { page, card, accent };
 }
 
-/** 写入 `data-admin-surface` 的值：跟随站点时返回 undefined。 */
-export function adminSurfaceAttribute(choice: AdminSurfaceChoice): AdminSurface | undefined {
-  return choice === ADMIN_SURFACE_FOLLOW ? undefined : choice;
-}
+/* -------------------------------------------------------------------------- */
+/*  持久化                                                                      */
+/* -------------------------------------------------------------------------- */
 
 type ReadableStorage = { getItem: (key: string) => string | null };
 type WritableStorage = { setItem: (key: string, value: string) => void };
 
-export function readAdminAccent(storage?: ReadableStorage | null): AdminAccentChoice {
-  if (!storage) return ADMIN_ACCENT_FOLLOW;
+/** 三个色槽都合法才算有效配色；缺一个就整体作废，避免出现半套主题。 */
+export function normalizePalette(value: unknown): AdminPalette | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  const page = normalizeHex(record.page);
+  const card = normalizeHex(record.card);
+  const accent = normalizeHex(record.accent);
+  if (!page || !card || !accent) return null;
+  return { page, card, accent };
+}
+
+/** `null` 表示「跟随站点」。 */
+export function readAdminPalette(storage?: ReadableStorage | null): AdminPalette | null {
+  if (!storage) return null;
   try {
-    return normalizeAdminAccent(storage.getItem(ADMIN_ACCENT_KEY));
+    const raw = storage.getItem(ADMIN_PALETTE_KEY);
+    if (!raw) return null;
+    return normalizePalette(JSON.parse(raw));
   } catch {
-    // 隐私模式下读取失败可忽略
-    return ADMIN_ACCENT_FOLLOW;
+    // JSON 损坏 / 隐私模式读取失败 → 回到跟随站点
+    return null;
   }
 }
 
-export function writeAdminAccent(storage: WritableStorage | null | undefined, choice: AdminAccentChoice): void {
-  if (!storage) return;
-  try {
-    storage.setItem(ADMIN_ACCENT_KEY, normalizeAdminAccent(choice));
-  } catch {
-    // 写入失败（配额/隐私模式）不影响当前会话
-  }
-}
-
-export function readAdminSurface(storage?: ReadableStorage | null): AdminSurfaceChoice {
-  if (!storage) return ADMIN_SURFACE_FOLLOW;
-  try {
-    return normalizeAdminSurface(storage.getItem(ADMIN_SURFACE_KEY));
-  } catch {
-    return ADMIN_SURFACE_FOLLOW;
-  }
-}
-
-export function writeAdminSurface(
+export function writeAdminPalette(
   storage: WritableStorage | null | undefined,
-  choice: AdminSurfaceChoice,
+  palette: AdminPalette | null,
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(ADMIN_SURFACE_KEY, normalizeAdminSurface(choice));
+    if (!palette) {
+      storage.setItem(ADMIN_PALETTE_KEY, "");
+      return;
+    }
+    const safe = normalizePalette(palette);
+    storage.setItem(ADMIN_PALETTE_KEY, safe ? JSON.stringify(safe) : "");
   } catch {
-    // 忽略
+    // 配额 / 隐私模式写入失败不影响当前会话
   }
 }
 
