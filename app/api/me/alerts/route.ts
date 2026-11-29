@@ -5,6 +5,7 @@ import { isUuid, type CloudAlert } from "@/lib/alerts-cloud";
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase, isSameOrigin } from "@/lib/auth/route";
 import { asObject } from "@/lib/auth/validation";
+import { rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,6 +125,13 @@ export async function PUT(request: NextRequest) {
       { status: 403 },
     );
   }
+
+  // 每个 IP 每分钟最多 30 次写提醒（前端自动同步遇到死循环时会被挡住；不是精确配额）
+  const limited = rateLimitResponse(request, {
+    scope: "me:alerts:put",
+    rule: { limit: 30, windowMs: 60_000 },
+  });
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {
