@@ -49,3 +49,10 @@ age-key.txt
 # supabase local state
 /supabase/.branches
 /supabase/.temp
+
+# 本地 AI/编辑器助手的私有状态（不参与构建，也不该进仓库）
+/.workbuddy/
+/.cline/
+/.claude/
+/.cursor/
+/.continue/
