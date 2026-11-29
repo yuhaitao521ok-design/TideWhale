@@ -14,6 +14,18 @@
       "service": "data-insider"
     }
   ],
+  // 非机密运行时变量集中写在这里：这样任何一次 `wrangler deploy`（含 Workers Builds、
+  // 裸 wrangler、opennextjs deploy）都会带上，不会像 Dashboard 变量那样被 --keep-vars
+  // 丢失后导致 /api/health 变 503。机密继续用 `wrangler secret put` 管理。
+  "vars": {
+    "AUTH_ENABLED": "1",
+    "SUPABASE_URL": "https://wosopgzeikqyfgvhdyzw.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_n5Rq7DuyQSk3_4sjLA_Rbg_Y-NKOhR3",
+    "LLM_PROVIDER": "perplexity",
+    "LLM_MODEL": "sonar",
+    "QUOTE_LLM_PROVIDER": "deepseek",
+    "QUOTE_LLM_MODEL": "deepseek-flash"
+  },
   "observability": {
     "enabled": true
   },
