@@ -41,6 +41,8 @@ export default function UserDirectory({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** 正在填写封禁原因的那一行（点「封禁」后展开，不再用 window.confirm 弹窗） */
+  const [banDraft, setBanDraft] = useState<{ userId: string; reason: string } | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -124,20 +126,34 @@ export default function UserDirectory({
   }
 
   function toggleBan(user: AdminUser) {
-    if (!user.banned && !window.confirm(`${t("确认封禁")} ${user.email} ?`)) return;
+    // 封禁：先展开原因输入（可留空），确认后才发请求
+    if (!user.banned) {
+      setBanDraft({ userId: user.userId, reason: "" });
+      return;
+    }
+    if (!window.confirm(`${t("解封")} ${user.email} ?`)) return;
     void mutate(
       user.userId,
       () =>
-        user.banned
-          ? fetch(`/api/admin/users/ban?userId=${encodeURIComponent(user.userId)}`, {
-              method: "DELETE",
-            })
-          : fetch("/api/admin/users/ban", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ userId: user.userId }),
-            }),
-      user.banned ? t("解封失败") : t("封禁失败"),
+        fetch(`/api/admin/users/ban?userId=${encodeURIComponent(user.userId)}`, {
+          method: "DELETE",
+        }),
+      t("解封失败"),
+    );
+  }
+
+  function submitBan(user: AdminUser) {
+    const reason = (banDraft?.userId === user.userId ? banDraft.reason : "").trim().slice(0, 200);
+    setBanDraft(null);
+    void mutate(
+      user.userId,
+      () =>
+        fetch("/api/admin/users/ban", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: user.userId, reason }),
+        }),
+      t("封禁失败"),
     );
   }
 
@@ -202,6 +218,14 @@ export default function UserDirectory({
                       {t("已封禁")}
                     </span>
                   )}
+                  {user.banned && user.banReason && (
+                    <span
+                      className="max-w-[40ch] truncate text-[9px] text-muted-foreground"
+                      title={user.banReason}
+                    >
+                      · {user.banReason}
+                    </span>
+                  )}
                 </p>
                 <p className="truncate text-[10px] text-muted-foreground">{user.email}</p>
               </div>
@@ -221,16 +245,51 @@ export default function UserDirectory({
                     <option value="vip2">{t("VIP 2")}</option>
                     <option value="vip3">{t("VIP 3")}</option>
                   </select>
-                  <button
-                    type="button"
-                    onClick={() => toggleBan(user)}
-                    disabled={busyId === user.userId}
-                    className={`shrink-0 rounded px-1.5 text-[10.5px] transition-colors hover:bg-hover disabled:opacity-50 ${
-                      user.banned ? "text-positive-text" : "text-negative-text"
-                    }`}
-                  >
-                    {user.banned ? t("解封") : t("封禁")}
-                  </button>
+                  {banDraft?.userId === user.userId ? (
+                    <span className="flex shrink-0 items-center gap-1">
+                      <input
+                        value={banDraft.reason}
+                        onChange={(event) =>
+                          setBanDraft({ userId: user.userId, reason: event.target.value })
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") submitBan(user);
+                          if (event.key === "Escape") setBanDraft(null);
+                        }}
+                        maxLength={200}
+                        autoFocus
+                        aria-label={t("封禁原因")}
+                        placeholder={t("封禁原因（可留空）")}
+                        className="h-6 w-36 rounded-md border border-border bg-background px-1.5 text-[10.5px] text-foreground outline-none focus:border-accent/60"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => submitBan(user)}
+                        disabled={busyId === user.userId}
+                        className="rounded px-1.5 text-[10.5px] font-medium text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
+                      >
+                        {t("确认封禁")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBanDraft(null)}
+                        className="rounded px-1.5 text-[10.5px] text-muted-foreground transition-colors hover:bg-hover"
+                      >
+                        {t("取消")}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => toggleBan(user)}
+                      disabled={busyId === user.userId}
+                      className={`shrink-0 rounded px-1.5 text-[10.5px] transition-colors hover:bg-hover disabled:opacity-50 ${
+                        user.banned ? "text-positive-text" : "text-negative-text"
+                      }`}
+                    >
+                      {user.banned ? t("解封") : t("封禁")}
+                    </button>
+                  )}
                 </>
               ) : (
                 <span className="shrink-0 text-[10.5px] text-muted-foreground">

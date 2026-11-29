@@ -4,10 +4,33 @@ import LocaleProvider from "@/components/LocaleProvider";
 import MobileTabBar from "@/components/MobileTabBar";
 import "./globals.css";
 
+/** 站点根地址：分享卡片 / canonical / sitemap 都用它（可用 PUBLIC_APP_URL 覆盖）。 */
+const SITE_URL = (process.env.PUBLIC_APP_URL || "https://offlineinvest.com").replace(/\/+$/, "");
+const SITE_NAME = "TideWhale 潮鲸";
+const SITE_TITLE = "TideWhale 潮鲸 · 美股多周期行情";
+const SITE_DESCRIPTION =
+  "TideWhale 潮鲸：美股实时报价与多周期走势（Yahoo / Nasdaq / Sina），支持自选股、价格提醒、量化研究与回测，并提供 AI 解读。";
+
 export const metadata: Metadata = {
-  title: "TideWhale 潮鲸 · 美股多周期行情",
-  description:
-    "TideWhale 潮鲸：从 Yahoo Finance、Nasdaq 与 Perplexity 获取美股报价，支持 1D / 5D / 1M / 3M / 6M / 1Y / 5Y / MAX 多周期走势与 AI 解读。",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    locale: "zh_CN",
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
