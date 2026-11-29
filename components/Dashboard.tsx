@@ -221,6 +221,14 @@ export default function Dashboard() {
   /** guest = 浏览器本地；cloud = 当前登录用户的 Supabase watchlist */
   const [storageMode, setStorageMode] = useState<"guest" | "cloud">("guest");
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  /**
+   * 自增后重新跑一次云同步。
+   *
+   * 用于「本地记住的列表 id 已经不可见」这种自愈：例如你曾被邀请进团队工作区、后来被移出，
+   * 浏览器里缓存的 active list 指向别人工作区的列表 —— GET 404 / PUT 报 `watchlist_not_found`，
+   * 面板就一直显示「同步失败」。检测到 404 时清掉指针、回到默认列表。
+   */
+  const [cloudReloadToken, setCloudReloadToken] = useState(0);
   const [cloudListId, setCloudListId] = useState<string | null>(null);
   const [cloudWorkspaces, setCloudWorkspaces] = useState<
     { id: string; name: string; role: string; personal: boolean }[]
@@ -507,7 +515,10 @@ export default function Dashboard() {
     let cancelled = false;
 
     /** 读取某个列表的完整内容；失败返回 null 并写入 cloudError */
-    async function fetchListDetail(listId: string): Promise<CloudWatchlistPayload | null> {
+    async function fetchListDetail(
+      listId: string,
+      owner: { userId: string; workspace: string } = { userId: "", workspace: "" },
+    ): Promise<CloudWatchlistPayload | null> {
       const response = await fetch(
         `/api/me/watchlist?listId=${encodeURIComponent(listId)}`,
         { cache: "no-store" },
@@ -517,6 +528,14 @@ export default function Dashboard() {
         error?: string;
       };
       if (!response.ok || !payload.watchlist) {
+        if (response.status === 404) {
+          // 指向的列表已不可见（被移出团队 / 列表被删）：清掉本地指针，交给调用方回落到默认列表
+          if (owner.userId) {
+            window.localStorage.removeItem(watchlistActiveKey(owner.userId, owner.workspace));
+          }
+          if (!cancelled) setCloudError(null);
+          return null;
+        }
         if (!cancelled) setCloudError(payload.error || t("自选股同步失败"));
         return null;
       }
@@ -579,7 +598,21 @@ export default function Dashboard() {
           const activeId = pickActiveListId(summaries, storedActive);
           if (!activeId) return;
 
-          let activeDetail = await fetchListDetail(activeId);
+          let activeDetail = await fetchListDetail(activeId, { userId, workspace: activeWorkspace });
+          if (!activeDetail && !cancelled) {
+            // 记住的列表已经不可见（典型：曾被移出团队工作区）→ 回落到默认列表
+            const fallback = summaries.find((list) => list.isDefault) ?? summaries[0];
+            if (fallback && fallback.id !== activeId) {
+              activeDetail = await fetchListDetail(fallback.id, { userId, workspace: activeWorkspace });
+              if (activeDetail) {
+                window.localStorage.setItem(
+                  watchlistActiveKey(userId, activeWorkspace),
+                  activeDetail.watchlist.id,
+                );
+                setCloudError(null);
+              }
+            }
+          }
           if (cancelled || !activeDetail) return;
 
           // 首次登录：默认列表还是空的，就把浏览器里的列表导入一次。
@@ -596,7 +629,7 @@ export default function Dashboard() {
             const target =
               activeDetail.watchlist.id === defaultSummary.id
                 ? activeDetail
-                : await fetchListDetail(defaultSummary.id);
+                : await fetchListDetail(defaultSummary.id, { userId, workspace: activeWorkspace });
             if (cancelled) return;
 
             if (
@@ -728,7 +761,7 @@ export default function Dashboard() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated]);
+  }, [hydrated, cloudReloadToken]);
 
   const flushCloudSave = useCallback(async () => {
     if (cloudSavingRef.current || !cloudRef.current.listId) return;
@@ -783,6 +816,15 @@ export default function Dashboard() {
           break;
         }
 
+        if (response.status === 404) {
+          // 当前列表已经不可见（被移出团队 / 列表被删）：清指针 + 重新同步，避免永远卡在「同步失败」
+          window.localStorage.removeItem(watchlistActiveKey(cloudUserId ?? "", readActiveWorkspace()));
+          cloudRef.current.listId = null;
+          setCloudError(null);
+          setCloudReloadToken((token) => token + 1);
+          break;
+        }
+
         setCloudError(payload.error || t("自选股同步失败"));
         break;
       }
@@ -791,7 +833,7 @@ export default function Dashboard() {
     } finally {
       cloudSavingRef.current = false;
     }
-  }, [applyListDetail, t]);
+  }, [applyListDetail, cloudUserId, t]);
 
   /** 等当前列表的改动全部落库（切换 / 新建 / 删除前调用）；返回是否已排空 */
   const drainCloudSaves = useCallback(async (): Promise<boolean> => {
@@ -821,6 +863,15 @@ export default function Dashboard() {
         error?: string;
       };
       if (!response.ok || !payload.watchlist) {
+        if (response.status === 404 && cloudUserId) {
+          // 列表已不可见（被移出团队 / 已被删除）：清掉指针并重新同步，自动回到默认列表
+          window.localStorage.removeItem(watchlistActiveKey(cloudUserId, readActiveWorkspace()));
+          cloudRef.current.listId = null;
+          cloudRef.current.skipNext = false;
+          setCloudError(null);
+          setCloudReloadToken((token) => token + 1);
+          return false;
+        }
         setCloudError(payload.error || t("自选股同步失败"));
         // 没有切换成功：别让下一次编辑被 skipNext 吞掉
         cloudRef.current.skipNext = false;
