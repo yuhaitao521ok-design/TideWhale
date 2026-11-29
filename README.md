@@ -710,17 +710,23 @@ SEC 8-K 口径：
 | 字段 | 填写 |
 | --- | --- |
 | Build command | `npm run build:cf`（必须是这个，否则 deploy 阶段必挂） |
-| Deploy command | `npm run deploy:ci`（生产执行 `wrangler deploy --keep-vars`） |
-| Preview command | `npm run deploy:ci`（预览分支会**跳过部署并退出 0**） |
+| Deploy command | `npx wrangler deploy --keep-vars`（保持默认即可，生产用） |
+| Preview command | 留空（Cloudflare 会用默认的 `npx wrangler versions upload`） |
+| Root directory | `/` |
+| Build watch paths | include `*`，exclude `node_modules/**, .git/` |
 
 > ⚠️ Build command 必须是 `npm run build:cf`（`npm run build` 只产 `.next`）。OpenNext 产物缺失、预览 `_headers` 报错、`previews` 块缺失等排查见 [常见问题（FAQ）](#常见问题faq)。
 >
-> **为什么不能把 Preview command 留成默认的 `npx wrangler versions upload`**：预览构建会往「预览 Worker」（`data-insider-<分支>`）上传，而 `wrangler.jsonc` 的 `name` 固定是 `data-insider`，于是构建成功后 deploy 阶段必定报
+> **PR 构建的红叉是装饰性的（2026-11-29 实测）**：非生产分支由 Cloudflare 用**默认预览命令** `npx wrangler versions upload` 部署到「预览 Worker」（`data-insider-<分支>`），而 `wrangler.jsonc` 的 `name` 固定是 `data-insider`，于是构建成功后最后 5 秒报
 > `X [ERROR] The name in your wrangler.jsonc file (data-insider) must match the name of your Worker.`
-> （2026-11-29 实测：Build 1m11s 成功，最后 5s deploying 失败，PR 上显示红叉容易误判成代码问题）。
-> `scripts/cf-deploy.mjs` 统一处理：生产分支 → `wrangler deploy --keep-vars`；预览分支 → 直接退出 0（PR 预览由常驻 staging Worker 承担，见 `npm run deploy:staging`）。确实需要预览版本时，给构建环境加 `CF_PREVIEW_DEPLOY=1`，脚本会带探测到的 Worker 名上传一个 version（不切流量）。
+> ——这个失败**不影响生产分支（main）的构建与自动部署**，也不阻塞合并。PR 想看效果请用常驻 staging Worker（`npm run deploy:staging`）。
+> 若哪天确实要启用预览构建，可在 Previews 里把预览命令配成 `npm run deploy:ci`（`scripts/cf-deploy.mjs`：预览分支默认跳过并退出 0，设 `CF_PREVIEW_DEPLOY=1` 才会带探测到的 Worker 名上传版本）。
 >
-> 非机密变量（`AUTH_ENABLED` / `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `LLM_*`）已写进 `wrangler.jsonc` 的 `vars`，所以无论哪条部署路径都会带上；`--keep-vars` 只用于保留 Dashboard 里的**机密**（`wrangler secret` 本身不会被部署删除，但显式加上更稳妥）。
+> **运行时变量分两类，别混淆**：
+> - **非机密**（`AUTH_ENABLED` / `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `LLM_*`）已写进 `wrangler.jsonc` 的 `vars` → 任何部署路径（Workers Builds / `deploy:cf` / 裸 `wrangler deploy`）都会带上，不会再因为漏 `--keep-vars` 而丢；
+> - **机密**（`SUPABASE_SECRET_KEY` / `INTERNAL_API_TOKEN` / `UNSUBSCRIBE_SECRET` / `RESEND_API_KEY` / `ALERT_EMAIL_FROM` / `TURNSTILE_*`）是 `wrangler secret`，**任何 deploy 都不会删除**。
+>
+> `--keep-vars` 保护的是「曾经只存在于 Dashboard 的明文变量」：2026-11-28 有一次裸 `wrangler deploy` 就是这么把 `AUTH_ENABLED` / `SUPABASE_URL` 清空、让 `/api/health` 变 503 的。现在这些值进了配置，即使命令里漏掉 `--keep-vars` 也不会再出事；保留它只是多一层保险。
 
 #### Cloudflare 环境变量
 
