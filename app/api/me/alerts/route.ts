@@ -218,8 +218,8 @@ export async function PUT(request: NextRequest) {
         );
       }
 
-      // 数据库约束（价格 ≤ 0、代码格式、方向非法……）属于数据问题，不是服务故障
-      if (error.code === "23514" || error.code === "23503") {
+      // 数据库约束（价格 ≤ 0、代码格式、方向非法……）与 RLS 拒绝都属于数据问题，不是服务故障
+      if (error.code === "23514" || error.code === "23503" || error.code === "42501") {
         console.warn("[alerts] rpc constraint violation", {
           code: error.code,
           message,
