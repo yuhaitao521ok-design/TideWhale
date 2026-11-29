@@ -16,10 +16,13 @@ interface SiteHeaderProps {
   onPickSymbol?: (symbol: string) => void;
 }
 
+/**
+ * 「行情」悬浮菜单只保留两个真正需要快捷跳转的锚点：
+ * 个股行情（页面中部）与市场全景（页面最底部）。
+ * 全球指数 / 自选股都在首屏附近，滚动就能到，没必要再占一个条目。
+ */
 const MARKET_ITEMS = [
   { key: "chart", label: "个股行情", hint: "走势图与关键指标" },
-  { key: "indices", label: "全球指数", hint: "美股 · 亚太" },
-  { key: "watchlist", label: "自选股", hint: "分组与快速添加" },
   { key: "panorama", label: "市场全景", hint: "跨资产与板块热力" },
 ];
 
