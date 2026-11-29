@@ -1,8 +1,44 @@
-# API 契约（Phase 0）
+# API 契约
 
-本文定义 Phase 1 起要实现的 `/api/me/*`、`/api/workspaces/*`、`/api/invites/*`、`/api/share/*`
-契约。Phase 0 只写文档与 schema，不新增路由；现有 `/api/quotes`、`/api/chart`、`/api/news`
-等保持不变。
+本文定义 `/api/*` 的契约。**注意区分"设计稿"与"已实现"**——第 0 节列出了当前未实现的端点，
+不要照着它们写客户端。
+
+---
+
+## 0. 现状速查（写客户端前必看）
+
+已实现并稳定使用的接口：
+
+```
+公共行情   GET /api/quotes  /api/chart  /api/news  /api/indices  /api/markets
+           GET /api/earnings/*  /api/institutions/*  /api/fear-greed  /api/search
+账号       GET/PATCH /api/me/settings            （图表设置分区）
+           GET/PUT  /api/me/watchlist            （Personal 默认列表）
+           GET/PUT  /api/me/notification-preferences
+           POST /api/unsubscribe                 （token 鉴权，无 session）
+团队       GET /api/me/workspaces
+           GET/POST/PATCH/DELETE /api/workspaces/[id]/team|members|invites
+           POST /api/invites/[token]/accept
+分享       /api/share/*（创建 / 读取 / 撤销）
+内部       GET /api/internal/quotes              （X-Internal-Token）
+后台       /api/admin/overview  roles  users  users/ban
+系统       GET /api/health   GET /api/auth/session
+```
+
+**尚未实现（下面章节里带 ⛔ 的表格）**：
+
+| 端点 | 现状 / 替代方案 | 备注 |
+| --- | --- | --- |
+| `GET /api/me`、`PATCH /api/me` | 没有独立路由；`displayName`/`locale` 等可直接读 `/api/auth/session` 与 `profiles` 表 | 需要改昵称/头像时再实现 |
+| `GET /api/me/export` | 未实现。导出能力目前只有 Supabase 侧备份（`backup-supabase.yml`） | 面向 GDPR 时优先做 |
+| `DELETE /api/me` | 未实现（删账号目前只能用 Supabase 后台或 service role 脚本） | 同上 |
+| `PUT /api/me/settings`（全量替换） | 未实现；用 `PATCH` 按 section 合并 | 有意不做，减少覆盖冲突 |
+| `GET/POST /api/workspaces`、`GET/PATCH/DELETE /api/workspaces/:id` | 未实现；工作区由 `GET /api/me/workspaces` 返回，创建/改名暂无入口 | 多人协作才需要 |
+| 自选股多列表 / 分组 CRUD / 原子重排 | 未实现；只有 Personal 默认列表（`PUT /api/me/watchlist` 原子替换） | 与工作区分组功能重叠，需先定产品 |
+| `POST /api/internal/alerts/evaluate` | 未实现；jobs Worker 直接调 `evaluate_price_alerts` RPC | 不需要HTTP 中转 |
+
+维护约定：**实现了就把对应行从这张表删掉**，并在下方章节写上"已实现"与验证方式；
+不要长期保留"计划中"却不排期的条目。
 
 ---
 
@@ -75,7 +111,7 @@ Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
 | GET | `/api/me/export` | ZIP/JSON 导出（异步任务，返回下载 URL） |
 | DELETE | `/api/me` | 删除账号；需二次确认 + 重新验证 |
 
-> 状态（2026-11-29）：上表中的 `GET/PATCH/DELETE /api/me` 与 `/api/me/export` 尚未实现；目前落地的是 `GET/PATCH /api/me/settings`（见下）与通知偏好接口。
+> ⛔ **未实现**：`GET/PATCH/DELETE /api/me`、`GET /api/me/export` —— 现状与替代方案见 [§0 现状速查](#0-现状速查写客户端前必看)。已落地的是 `GET/PATCH /api/me/settings`（见下）与通知偏好接口。
 
 `settings.data` 建议结构（与现有 localStorage 对齐）：
 
@@ -89,7 +125,7 @@ Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
 
 #### 已实现（Phase 1c）：`GET` / `PATCH /api/me/settings`
 
-Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实现：
+Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）**有意不做**（`PATCH` 按 section 合并能减少覆盖冲突，见 §0）：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -132,7 +168,7 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 | DELETE | `/api/workspaces/:id/invites/:inviteId` | admin | 撤销 |
 | POST | `/api/invites/:token/accept` | 登录 | RPC `accept_workspace_invite`（先校验邮箱） |
 
-> 状态（2026-11-29）：上表中的 `GET/POST /api/workspaces`、`GET/PATCH/DELETE /api/workspaces/:id` 尚未实现；已落地的是 `GET /api/me/workspaces` 与 `/api/workspaces/[id]/team|members|invites`（见下）。
+> ⛔ **未实现**：`GET/POST /api/workspaces`、`GET/PATCH/DELETE /api/workspaces/:id` —— 见 [§0 现状速查](#0-现状速查写客户端前必看)。已落地的是 `GET /api/me/workspaces` 与 `/api/workspaces/[id]/team|members|invites`（见下）。
 
 邀请规则：
 
@@ -226,7 +262,7 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 
 ### 5.1 已实现（Phase 1b）：`/api/me/watchlist`
 
-Phase 1b 只落地了「当前用户 Personal Workspace 的默认列表」这一最小闭环：上表的多列表 / 分组 CRUD / 原子重排接口**尚未实现**（排到 Phase 3 的团队与分享之前），实际可用的是：
+Phase 1b 只落地了「当前用户 Personal Workspace 的默认列表」这一最小闭环：多列表 / 分组 CRUD / 原子重排接口 **⛔ 未实现**（见 [§0 现状速查](#0-现状速查写客户端前必看)；与工作区分组功能重叠，需先定产品再排期），实际可用的是：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -443,8 +479,8 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 
 - `INTERNAL_API_TOKEN` 未配置时返回 404 `internal_disabled`（接口默认不存在）；令牌不匹配返回 401 `unauthorized`。
 - 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
-- `POST /api/internal/alerts/evaluate` 仍待实现（当前 worker 直接调 RPC，暂不需要）。
-- jobs Worker 见 `workers/alerts/`：Cron 每分钟调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`。
+- `POST /api/internal/alerts/evaluate` **⛔ 未实现**（当前 worker 直接调 RPC，不需要 HTTP 中转；见 [§0 现状速查](#0-现状速查写客户端前必看)）。
+- jobs Worker 见 `workers/alerts/`：Cron **每 5 分钟**，且仅在美国交易时段（`ALERT_MARKET_HOURS=regular`，09:30–16:00 ET）调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`；闭市时段只写一条 `skipped` 心跳。
 - 触发后 worker 查 `profiles` 邮箱，按 `channels` 用 Resend 发信（`List-Unsubscribe` 指向 `/unsubscribe?token=`）；结果记 `job_runs.detail.emails`，失败不重试。
 
 #### 已实现（Phase 2）：健康检查
