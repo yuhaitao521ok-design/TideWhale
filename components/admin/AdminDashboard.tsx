@@ -8,6 +8,7 @@ import AdminAppearance from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
 import { useI18n } from "@/lib/i18n";
 import { ADMIN_ACCENT_FOLLOW, adminAccentAttribute, readAdminAccent, type AdminAccentChoice } from "@/lib/admin-appearance";
+import { roleLabelKey } from "@/lib/platform-roles";
 import type { AdminOverview } from "@/lib/admin-data";
 
 function formatTime(value: string | null): string {
@@ -32,15 +33,6 @@ function StatusPill({ ok, label }: { ok: boolean | null; label: string }) {
       {label}
     </span>
   );
-}
-
-function roleLabel(role: string, t: (key: string) => string): string {
-  if (role === "super_admin") return t("超级管理员");
-  if (role === "admin") return t("管理员");
-  if (role === "vip1") return t("VIP 1");
-  if (role === "vip2") return t("VIP 2");
-  if (role === "vip3") return t("VIP 3");
-  return t("普通用户");
 }
 
 /** Shown for signed-out visitors and non-admin accounts (no data is fetched). */
@@ -135,7 +127,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
             <span className="truncate">{viewer.email}</span>
             <span className="rounded bg-muted px-1 text-[9.5px]">
-              {roleLabel(viewer.role, t)}
+              {t(roleLabelKey(viewer.role))}
             </span>
             {!viewer.canManage && (
               <span className="rounded bg-muted px-1 text-[9.5px]">{t("只读模式")}</span>

@@ -108,29 +108,55 @@ Everything under `scripts/` must run on Windows, macOS and Linux (this repo is d
 
 ## Workflow (mandatory)
 
-**Every change must have both an issue and a pull request record.** Never push code without them.
+**Never push directly to `main`; every change goes through a branch + PR.** Small doc/code changes do not
+require an issue first — open one only when the work needs discussion, spans multiple PRs, or is a
+bug report worth tracking.
 
-1. Open an issue first (title prefix `bug(...)` / `feat(...)` / `docs(...)`), describing problem and acceptance criteria.
-2. Branch from `main` as `cline/<short-description>`.
-3. Run the local gates before opening the PR: `npm run typecheck`, `npm test`, `npm run check:i18n`; add `npm run build` (or `npm run build:cf` when touching Cloudflare/OpenNext config) when UI or build output changes.
-4. Open a PR whose body lists the change and the verification evidence, and link the issue with `Closes #N`.
-5. **Merge it yourself once the PR is up and the local gates pass**: `gh pr merge <n> --merge --delete-branch` (repo uses merge commits). Do not leave a finished task sitting on an open PR.
-6. After merge the branch is deleted automatically; Cloudflare / Vercel build and deploy `main`.
-7. Finish by `git pull` and confirming `HEAD == origin/main` with a clean worktree.
+1. Branch from up-to-date `main`: `feat/<short>`, `fix/<short>`, `chore/<short>` or `docs/<short>`
+   (`cline/<short>` also works — older agents used it).
+2. Run the local gates before opening the PR: `npm run typecheck`, `npm test`, `npm run check:i18n`;
+   add `npm run build` when app routes, metadata or UI output change.
+3. Open the PR with the change + verification evidence in the body (`gh pr create --body-file` is the
+   reliable way on Windows — inline backticks get eaten by PowerShell).
+4. Wait for the **CI check** (`.github/workflows/ci.yml`, ~30s) to go green, then merge it yourself:
+   `gh pr merge <n> --squash --delete-branch` (this repo squash-merges).
+   The `Workers Builds` check failing on a **PR** is cosmetic and must not block the merge — see
+   "Deploy" below.
+5. After merge: `git fetch --prune origin && git checkout main && git pull --ff-only`, then run the
+   cleanup checklist in `docs/operations/git-hygiene.md` (branches, stash, `refs/agents/*`,
+   `refs/cline/*` checkpoint refs, `git gc`).
 
 **Hand the merge back to the human only when:**
 
 - the request or design is ambiguous, or involves a trade-off that needs a decision;
 - the change is destructive (dropping/rewriting data, changing public APIs, touching CI/CD secrets);
-- the fix needs platform-side action (Cloudflare Dashboard build commands, Vercel settings, DNS, secrets, billing);
+- the fix needs platform-side action (Cloudflare Dashboard build commands, DNS, secrets, billing);
 - local gates keep failing after a genuine fix attempt.
 
-Everything else: issue → branch → PR with evidence → self-merge.
+## Deploy (Cloudflare Workers)
+
+- Build command in Workers Builds: `npm run build:cf` (plain `npm run build` only produces `.next`).
+- Deploy command: `npx wrangler deploy --keep-vars`.
+- **Never run a bare `npx wrangler deploy` for production.** It clears the plain-text variables that
+  used to live only in the Dashboard (that is how `/api/health` started returning 503 once). Non-secret
+  vars now live in `wrangler.jsonc` → `vars`, so any deploy carries them; `wrangler secret` values are
+  never removed by a deploy. See the "运行时变量" note in README.
+- **PR preview builds fail on purpose-ish**: Cloudflare runs the default preview command
+  (`npx wrangler versions upload`) against a preview Worker whose name (`data-insider-<branch>`) does not
+  match `wrangler.jsonc`, so the last 5 seconds of the build fail. Production (`main`) builds and
+  auto-deploys fine. Use the staging Worker (`npm run deploy:staging`) when you need to see a PR live.
+- The alerts Worker (`workers/alerts/`) is deployed separately with `npm run deploy:alerts`, runs on a
+  5-minute cron and only pulls quotes during US trading hours (`ALERT_MARKET_HOURS`).
+- After any deploy, verify: `curl -s https://offlineinvest.com/api/health` → `status: ok`, and
+  `npx wrangler versions view <id> --name data-insider` → 7 secrets + 7 environment variables.
 
 ## Repo-specific notes
 
 - LLM keys are optional. The app must stay fully usable without them; AI features degrade gracefully.
   Providers are configured through `LLM_PROVIDER` / `LLM_MODEL` / `LLM_BASE_URL` (insight) and `QUOTE_LLM_PROVIDER` / `QUOTE_LLM_MODEL` / `QUOTE_LLM_BASE_URL` (quote fallback).
   `LLM_API_KEY` works for every provider; provider-specific keys are `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY` / `CUSTOM_LLM_API_KEY`. There is no `PERPLEXITY_MODEL` variable; use `LLM_MODEL` (see `lib/llm.ts`).
-- `README.md` is the source of truth for the product behavior and environment variable contract.
+- `README.md` is the source of truth for product behavior and the environment-variable contract.
+- **Docs map**: start from `docs/README.md` — it says which doc to read when (contract / runbook /
+  history) and the maintenance rules (single source of truth, no copies of workflow files, keep
+  histories in `lessons-learned.md` instead of bloating README).
 - Validation signals: `npm test` (unit tests in `tests/`), `npm run typecheck`, `npm run build`, `npm run check:i18n`.

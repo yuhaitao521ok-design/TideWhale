@@ -687,7 +687,7 @@ sudo apt install -y postgresql-client-17
 
 - 症状：push 被拒：`refusing to allow a GitHub App to create or update workflow ... without workflows permission`。
 - 原因：自动化账号没有 `workflows` 权限。
-- 现状：`.github/workflows/backup-supabase.yml` 已在仓库中，源码副本在 `docs/operations/backup-supabase.workflow.yml`；后续若要修改 workflow，仍可能需要在 GitHub 网页手动编辑。
+- 现状：`.github/workflows/backup-supabase.yml` 已是仓库内的**唯一权威版本**（早年放 `docs/` 的副本已删除，避免两份 drift）；修改它需要 token 具备 `workflow` scope。
 
 ### Worker 互调 404
 
@@ -801,5 +801,5 @@ sudo apt install -y postgresql-client-17
 | `docs/architecture/persistence-auth.md` | 架构 RFC |
 | `docs/architecture/api-contract.md` | API 契约 |
 | `docs/operations/supabase-setup.md` | 配置手册 |
-| `docs/operations/backup-supabase.workflow.yml` | 备份 workflow 源文件 |
+| `.github/workflows/backup-supabase.yml` | 备份 workflow（权威版本，唯一一份） |
 | `docs/operations/supabase-field-notes.md` | 本文 |
