@@ -81,45 +81,11 @@ import {
   type IntervalKey,
   type RangeKey,
 } from "@/lib/types";
+import { libraryCacheKey, readLibraryCache, snapshotsCacheKey, writeLibraryCache, writeSnapshotsCache } from "@/lib/backtest-storage";
 
 const SYMBOL_RE = /^[A-Z0-9.^=-]{1,12}$/;
 
 const CAPITALS = [1_000, 10_000, 100_000];
-
-/** Per-user caches for the Phase 1c backtest sync. */
-function libraryCacheKey(userId: string): string {
-  return `data-insider:user:${userId}:backtest-library:v2`;
-}
-
-function snapshotsCacheKey(userId: string): string {
-  return `data-insider:user:${userId}:backtest-snapshots:v1`;
-}
-
-function readLibraryCache(userId: string): BacktestLibrary | null {
-  try {
-    const raw = window.localStorage.getItem(libraryCacheKey(userId));
-    if (!raw) return null;
-    return sanitizeLibrary(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-function writeLibraryCache(userId: string, library: BacktestLibrary): void {
-  try {
-    window.localStorage.setItem(libraryCacheKey(userId), JSON.stringify(library));
-  } catch {
-    // 忽略写入失败
-  }
-}
-
-function writeSnapshotsCache(userId: string, snapshots: BacktestSnapshot[]): void {
-  try {
-    window.localStorage.setItem(snapshotsCacheKey(userId), serializeSnapshotsCache(snapshots));
-  } catch {
-    // 忽略写入失败
-  }
-}
 
 export default function BacktestDashboard() {
   const { t } = useI18n();

@@ -26,6 +26,7 @@ import {
   formatPercent,
   formatPrice,
 } from "@/lib/format";
+import { buildLine, formatTick, numericValues } from "@/lib/chart";
 
 /** 主图上的提醒线（价格提醒） */
 export interface ChartAlertLine {
@@ -143,37 +144,6 @@ interface Geometry {
   extendedPoints: boolean[];
 }
 
-const formatTick = (value: number): string =>
-  value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-/** 把可能包含 null 的数值序列转成折线路径（null 处断开） */
-function buildLine(
-  values: (number | null)[],
-  xFor: (index: number) => number,
-  yFor: (value: number) => number,
-): { path: string; points: { x: number; y: number }[] } {
-  const points: { x: number; y: number }[] = [];
-  let path = "";
-  let drawing = false;
-
-  values.forEach((value, index) => {
-    if (value === null || !Number.isFinite(value)) {
-      drawing = false;
-      return;
-    }
-    const x = xFor(index);
-    const y = yFor(value);
-    points.push({ x, y });
-    path += `${drawing ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)} `;
-    drawing = true;
-  });
-
-  return { path: path.trim(), points };
-}
-
-function numericValues(values: (number | null)[]): number[] {
-  return values.filter((value): value is number => value !== null && Number.isFinite(value));
-}
 
 export default function PriceChart({
   points: allPoints,
