@@ -31,7 +31,10 @@ function walk(dir, files = []) {
 
 /** 从 lib/i18n.ts 里解析出两本词典的 key */
 function readDictionaryKeys() {
-  const source = readFileSync(join(ROOT, "lib/i18n.ts"), "utf8");
+  // 词典分布在两个文件：UI 词条已拆到 lib/i18n-messages.ts
+  const source = ["lib/i18n.ts", "lib/i18n-messages.ts"]
+    .map((file) => readFileSync(join(ROOT, file), "utf8"))
+    .join("\n");
   const keys = new Set();
   for (const match of source.matchAll(/^\s{2}"([^"]+)":/gm)) {
     keys.add(match[1]);
