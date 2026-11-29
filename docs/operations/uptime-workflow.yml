@@ -1,8 +1,13 @@
-# uptime 监控模板
+# uptime 监控模板（**通常不需要启用**）
+#
+# ⚠️ 2026-11 更新：`workers/alerts` 已内置健康巡检（每 10 分钟打一次 `/api/health`，
+#    不健康就发邮件给 ADMIN_ALERT_EMAIL，冷却 60 分钟），覆盖了这个模板的功能。
+#    只有当你想要**短信 / Slack / 第三方渠道**告警，或者想把 uptime 记录放在 GitHub
+#    而不是 Cloudflare 时，才按下面步骤启用。
 #
 # 为什么放在 docs/ 而不是 .github/workflows/：
-#   推送 workflow 文件需要 GitHub token 具备 `workflow` scope，本机 gh 的 token
-#   没有该 scope（`refusing to allow an OAuth App to create or update workflow`）。
+#   推送 workflow 文件需要 GitHub token 具备 `workflow` scope（现在的 token 已有，
+#   但默认不启用，避免多一条会发邮件告警的定时任务）。
 #
 # 启用方式（任选其一）：
 #   A. 网页：GitHub → Add file → Create new file → 路径填 `.github/workflows/uptime.yml`

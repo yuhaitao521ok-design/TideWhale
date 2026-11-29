@@ -249,8 +249,6 @@ export default function Dashboard() {
   /** 分组「⋯」菜单的锚点 */
   const [menuAnchor, setMenuAnchor] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null);
   const [groupMenu, setGroupMenu] = useState<string | null>(null);
-  /** 顶部导航下拉（当前只用于「行情」） */
-  const [navMenu, setNavMenu] = useState<"market" | null>(null);
   /** 专注模式：图表铺满视口 */
   const [focusMode, setFocusMode] = useState(false);
   /** 手机端自选股：横向滑动 / 竖向列表 */

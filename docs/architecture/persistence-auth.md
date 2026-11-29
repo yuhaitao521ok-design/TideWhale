@@ -231,7 +231,7 @@ Cloudflare Cron（每分钟）
 ### Free 必须补的三件事
 
 1. **Resend SMTP**：内置 SMTP 只发组织成员、约 2 封/小时；配 Resend 后 30 封/小时起，可调。
-2. **备份**：Free 没有自动备份。仓库提供 `docs/operations/backup-supabase.workflow.yml`（需复制到 `.github/workflows/`），每天 `pg_dump` → `age` 加密 → R2。
+2. **备份**：Free 没有自动备份。仓库里已有 `.github/workflows/backup-supabase.yml`（每天 `pg_dump` → `age` 加密 → R2），启用步骤见该文件顶部注释与 `docs/operations/supabase-field-notes.md`。
 3. **暂停预案**：Free 项目约 7 天低活跃会暂停；1 年内可在 Dashboard Resume。提醒 Cron 会保持活跃，但不能当作 SLA；加 `/api/health` 告警。
 
 ### Pro 买的是什么

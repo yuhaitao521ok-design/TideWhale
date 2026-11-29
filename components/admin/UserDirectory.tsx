@@ -4,21 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { AdminUser } from "@/lib/admin-users";
 import { useI18n } from "@/lib/i18n";
+import { roleLabelKey } from "@/lib/platform-roles";
 
 interface UsersPage {
   users: AdminUser[];
   total: number | null;
   page: number;
   pageSize: number;
-}
-
-function roleLabel(role: string, t: (key: string) => string): string {
-  if (role === "super_admin") return t("超级管理员");
-  if (role === "admin") return t("管理员");
-  if (role === "vip1") return t("VIP 1");
-  if (role === "vip2") return t("VIP 2");
-  if (role === "vip3") return t("VIP 3");
-  return t("普通用户");
 }
 
 /**
@@ -210,7 +202,7 @@ export default function UserDirectory({
                   )}
                   {user.role !== "user" && (
                     <span className="rounded bg-muted px-1 text-[9px] text-muted-foreground">
-                      {roleLabel(user.role, t)}
+                      {t(roleLabelKey(user.role))}
                     </span>
                   )}
                   {user.banned && (
@@ -293,7 +285,7 @@ export default function UserDirectory({
                 </>
               ) : (
                 <span className="shrink-0 text-[10.5px] text-muted-foreground">
-                  {roleLabel(user.role, t)}
+                  {t(roleLabelKey(user.role))}
                 </span>
               )}
             </li>

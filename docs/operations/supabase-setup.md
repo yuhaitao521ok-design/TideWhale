@@ -365,10 +365,8 @@ age-keygen -o age-key.txt
 
 ### 6.5 workflow 文件
 
-`.github/workflows/backup-supabase.yml` **已经在仓库中**，无需手动复制；
-`docs/operations/backup-supabase.workflow.yml` 保留为源文件副本。
-历史上因为自动化账号没有 `workflows` 权限曾需要手工添加，现已完成；
-后续若要修改该 workflow，仍可能需要在 GitHub 网页手动编辑。
+`.github/workflows/backup-supabase.yml` **已经在仓库中**，是唯一权威版本（早年放在 `docs/` 的副本已删除，避免两份 drift）。
+修改它需要 token 具备 `workflow` scope；没有的话可以在 GitHub 网页上直接编辑并提交。
 
 ### 6.6 跑一次
 
