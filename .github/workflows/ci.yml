@@ -32,13 +32,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # 三道闸门：类型 / i18n 覆盖率 / 单元测试。
+      # 四道闸门：类型 / i18n 覆盖率 / 文档链接 / 单元测试。
       # 都不需要 Supabase / Resend 等密钥，测试里用的是 fetch stub。
       - name: Typecheck
         run: npm run typecheck
 
       - name: i18n coverage
         run: npm run check:i18n
+
+      - name: Doc links
+        run: npm run check:links
 
       - name: Unit tests
         run: npm test
