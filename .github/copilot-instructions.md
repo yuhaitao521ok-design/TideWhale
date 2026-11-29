@@ -2,7 +2,7 @@
 
 ## Project overview
 
-This repository is a Next.js 15 stock market dashboard for US equities. Market data comes from upstream providers and is normalized for the client. The app works anonymously with `localStorage`, and when `AUTH_ENABLED=1` it uses Supabase Auth/Postgres for user-generated data (watchlists, settings, alerts, research pool, backtests, shares, workspaces).
+This repository is a Next.js 16 (App Router) stock market dashboard for US equities. Market data comes from upstream providers and is normalized for the client. The app works anonymously with `localStorage`, and when `AUTH_ENABLED=1` it uses Supabase Auth/Postgres for user-generated data (watchlists, settings, alerts, research pool, backtests, shares, workspaces).
 
 The important architecture is:
 
