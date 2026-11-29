@@ -194,12 +194,15 @@ git ls-remote --heads origin   # 期望只有 refs/heads/main
   - 封禁走 **Supabase Auth admin API**（`ban_duration`），刷新令牌立即失效；`account_bans` 记录原因与操作人
   - 管理员只能看列表，没有下拉与按钮（服务端同样拦截）
 - **最近记录**：审计日志、分享链接（浏览数 / 状态）、Cron 任务、注册用户
-- **后台外观**：头部右侧是一个外观控件，三块互相独立
-  - **按钮色**（强调色）：跟随站点 / 靛蓝 / 蔚蓝 / 翠绿 / 玫红 / 琥珀 / 石板灰 → 后台根节点的 `data-admin-accent`
-  - **页面底色**：跟随站点 / 冷雾 / 暖砂 / 石墨 / 深海 → 后台根节点的 `data-admin-surface`，覆盖 `--background` / `--card` / `--popover` / `--muted` / `--border` / `--border-strong` / `--overlay` / `--hover`（亮色 + 暗色各一套）
-  - 两层 CSS 变量都写在 `app/globals.css`，**只作用于 `/admin`，不影响主站**；底色另有一层 `fixed inset-0 -z-10 bg-background` 铺满视口，否则只有内层容器变色、页面仍是默认白底
-  - 偏好存在 `localStorage`：`data-insider:admin-accent` / `data-insider:admin-surface`；非法值自动回落到「跟随站点」
-  - 亮暗开关复用全站 `data-insider:theme`，与主站共用同一个偏好
+- **后台外观**：头部右侧「外观」按钮展开面板，**三个色槽各自独立**
+  - **页面**：页面底色（最底层整页背景）—— 16 个内置色（浅色 8 + 深色 8）
+  - **卡片**：框里面的颜色（卡片 / 弹层 / 弱化块）—— 16 个内置色
+  - **按钮**：按钮色（主按钮、链接、聚焦环）—— 16 个高饱和色
+  - 每行末尾还有取色器，可以挑**任意** hex；另有 **10 套预设方案**（午夜蓝 / 森林 / 赛博 / 落日 / 奶油 / 樱花 / 海盐 / 紫罗兰 / 沙漠 / 极简）和 **随机配色**（按同类 / 互补 / 三分关系生成，自动调剂对比度）
+  - 实现：`lib/admin-appearance.ts` 的 `buildAdminThemeVars()` 把三个色槽算成 `--background` / `--card` / `--popover` / `--muted` / `--border` / `--border-strong` / `--overlay` / `--hover` / `--accent*` / `--foreground` / `--muted-foreground`，**内联在后台根节点**上，主站不受影响
+  - 文字色按 WCAG 相对亮度自动选择（≥ 4.4:1），页面与卡片明暗相反时会把页面底往卡片方向微调，避免出现读不清的组合
+  - 底色另有一层 `fixed inset-0 -z-10` 铺满视口，否则只有内层容器变色、页面边缘仍是默认底
+  - 偏好存在 `localStorage` 的 `data-insider:admin-palette:v1`（整套三个色值，缺一即回落到「跟随站点」）；亮暗开关仍复用全站 `data-insider:theme`
 
 鉴权在服务端完成：未登录 → 提示登录；无控制台权限 → 提示无权限（**不加载任何数据**）；`/api/admin/overview` 与 `/api/admin/roles` 各自校验（401 / 403）。页面 `noindex`。
 

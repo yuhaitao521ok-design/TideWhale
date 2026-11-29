@@ -8,14 +8,10 @@ import AdminAppearance from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
 import { useI18n } from "@/lib/i18n";
 import {
-  ADMIN_ACCENT_FOLLOW,
-  ADMIN_SURFACE_FOLLOW,
-  adminAccentAttribute,
-  adminSurfaceAttribute,
-  readAdminAccent,
-  readAdminSurface,
-  type AdminAccentChoice,
-  type AdminSurfaceChoice,
+  buildAdminThemeVars,
+  readAdminPalette,
+  type AdminPalette,
+  type AdminTheme,
 } from "@/lib/admin-appearance";
 import { roleLabelKey } from "@/lib/platform-roles";
 import type { AdminOverview } from "@/lib/admin-data";
@@ -103,15 +99,26 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
   const { t } = useI18n();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [accent, setAccent] = useState<AdminAccentChoice>(ADMIN_ACCENT_FOLLOW);
-  const [surface, setSurface] = useState<AdminSurfaceChoice>(ADMIN_SURFACE_FOLLOW);
+  const [palette, setPalette] = useState<AdminPalette | null>(null);
+  const [theme, setTheme] = useState<AdminTheme>("light");
 
-  // 首帧用「跟随站点」保证与 SSR 输出一致，挂载后再读本地偏好
+  // 首帧不输出配色（与 SSR 一致），挂载后再读本地偏好与当前明暗
   useEffect(() => {
-    const storage = typeof window === "undefined" ? null : window.localStorage;
-    setAccent(readAdminAccent(storage));
-    setSurface(readAdminSurface(storage));
+    setPalette(readAdminPalette(typeof window === "undefined" ? null : window.localStorage));
   }, []);
+
+  // 明暗可能由 ThemeToggle 切换：观察 <html class="dark"> 同步本地状态，
+  // 供「首次选色时以站点配色为底」使用
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setTheme(root.classList.contains("dark") ? "dark" : "light");
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  const themeVars = palette ? buildAdminThemeVars(palette) : undefined;
 
   function refresh() {
     setRefreshing(true);
@@ -124,12 +131,11 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
   return (
     <div
-      data-admin-accent={adminAccentAttribute(accent)}
-      data-admin-surface={adminSurfaceAttribute(surface)}
+      style={themeVars}
       className="relative mx-auto w-full max-w-[1200px] px-4 py-6"
     >
-      {/* 底色铺满视口：CSS 变量覆盖在根节点上，整页背景才会跟着变 */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-background" />
+      {/* 底色铺满视口：CSS 变量挂在根节点上，整页背景才会跟着变 */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: "var(--background)" }} />
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -150,12 +156,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AdminAppearance
-            accent={accent}
-            surface={surface}
-            onAccentChange={setAccent}
-            onSurfaceChange={setSurface}
-          />
+          <AdminAppearance palette={palette} theme={theme} onChange={setPalette} />
           <Link
             href="/"
             className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
