@@ -2,28 +2,30 @@
 
 ## Project overview
 
-This repository is a Next.js 15 stock market dashboard for US equities. The app is intentionally simple: it fetches market quotes and charts from upstream providers, normalizes them, and renders a client dashboard without a database or server-side persistence layer.
+This repository is a Next.js 15 stock market dashboard for US equities. Market data comes from upstream providers and is normalized for the client. The app works anonymously with `localStorage`, and when `AUTH_ENABLED=1` it uses Supabase Auth/Postgres for user-generated data (watchlists, settings, alerts, research pool, backtests, shares, workspaces).
 
 The important architecture is:
 
 - `app/` contains the Next.js App Router entry points and API routes.
-  - `app/page.tsx` is the entry page that renders the dashboard.
-  - `app/api/*/route.ts` contains all server endpoints: quotes, chart, search, config, and insight.
+  - `app/page.tsx` is the entry page that renders the dashboard; `news/`, `earnings/`, `research/`, `backtest/`, `institutions/`, `team/`, `admin/` are the other pages.
+  - `app/api/*/route.ts` contains public market endpoints (`quotes`, `chart`, `news`, `indices`, ...), auth endpoints, `/api/me/*` personal-data endpoints, `/api/workspaces/*` team endpoints, and internal/jobs endpoints.
 - `components/` contains the client-side UI and polling logic.
   - `Dashboard.tsx` owns watchlist state, auto-refresh, chart selection, and the main rendering flow.
   - `PriceChart.tsx`, `Sparkline.tsx`, `SearchBox.tsx`, and `InsightPanel.tsx` are presentational pieces.
 - `lib/` contains domain and data-source logic.
   - `lib/market.ts` is the orchestration layer for the actual fallback strategy.
-  - `lib/yahoo.ts`, `lib/nasdaq.ts`, and `lib/perplexity.ts` are provider-specific adapters.
+  - `lib/yahoo.ts`, `lib/nasdaq.ts`, and `lib/sina.ts` are market-data adapters; `lib/llm.ts` and `lib/ai.ts` handle optional LLM insight/quote fallback.
   - `lib/cache.ts` implements the in-memory stale-while-revalidate cache.
   - `lib/types.ts` centralizes `RangeKey`, symbol validation, and shared market types.
   - `lib/http.ts` provides common API error handling and request parsing.
+  - `lib/auth/`, `lib/*-cloud.ts` and `supabase/migrations/` implement the optional Supabase persistence layer.
+- `workers/alerts/` is a separate Cloudflare Worker (Cron every 5 minutes) that evaluates price alerts server-side and sends email; it is deployed independently with `npm run deploy:alerts`.
 
 The data-source strategy is the main product behavior:
 
 1. Prefer Yahoo Finance for quotes and intraday charts.
-2. Fall back to Nasdaq when Yahoo is rate-limited or unavailable.
-3. Use Perplexity only as a last-resort quote or insight provider when the API key is configured.
+2. Fall back to Nasdaq when Yahoo is rate-limited or unavailable; Sina covers some indices/market panels.
+3. Optionally use an LLM as the last-resort quote provider (`QUOTE_LLM_*`, default `deepseek`) or for AI insight (`LLM_*`, default `perplexity`); all providers are OpenAI-compatible via `lib/llm.ts`.
 4. Preserve the current provider label in API responses (`X-Data-Source` and `provider` fields) so the UI can accurately show data provenance.
 
 ## Internationalization (mandatory for every feature)
@@ -92,7 +94,7 @@ Everything under `scripts/` must run on Windows, macOS and Linux (this repo is d
 - Keep API endpoints and shared types aligned with `lib/types.ts`. New ranges must be added to `RANGE_KEYS` and `RANGE_CONFIG`, and UI code should consume those shared values instead of inventing local range definitions.
 - Keep the upstream fallback chain consistent: whenever a market provider fails, prefer the existing ordered behavior in `lib/market.ts` rather than adding a parallel source ad hoc.
 - This repo uses a process-local in-memory cache (`lib/cache.ts`) for a performance optimization. Changes should preserve stale-while-revalidate semantics rather than replacing the cache behavior with a different mechanism.
-- The app intentionally runs without a database and without persistent server state. If work requires persistence, prefer browser/localStorage patterns already used by the dashboard rather than adding a backend datastore.
+- Anonymous mode still runs without a database and uses browser/localStorage. When `AUTH_ENABLED=1`, user-generated data is persisted through `/api/me/*` + Supabase/RLS (`supabase/migrations/`); do not add a separate backend datastore. Market data remains cache-only and is never stored in Postgres.
 - Node runtime is required for API handlers; keep `runtime = "nodejs"` and avoid Edge Runtime assumptions unless the repo explicitly changes.
 - For chart/quote endpoints, preserve the existing provider metadata (`provider`, `stale`, `cached`, `X-Data-Source`) so the frontend can correctly show freshness and source labels.
 
@@ -100,7 +102,7 @@ Everything under `scripts/` must run on Windows, macOS and Linux (this repo is d
 
 - Prefer single-file, focused edits in the existing module layout instead of introducing new architectural layers.
 - When changing data-source logic, verify both the fallback path and the request error path; this app is sensitive to rate limiting and upstream outages.
-- Keep the stock feature behavior aligned with README expectations: Yahoo first, Nasdaq fallback, optional AI insight (Perplexity / DeepSeek / any OpenAI-compatible provider).
+- Keep the stock feature behavior aligned with README expectations: Yahoo first, Nasdaq fallback (plus Sina for some indices), optional LLM quote fallback (`QUOTE_LLM_*`, default DeepSeek) and optional AI insight (`LLM_*`, default Perplexity, or any OpenAI-compatible provider).
 - If a new route is added, keep the file under `app/api/` and reuse `jsonError()` / `errorStatus()` from `lib/http.ts` instead of custom ad hoc error responses.
 - Stay consistent with the naming and semantics already in `lib/types.ts` for `RangeKey`, `Quote`, `ChartResponse`, and `InsightResponse`.
 
@@ -128,7 +130,7 @@ Everything else: issue → branch → PR with evidence → self-merge.
 ## Repo-specific notes
 
 - LLM keys are optional. The app must stay fully usable without them; AI features degrade gracefully.
-  Providers are configured through `LLM_PROVIDER` / `LLM_MODEL` / `LLM_BASE_URL` (insight) and `QUOTE_LLM_*` (quote fallback),
-  with legacy `PERPLEXITY_API_KEY` / `PERPLEXITY_MODEL` still honored (see `lib/llm.ts`).
+  Providers are configured through `LLM_PROVIDER` / `LLM_MODEL` / `LLM_BASE_URL` (insight) and `QUOTE_LLM_PROVIDER` / `QUOTE_LLM_MODEL` / `QUOTE_LLM_BASE_URL` (quote fallback).
+  `LLM_API_KEY` works for every provider; provider-specific keys are `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY` / `CUSTOM_LLM_API_KEY`. There is no `PERPLEXITY_MODEL` variable; use `LLM_MODEL` (see `lib/llm.ts`).
 - `README.md` is the source of truth for the product behavior and environment variable contract.
 - Validation signals: `npm test` (unit tests in `tests/`), `npm run typecheck`, `npm run build`, `npm run check:i18n`.

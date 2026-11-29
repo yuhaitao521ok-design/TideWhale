@@ -46,7 +46,7 @@ Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
 | POST | `/api/auth/login` | 邮箱密码登录，写 Cookie |
 | POST | `/api/auth/logout` | 清除会话 |
 | POST | `/api/auth/forgot` | 发送重置邮件 |
-| POST | `/api/auth/reset` | 用 token 设置新密码 |
+| POST | `/api/auth/update-password` | 用 token 设置新密码 |
 | GET | `/auth/callback` | Google OAuth / 邮件链接回调，换 session |
 | GET | `/api/auth/session` | 返回当前用户与工作区列表（前端启动用） |
 
@@ -74,6 +74,8 @@ Supabase Auth 由服务端代理，浏览器不直接持有 Supabase key。
 | PATCH | `/api/me/settings` | 合并顶层 key（推荐，减少覆盖冲突） |
 | GET | `/api/me/export` | ZIP/JSON 导出（异步任务，返回下载 URL） |
 | DELETE | `/api/me` | 删除账号；需二次确认 + 重新验证 |
+
+> 状态（2026-11-29）：上表中的 `GET/PATCH/DELETE /api/me` 与 `/api/me/export` 尚未实现；目前落地的是 `GET/PATCH /api/me/settings`（见下）与通知偏好接口。
 
 `settings.data` 建议结构（与现有 localStorage 对齐）：
 
@@ -129,6 +131,8 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）暂未实
 | GET | `/api/workspaces/:id/invites` | admin | 待接受邀请 |
 | DELETE | `/api/workspaces/:id/invites/:inviteId` | admin | 撤销 |
 | POST | `/api/invites/:token/accept` | 登录 | RPC `accept_workspace_invite`（先校验邮箱） |
+
+> 状态（2026-11-29）：上表中的 `GET/POST /api/workspaces`、`GET/PATCH/DELETE /api/workspaces/:id` 尚未实现；已落地的是 `GET /api/me/workspaces` 与 `/api/workspaces/[id]/team|members|invites`（见下）。
 
 邀请规则：
 

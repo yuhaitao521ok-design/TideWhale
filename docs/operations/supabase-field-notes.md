@@ -1,7 +1,7 @@
 # Supabase 实战笔记（TideWhale）
 
-- 更新时间：2026-11-23
-- 当前状态：**Phase 1c 完成（5/5）**：图表设置、价格提醒、回测库 / 快照、研究池、多自选列表均已按账号云同步
+- 更新时间：2026-11-29
+- 当前状态：**Phase 3 大部分完成**：Phase 1a / 1b / 1c、Phase 2 服务端提醒、团队邀请 / 角色、四类分享、审计 UI、Turnstile 与自定义域名已上线；剩余 TH / VI / JA / KO 多语言与 Web Push
 - 适用项目：Cloudflare Workers（OpenNext）+ Supabase（Tokyo / Free）
 - 重要：本文所有命令中的密码、key 都用占位符；**不要把真实值写进仓库或聊天**
 
@@ -45,7 +45,7 @@
 - 账号 A/B 自选股、分组、排序互相隔离；
 - 邮箱注册、Google 登录、邀请邮件、密码重置可用；
 - 本地 `pg_dump` 备份 + R2 自动备份均成功；
-- `npm test` 230 通过；`npm run build:cf` 通过。
+- `npm test` 346 通过；`npm run typecheck` / `npm run check:i18n` / `npm run build:cf` 通过。
 
 ---
 
@@ -78,7 +78,7 @@ profiles
 | `watchlists` | 列表元数据、`version` 乐观锁 |
 | `watchlist_groups` | 分组 |
 | `watchlist_items` | **每只股票一行**：symbol / group_id / sort_order |
-| `price_alerts` | 提醒（目前同步尚未做） |
+| `price_alerts` | 提醒（已按账号云同步，服务端 Worker 评估） |
 | `user_settings` | 图表偏好 JSONB |
 | `share_links` | 只读分享 token |
 
@@ -648,7 +648,7 @@ sudo apt install -y postgresql-client-17
 
 - 症状：push 被拒：`refusing to allow a GitHub App to create or update workflow ... without workflows permission`。
 - 原因：自动化账号没有 `workflows` 权限。
-- 解决：在 GitHub 网页手动添加/编辑 `.github/workflows/*.yml`；源码放在 `docs/operations/` 供复制。
+- 现状：`.github/workflows/backup-supabase.yml` 已在仓库中，源码副本在 `docs/operations/backup-supabase.workflow.yml`；后续若要修改 workflow，仍可能需要在 GitHub 网页手动编辑。
 
 ### Worker 互调 404
 
@@ -730,18 +730,19 @@ sudo apt install -y postgresql-client-17
 - ✅ 通知偏好 + 退订：`GET/PUT /api/me/notification-preferences`、`/unsubscribe` 确认页 + `POST /api/unsubscribe`（HMAC token，`UNSUBSCRIBE_SECRET`）；
 - ✅ Resend 邮件：worker 渲染中 / 英邮件 + `List-Unsubscribe`，结果记 `job_runs.detail.emails`；需要 `RESEND_API_KEY` / `ALERT_EMAIL_FROM` / `PUBLIC_APP_URL`；
 - ✅ `/api/health`：公开健康检查（认证状态 + Supabase 可达性），用于 Free 项目暂停 / 外部 uptime 告警；
-- ⬜ Web Push（iOS 需 PWA）+ 应用内通知设置 UI。
+- ⬜ Web Push（iOS 需 PWA）；应用内通知设置 UI 已在 Phase 3 完成。
 
 ### Phase 3
 
 - ✅ 免打扰（quiet hours）在服务端生效：`is_quiet_hours()` + `evaluate_price_alerts` 内延后判断（`20261127120000_alert_quiet_hours.sql`）；
 - ✅ 应用内通知设置 UI：价格提醒面板「通知设置」——邮件开关、免打扰时间（自动写入浏览器时区）；
 - ✅ `job_runs` 保留 7 天：`prune_job_runs()`（`20261127130000_prune_job_runs.sql`），Worker 每天 03:xx UTC 清理一次；
-- ✅ 只读分享链接：`POST/GET/DELETE /api/me/share-links` + 公开页 `/s/<token>`（`20261127140000_share_snapshot.sql`，watchlist / research_pool）；
-- 团队邀请 / 角色 / 分享链接 / 审计 UI；
-- 多语言 TH / VI / JA / KO；
-- Cloudflare 自定义域名与生产 Site URL 收尾；
-- Turnstile / WAF 限流。
+- ✅ 只读分享链接：`POST/GET/DELETE /api/me/share-links` + 公开页 `/s/<token>`（`20261127140000_share_snapshot.sql`），支持 watchlist / research_pool / backtest / report 四类快照；
+- ✅ 团队邀请 / 角色 / 审计 UI：`/team` 面板、`/api/me/workspaces`、`/api/workspaces/[id]/team|members|invites`；
+- ✅ Cloudflare 自定义域名 `offlineinvest.com` 与生产 Site URL 收尾；
+- ✅ Turnstile（登录 / 注册 / 找回密码）；WAF 限流仍待配置；
+- ⬜ 多语言 TH / VI / JA / KO；
+- ⬜ Web Push（iOS 需 PWA）。
 
 ---
 

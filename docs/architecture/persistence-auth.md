@@ -191,7 +191,7 @@ Cloudflare Cron（每分钟）
 - 快照放 R2 或 `backtest_snapshots.result`，不直接暴露原表。
 - `noindex`、限流、可撤销；分享链接默认需要显式创建。
 - 资源类型：`watchlist` / `research_pool` / `backtest` / `report`。
-  **状态（2026-11-27）**：`watchlist` / `research_pool` 已实现（快照冻结 + `/s/<token>`），`backtest` / `report` 待做。
+  **状态（2026-11-29）**：`watchlist` / `research_pool` / `backtest` / `report` 四类均已实现（快照冻结 + `/s/<token>`）；`backtest` / `report` 由客户端冻结后提交，服务端只做形状 / 大小校验，不重算。
 
 ---
 
@@ -280,7 +280,7 @@ SUPABASE_DB_URL=               # session pooler，本地迁移/备份用
 | Phase 1b | 自选股 + 分组 + 排序按账号云同步、并发串行化 | ✅ 已完成（`fe77bec` / `b6658ec`） |
 | Phase 1c | `user_settings` 图表设置、`price_alerts` 提醒、研究池、回测库 / 快照、多自选列表 UI | ✅ 已完成（5/5） |
 | Phase 2 | 服务端提醒：jobs Worker + Cron + `evaluate_price_alerts` RPC + Resend + `job_runs` 心跳 | ✅ 已完成（Web Push 可选，未做） |
-| Phase 3 | 团队邀请 / 角色、分享链接、审计 UI、TH/VI/JA/KO、Turnstile、自定义域名 | ⬜ 未开始（`create_workspace` / `accept_workspace_invite` RPC 已在 Phase 0 埋好） |
+| Phase 3 | 团队邀请 / 角色、分享链接、审计 UI、Turnstile、自定义域名 | ✅ 大部分已完成（团队邀请 / 角色、四类分享、审计 UI、Turnstile、自定义域名 `offlineinvest.com` 已上线）；⬜ 剩余 TH/VI/JA/KO 多语言与 Web Push |
 
 ---
 
