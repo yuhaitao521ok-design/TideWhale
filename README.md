@@ -703,19 +703,24 @@ SEC 8-K 口径：
 - `wrangler.jsonc`：Worker 入口 `.open-next/worker.js`、`nodejs_compat`、静态资源 `ASSETS` 绑定
 - `open-next.config.ts`：OpenNext 构建配置（当前无 ISR，默认配置即可）
 - `public/_headers`：`/_next/static/*` 与 `/fonts/*` 长缓存
-- `package.json` 脚本：`build:cf` / `preview:cf` / `deploy:cf` / `upload:cf`
+- `package.json` 脚本：`build:cf` / `preview:cf` / `deploy:cf` / `deploy:ci` / `upload:cf`
 
 #### Workers Builds 面板怎么填
 
 | 字段 | 填写 |
 | --- | --- |
 | Build command | `npm run build:cf`（必须是这个，否则 deploy 阶段必挂） |
-| Deploy command | `npx wrangler deploy --keep-vars` |
-| Preview command | `npx wrangler preview` |
+| Deploy command | `npm run deploy:ci`（生产执行 `wrangler deploy --keep-vars`） |
+| Preview command | `npm run deploy:ci`（预览分支会**跳过部署并退出 0**） |
 
 > ⚠️ Build command 必须是 `npm run build:cf`（`npm run build` 只产 `.next`）。OpenNext 产物缺失、预览 `_headers` 报错、`previews` 块缺失等排查见 [常见问题（FAQ）](#常见问题faq)。
 >
-> `--keep-vars` 让部署保留 Dashboard（Settings → Variables and Secrets）里设置的运行时变量 / 密钥：本项目的 `LLM_*` / `SUPABASE_*` 都只在 Dashboard 配，去掉这个参数时先确认它们不会被一起清掉。
+> **为什么不能把 Preview command 留成默认的 `npx wrangler versions upload`**：预览构建会往「预览 Worker」（`data-insider-<分支>`）上传，而 `wrangler.jsonc` 的 `name` 固定是 `data-insider`，于是构建成功后 deploy 阶段必定报
+> `X [ERROR] The name in your wrangler.jsonc file (data-insider) must match the name of your Worker.`
+> （2026-11-29 实测：Build 1m11s 成功，最后 5s deploying 失败，PR 上显示红叉容易误判成代码问题）。
+> `scripts/cf-deploy.mjs` 统一处理：生产分支 → `wrangler deploy --keep-vars`；预览分支 → 直接退出 0（PR 预览由常驻 staging Worker 承担，见 `npm run deploy:staging`）。确实需要预览版本时，给构建环境加 `CF_PREVIEW_DEPLOY=1`，脚本会带探测到的 Worker 名上传一个 version（不切流量）。
+>
+> 非机密变量（`AUTH_ENABLED` / `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `LLM_*`）已写进 `wrangler.jsonc` 的 `vars`，所以无论哪条部署路径都会带上；`--keep-vars` 只用于保留 Dashboard 里的**机密**（`wrangler secret` 本身不会被部署删除，但显式加上更稳妥）。
 
 #### Cloudflare 环境变量
 

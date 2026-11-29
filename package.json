@@ -12,6 +12,7 @@
     "build:cf": "opennextjs-cloudflare build && node scripts/cf-preview-assets.mjs",
     "preview:cf": "npm run build:cf && opennextjs-cloudflare preview",
     "deploy:cf": "npm run build:cf && opennextjs-cloudflare deploy",
+    "deploy:ci": "node scripts/cf-deploy.mjs",
     "deploy:staging": "node scripts/deploy-staging.mjs",
     "upload:cf": "npm run build:cf && opennextjs-cloudflare upload",
     "dev:alerts": "wrangler dev --config workers/alerts/wrangler.jsonc --test-scheduled",
