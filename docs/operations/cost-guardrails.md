@@ -93,20 +93,34 @@ select pg_size_pretty(pg_total_relation_size('public.job_runs')) as job_runs_siz
 
 门控上线后 24 小时内所有记录都是 `skipped`（正好赶上周末闭市），所以**没有证明开市时段 partial 率真的降了**。
 
-下次美股交易日（周一开盘）后跑一次：
+一条命令看结果（脚本已固化，带百分比与失败原因 Top3）：
 
-```sql
-select status, count(*) as runs
-from public.job_runs
-where job = 'price_alerts' and started_at > now() - interval '8 hours'
-group by status order by runs desc;
+```powershell
+npm run stats:jobs                 # 最近 24 小时
+npm run stats:jobs -- --hours 8    # 只看今天这一段
 ```
 
 判定标准：
 
 - `partial` 占比应显著低于门控前的 **35.6%**（当时 1,441 轮里 513 轮失败）
-- 若仍偏高 → 说明是 Cloudflare 出口 IP 被 Yahoo/Nasdaq 限流，而不是频率问题，下一步应：
-  1. 把 `lib/market.ts` 的报价缓存新鲜期从 15s 提到 60s（同一分钟内复用）
-  2. 或接入第三数据源（Finnhub / Twelve Data，带 Key）
-- 若 `ok` 占绝对多数 → 门控达标，可继续观察一周
+- 若仍偏高 → 看脚本输出的「失败原因 Top3」：如果是 `internal quotes 502`，继续往下看
+
+### 2026-11-29 已定位的一个真实原因
+
+`npm run stats:jobs` 跑出来 100% 的失败都是：
+
+```
+internal quotes 502 ...?symbols=BTC-USD%2CSKHY
+```
+
+根因不是限流，而是**整批被一个代码拖死**：`BTC-USD` 是加密对，Nasdaq 覆盖不到；一旦 Yahoo
+进入冷却，`loadQuotes` 的整批请求就全灭 → 那几分钟所有提醒都没被评估（用户的提醒恰好只盯这两只）。
+
+已修（`lib/quotes-rescue.ts` + `lib/market.ts`）：
+
+1. 交给 Nasdaq 之前先用 `nasdaqCovers()` 过滤，不让加密 / 指数 / 期货污染整批
+2. 批量仍然全灭时，按**单个代码**走图表接口（不同 API 路径、不同限流桶）抢救，能捞回多少算多少
+
+再跑一次 `npm run stats:jobs`，`partial` 应该明显下降；若某个代码始终取不到价，脚本的失败原因里会点名。
+
 
