@@ -123,6 +123,7 @@ import {
   formatPrice,
   formatTimeInZone,
 } from "@/lib/format";
+import { alertsCacheKey, cacheAlerts, cacheChartSettings, settingsCacheKey, watchlistActiveKey } from "@/lib/dashboard-storage";
 
 const WATCHLIST_KEY = "data-insider:watchlist:v1";
 const RANGE_KEY = "data-insider:range:v1";
@@ -136,13 +137,6 @@ const GROUPS_KEY = "data-insider:watchlist-groups:v1";
 const GROUP_MAP_KEY = "data-insider:watchlist-group-map:v1";
 const GROUP_COLLAPSED_KEY = "data-insider:watchlist-groups-collapsed:v1";
 const WATCHLIST_IMPORTED_PREFIX = "data-insider:watchlist-imported:";
-
-/** 上次选中的自选列表（按账号 + 工作区隔离），换设备时回落到默认列表 */
-function watchlistActiveKey(userId: string, workspaceId = ""): string {
-  return workspaceId
-    ? `data-insider:user:${userId}:watchlist:active:${workspaceId}`
-    : `data-insider:user:${userId}:watchlist:active`;
-}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -171,35 +165,6 @@ async function readError(response: Response, fallback: string): Promise<string> 
     return data.error || fallback;
   } catch {
     return fallback;
-  }
-}
-
-/** Per-user local cache of the synced settings (Phase 1c). */
-function settingsCacheKey(userId: string): string {
-  return `data-insider:user:${userId}:settings:v1`;
-}
-
-function cacheChartSettings(userId: string, sections: SettingsData): void {
-  try {
-    const key = settingsCacheKey(userId);
-    const existing = parseSettingsCache(window.localStorage.getItem(key));
-    if (sections.chart) existing.chart = sections.chart;
-    window.localStorage.setItem(key, serializeSettingsCache(existing));
-  } catch {
-    // 隐私模式等写入失败场景：忽略，下一次同步仍会重试
-  }
-}
-
-/** Per-user local cache of synced price alerts (Phase 1c). */
-function alertsCacheKey(userId: string): string {
-  return `data-insider:user:${userId}:alerts:v1`;
-}
-
-function cacheAlerts(userId: string, alerts: PriceAlert[]): void {
-  try {
-    window.localStorage.setItem(alertsCacheKey(userId), serializeAlertsCache(alerts));
-  } catch {
-    // 忽略写入失败
   }
 }
 
