@@ -4,6 +4,7 @@ import { asObject } from "@/lib/auth/validation";
 import { isSameOrigin } from "@/lib/auth/route";
 import { disableAlertEmails, hasAdminConfig } from "@/lib/db/admin";
 import { verifyUnsubscribeToken } from "@/lib/unsubscribe";
+import { rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +31,13 @@ export async function POST(request: NextRequest) {
       { status: 501 },
     );
   }
+
+  // 无 session 的端点，只能按 IP 限流：每 IP 每分钟最多 10 次（防脚本遍历 token）
+  const limited = rateLimitResponse(request, {
+    scope: "unsubscribe:post",
+    rule: { limit: 10, windowMs: 60_000 },
+  });
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {

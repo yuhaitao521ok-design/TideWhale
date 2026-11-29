@@ -16,6 +16,7 @@ import {
   type WorkspaceRole,
 } from "@/lib/team";
 import { generateToken, hashToken } from "@/lib/token";
+import { rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,6 +43,13 @@ export async function POST(
   if (!isUuid(id)) {
     return NextResponse.json({ error: "工作区不合法", code: "invalid_workspace" }, { status: 400 });
   }
+
+  // 邀请会真的发邮件（Resend 有配额/成本），每 IP 每分钟最多 5 次
+  const limited = rateLimitResponse(request, {
+    scope: "workspaces:invites:post",
+    rule: { limit: 5, windowMs: 60_000 },
+  });
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {

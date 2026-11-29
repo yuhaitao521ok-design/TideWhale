@@ -7,38 +7,50 @@
 
 ## 0. 现状速查（写客户端前必看）
 
-已实现并稳定使用的接口：
+已实现并稳定使用的接口（与 `app/api/**/route.ts` 一一对应，共 44 个）：
 
 ```
-公共行情   GET /api/quotes  /api/chart  /api/news  /api/indices  /api/markets
-           GET /api/earnings/*  /api/institutions/*  /api/fear-greed  /api/search
-账号       GET/PATCH /api/me/settings            （图表设置分区）
-           GET/PUT  /api/me/watchlist            （Personal 默认列表）
-           GET/PUT  /api/me/notification-preferences
-           POST /api/unsubscribe                 （token 鉴权，无 session）
-团队       GET /api/me/workspaces
-           GET/POST/PATCH/DELETE /api/workspaces/[id]/team|members|invites
-           POST /api/invites/[token]/accept
-分享       /api/share/*（创建 / 读取 / 撤销）
-内部       GET /api/internal/quotes              （X-Internal-Token）
-后台       /api/admin/overview  roles  users  users/ban
-系统       GET /api/health   GET /api/auth/session
+公共行情   GET /api/quotes  /api/batch-chart  /api/chart  /api/news  /api/indices
+           GET /api/markets  /api/fundamentals  /api/search  /api/fear-greed  /api/config
+           GET /api/earnings/calendar  /api/earnings/detail
+           GET /api/institutions/13f  /api/institutions/ownership  /api/institutions/correlation
+           GET /api/insight
+认证       POST /api/auth/login  signup  logout  forgot  update-password
+           GET  /api/auth/session  /api/auth/google
+账号数据   GET/PATCH        /api/me/settings
+           GET/PUT          /api/me/watchlist        （Personal 默认列表，原子替换）
+           GET/POST/PATCH/DELETE /api/me/watchlists  （多列表 CRUD）
+           GET/PUT          /api/me/alerts  /api/me/notification-preferences
+           GET/PUT          /api/me/research-pool  /api/me/backtest-snapshots
+           GET/PATCH        /api/me/backtest-library
+           GET/POST/DELETE  /api/me/share-links
+           GET              /api/me/workspaces
+团队       GET   /api/workspaces/[id]/team
+           PATCH/DELETE /api/workspaces/[id]/members
+           POST/DELETE  /api/workspaces/[id]/invites
+           GET/POST     /api/invites/[token]
+内部       GET  /api/internal/quotes              （X-Internal-Token）
+后台       GET  /api/admin/overview  /api/admin/users
+           POST/DELETE /api/admin/roles
+           POST/DELETE /api/admin/users/ban
+系统       GET  /api/health   POST /api/unsubscribe
 ```
 
 **尚未实现（下面章节里带 ⛔ 的表格）**：
 
 | 端点 | 现状 / 替代方案 | 备注 |
 | --- | --- | --- |
-| `GET /api/me`、`PATCH /api/me` | 没有独立路由；`displayName`/`locale` 等可直接读 `/api/auth/session` 与 `profiles` 表 | 需要改昵称/头像时再实现 |
-| `GET /api/me/export` | 未实现。导出能力目前只有 Supabase 侧备份（`backup-supabase.yml`） | 面向 GDPR 时优先做 |
+| `GET /api/me`、`PATCH /api/me` | 没有独立路由；`displayName`/`locale` 可直接读 `/api/auth/session` 与 `profiles` 表 | 需要改昵称/头像时再实现 |
+| `GET /api/me/export` | 未实现。导出能力目前只有 Supabase 侧备份（`.github/workflows/backup-supabase.yml`） | 面向 GDPR 时优先做 |
 | `DELETE /api/me` | 未实现（删账号目前只能用 Supabase 后台或 service role 脚本） | 同上 |
 | `PUT /api/me/settings`（全量替换） | 未实现；用 `PATCH` 按 section 合并 | 有意不做，减少覆盖冲突 |
-| `GET/POST /api/workspaces`、`GET/PATCH/DELETE /api/workspaces/:id` | 未实现；工作区由 `GET /api/me/workspaces` 返回，创建/改名暂无入口 | 多人协作才需要 |
-| 自选股多列表 / 分组 CRUD / 原子重排 | 未实现；只有 Personal 默认列表（`PUT /api/me/watchlist` 原子替换） | 与工作区分组功能重叠，需先定产品 |
-| `POST /api/internal/alerts/evaluate` | 未实现；jobs Worker 直接调 `evaluate_price_alerts` RPC | 不需要HTTP 中转 |
+| `GET/POST /api/workspaces`、`GET/PATCH/DELETE /api/workspaces/:id` | 未实现；工作区靠 `GET /api/me/workspaces` 读取，创建/改名暂无入口 | 多人协作才需要 |
+| 自选股「分组」CRUD / 原子重排 | 列表级 CRUD 已有（`/api/me/watchlists`）；分组仍随 `PUT /api/me/watchlist` 整体替换，没有独立的分组接口 | 与工作区分组重叠，需先定产品 |
+| `POST /api/internal/alerts/evaluate` | 未实现；jobs Worker 直接调 `evaluate_price_alerts` RPC | 不需要 HTTP 中转 |
 
 维护约定：**实现了就把对应行从这张表删掉**，并在下方章节写上"已实现"与验证方式；
-不要长期保留"计划中"却不排期的条目。
+不要长期保留"计划中"却不排期的条目。改动路由后请回来核对这张清单
+（当前清单由 `app/api/**/route.ts` 的 `export async function <METHOD>` 汇总而来）。
 
 ---
 
@@ -262,7 +274,7 @@ Phase 1c 先只落地图表设置一个分区，`PUT`（全量替换）**有意�
 
 ### 5.1 已实现（Phase 1b）：`/api/me/watchlist`
 
-Phase 1b 只落地了「当前用户 Personal Workspace 的默认列表」这一最小闭环：多列表 / 分组 CRUD / 原子重排接口 **⛔ 未实现**（见 [§0 现状速查](#0-现状速查写客户端前必看)；与工作区分组功能重叠，需先定产品再排期），实际可用的是：
+Phase 1b 只落地了「当前用户 Personal Workspace 的默认列表」这一最小闭环：**列表级 CRUD 已由 `/api/me/watchlists` 提供**（GET/POST/PATCH/DELETE，见 §0），但**分组（group）仍随 `PUT /api/me/watchlist` 整体替换**，没有独立的分组接口（⛔，与工作区分组重叠，需先定产品）。实际可用的是：
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |

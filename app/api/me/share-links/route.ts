@@ -13,6 +13,7 @@ import {
   parseShareSnapshot,
   type ShareSnapshot,
 } from "@/lib/share";
+import { rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -114,6 +115,13 @@ export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) {
     return NextResponse.json({ error: "跨站请求被拒绝", code: "invalid_origin" }, { status: 403 });
   }
+
+  // 分享链接是对外可访问的资源，创建频率限制得更紧（每 IP 每分钟 10 条）
+  const limited = rateLimitResponse(request, {
+    scope: "me:share-links:post",
+    rule: { limit: 10, windowMs: 60_000 },
+  });
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {
