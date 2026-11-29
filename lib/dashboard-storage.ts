@@ -15,7 +15,7 @@ import {
   type SettingsData,
 } from "@/lib/user-settings";
 
-type WritableStorage = Pick<Storage, "getItem" | "setItem">;
+type WritableStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 function defaultStorage(): WritableStorage | null {
   if (typeof window === "undefined") return null;
@@ -26,6 +26,63 @@ function defaultStorage(): WritableStorage | null {
     return null;
   }
 }
+
+/**
+ * 把全局 key 转成"按用户隔离"的 key。
+ *
+ * `data-insider:alerts:v1` → `data-insider:user:<uid>:alerts:v1`；
+ * `userId` 为空（未登录 / 游客）时原样返回。
+ *
+ * 为什么需要：同一个浏览器可以换账号，而 `data-insider:alerts:v1` 这类 key 是共享的。
+ * 曾出现过把 A 账号同步下来的提醒（带服务端 uuid）写进共享 key，B 账号上行时撞到
+ * A 的行，被 RLS 拒绝（42501），界面永久显示「提醒保存失败」。
+ */
+export function scopedStorageKey(base: string, userId: string | null | undefined): string {
+  if (!userId) return base;
+  return base.replace("data-insider:", `data-insider:user:${userId}:`);
+}
+
+/**
+ * 读一个"按用户隔离"的 key：
+ *   1. 优先读该用户自己的 scoped key；
+ *   2. 没有时回退到共享 key（老数据 / 游客时期的设置），并**复制**到 scoped key，
+ *      这样以后该用户就用自己的副本，不会再与其它账号互相覆盖。
+ */
+export function readScopedRaw(
+  base: string,
+  userId: string | null | undefined,
+  storage: WritableStorage | null = defaultStorage(),
+): string | null {
+  if (!storage) return null;
+  const scoped = scopedStorageKey(base, userId);
+  try {
+    const own = storage.getItem(scoped);
+    if (own !== null) return own;
+    if (!userId) return null;
+    const legacy = storage.getItem(base);
+    if (legacy === null) return null;
+    storage.setItem(scoped, legacy);
+    return legacy;
+  } catch {
+    return null;
+  }
+}
+
+/** 写"按用户隔离"的 key；未登录时写共享 key（游客模式）。 */
+export function writeScopedRaw(
+  base: string,
+  value: string,
+  userId: string | null | undefined,
+  storage: WritableStorage | null = defaultStorage(),
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(scopedStorageKey(base, userId), value);
+  } catch {
+    // 配额 / 隐私模式：忽略
+  }
+}
+
 
 /** 上次选中的自选列表（按账号 + 工作区隔离），换设备时回落到默认列表 */
 export function watchlistActiveKey(userId: string, workspaceId = ""): string {

@@ -124,7 +124,7 @@ import {
   formatPrice,
   formatTimeInZone,
 } from "@/lib/format";
-import { alertsCacheKey, cacheAlerts, cacheChartSettings, settingsCacheKey, watchlistActiveKey } from "@/lib/dashboard-storage";
+import { alertsCacheKey, cacheAlerts, cacheChartSettings, scopedStorageKey, settingsCacheKey, watchlistActiveKey, writeScopedRaw } from "@/lib/dashboard-storage";
 
 const WATCHLIST_KEY = "data-insider:watchlist:v1";
 const RANGE_KEY = "data-insider:range:v1";
@@ -457,7 +457,16 @@ export default function Dashboard() {
         setCollapsedGroups(next);
       }
       const savedAlerts = window.localStorage.getItem(ALERTS_KEY);
-      if (savedAlerts) setAlerts(sanitizeAlerts(JSON.parse(savedAlerts)));
+      if (savedAlerts) {
+        const parsed = sanitizeAlerts(JSON.parse(savedAlerts));
+        // 历史污染清理：共享 key 里可能混进其它账号同步下来的提醒（带服务端 uuid）。
+        // 这些属于某个账号，不该出现在"游客 / 未登录"的列表里，直接丢掉。
+        const anonymousOnly = parsed.filter((item) => !isUuid(item.id));
+        if (anonymousOnly.length !== parsed.length) {
+          window.localStorage.setItem(ALERTS_KEY, JSON.stringify(anonymousOnly));
+        }
+        setAlerts(anonymousOnly);
+      }
       if (typeof Notification !== "undefined") {
         setNotificationState(Notification.permission);
       }
@@ -471,23 +480,23 @@ export default function Dashboard() {
     if (!hydrated) return;
     try {
       const scope = storageMode === "cloud" && cloudUserId ? cloudUserId : null;
-      const key = (base: string) =>
-        scope ? base.replace("data-insider:", `data-insider:user:${scope}:`) : base;
-      // Only the synced watchlist keys are scoped per user in Phase 1b. Other
-      // local settings stay global until their own cloud phase, so switching
-      // accounts never makes existing local settings disappear.
+      const key = (base: string) => scopedStorageKey(base, scope);
+      // 已同步到云端的数据（自选股 / 分组 / 图表偏好 / 提醒）一律按用户隔离：
+      // 同一个浏览器换账号时不会再互相覆盖，游客模式仍然写共享 key。
       window.localStorage.setItem(key(WATCHLIST_KEY), JSON.stringify(watchlist));
-      window.localStorage.setItem(RANGE_KEY, range);
+      writeScopedRaw(RANGE_KEY, range, scope);
       window.localStorage.setItem(AUTO_KEY, autoRefresh ? "1" : "0");
-      window.localStorage.setItem(INDICATORS_KEY, JSON.stringify(indicators));
-      window.localStorage.setItem(INTERVALS_KEY, JSON.stringify(intervalByRange));
-      window.localStorage.setItem(CHART_MODE_KEY, chartMode);
+      writeScopedRaw(INDICATORS_KEY, JSON.stringify(indicators), scope);
+      writeScopedRaw(INTERVALS_KEY, JSON.stringify(intervalByRange), scope);
+      writeScopedRaw(CHART_MODE_KEY, chartMode, scope);
       window.localStorage.setItem(WATCHLIST_SORT_KEY, sortMode);
       window.localStorage.setItem(WATCHLIST_LAYOUT_KEY, watchlistStacked ? "stack" : "scroll");
       window.localStorage.setItem(key(GROUPS_KEY), JSON.stringify(groups));
       window.localStorage.setItem(key(GROUP_MAP_KEY), JSON.stringify(groupMap));
       window.localStorage.setItem(GROUP_COLLAPSED_KEY, JSON.stringify(collapsedGroups));
-      window.localStorage.setItem(ALERTS_KEY, JSON.stringify(alerts));
+      // 提醒：云端模式下由 cacheAlerts() 写 per-user 缓存；共享 key 只在游客模式写，
+      // 否则会把某个账号的提醒（带服务端 uuid）泄漏给下一个登录的账号。
+      if (!scope) window.localStorage.setItem(ALERTS_KEY, JSON.stringify(alerts));
     } catch {
       // 忽略写入失败
     }

@@ -180,12 +180,15 @@ export default function BacktestDashboard() {
 
   useEffect(() => {
     if (!libraryReady) return;
+    // 已登录时这份数据归云端（写 per-user 缓存），共享 key 只留给游客/未登录，
+    // 否则换账号会互相看到对方的回测库。
+    if (cloudUserId) return;
     try {
       window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
     } catch {
       // 忽略
     }
-  }, [library, libraryReady]);
+  }, [library, libraryReady, cloudUserId]);
 
   /* --------------------------- Phase 1c 云端同步 ---------------------------- */
 
