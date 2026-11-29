@@ -27,8 +27,9 @@ const ALERT: PriceAlert = {
   symbol: "AAPL",
   direction: "above",
   price: 200,
-  createdAt: 1_700_000_000_000,
+  createdAt: "2026-11-29T00:00:00.000Z",
   triggeredAt: null,
+  triggeredPrice: null,
 };
 
 test("watchlistActiveKey：个人 / 工作区维度互不覆盖", () => {
