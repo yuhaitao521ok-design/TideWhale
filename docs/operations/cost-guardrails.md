@@ -88,3 +88,25 @@ select pg_size_pretty(pg_total_relation_size('public.job_runs')) as job_runs_siz
 - 想更省：`ALERT_MARKET_HOURS` 保持 `regular`，cron 可再放宽到 `*/10`（提醒延迟 10 分钟）。
 - 想看盘前盘后：把 `ALERT_MARKET_HOURS` 改成 `extended`（上游请求 ≈ 200/天）。
 - 想恢复旧行为（每分钟、无门控）：`ALERT_MARKET_HOURS=off` + cron 改回 `* * * * *`——但请先确认上游没有被限流。
+
+## 待验证（**必须做**）
+
+门控上线后 24 小时内所有记录都是 `skipped`（正好赶上周末闭市），所以**没有证明开市时段 partial 率真的降了**。
+
+下次美股交易日（周一开盘）后跑一次：
+
+```sql
+select status, count(*) as runs
+from public.job_runs
+where job = 'price_alerts' and started_at > now() - interval '8 hours'
+group by status order by runs desc;
+```
+
+判定标准：
+
+- `partial` 占比应显著低于门控前的 **35.6%**（当时 1,441 轮里 513 轮失败）
+- 若仍偏高 → 说明是 Cloudflare 出口 IP 被 Yahoo/Nasdaq 限流，而不是频率问题，下一步应：
+  1. 把 `lib/market.ts` 的报价缓存新鲜期从 15s 提到 60s（同一分钟内复用）
+  2. 或接入第三数据源（Finnhub / Twelve Data，带 Key）
+- 若 `ok` 占绝对多数 → 门控达标，可继续观察一周
+

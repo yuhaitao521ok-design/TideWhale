@@ -358,6 +358,45 @@ Cron 相关：
 
 ## 6. 迁移标准流程（CLI 3.x）
 
+> 🔴 **新建表 / 视图 / 函数时，必须显式授权，否则 PostgREST 会 403**
+>
+> `enable row level security` 只是"行级闸门"，**表级权限是另一回事**。用 `scripts/db-sql.mjs`
+> （直连 pooler）建出来的表，如果没 grant，`service_role` 也会收到：
+>
+> ```json
+> {"code":"42501","message":"permission denied for table platform_members",
+>  "hint":"Grant the required privileges to the current role with: GRANT SELECT ON public.platform_members TO service_role;"}
+> ```
+>
+> 2026-11-28 就是这么踩的：`platform_members` / `account_bans` 只开了 RLS 没 grant，导致
+> 后台用户列表把所有角色都显示成「普通用户」（读取层把非 2xx 静默变成 `[]`）、改角色失败、
+> 封禁原因写不进去。修复见 `supabase/migrations/20261128170000_grant_service_role.sql`。
+>
+> 建表模板（务必带上最后三行）：
+>
+> ```sql
+> create table if not exists public.my_table (...);
+> alter table public.my_table enable row level security;
+> comment on table public.my_table is '...';
+>
+> -- 服务端（jobs / 后台）需要读写
+> grant select, insert, update, delete on table public.my_table to service_role;
+> -- 浏览器角色一律不许直接碰（即使以后误加了策略）
+> revoke all on table public.my_table from anon, authenticated;
+>
+> notify pgrst, 'reload schema';
+> ```
+>
+> 自检（用 `.env.local` 里的 secret key，而不是直连 SQL）：
+>
+> ```bash
+> curl -s -o /dev/null -w "%{http_code}\n" \
+>   -H "apikey: $SUPABASE_SECRET_KEY" -H "Authorization: Bearer $SUPABASE_SECRET_KEY" \
+>   "$SUPABASE_URL/rest/v1/my_table?select=*&limit=1"      # 期望 200（空数组也算成功）
+> ```
+>
+> 直连 SQL 能查到数据 ≠ REST 能查到数据，这两条路走的权限检查不一样。
+
 ### CLI 3.x 默认操作本地
 
 `migration list` 和 `db push` **默认目标是本地** `127.0.0.1:54322`；操作云端必须加 `--remote`：

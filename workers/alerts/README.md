@@ -108,6 +108,44 @@ npx wrangler secret put ALERT_EMAIL_FROM --config workers/alerts/wrangler.jsonc
 > 主 Worker 也要配 `INTERNAL_API_TOKEN`、`UNSUBSCRIBE_SECRET`、`SUPABASE_SECRET_KEY`
 > （Settings → Variables and Secrets），并用 `--keep-vars` 部署；否则内部报价 404、退订 501。
 
+## 端到端验证（发信 + 退订）
+
+> 2026-11-29 之前这条链路**从没真正跑过**（`alert_events` 一直是 0），
+> 也就是说 Resend 发信、退订 token、`List-Unsubscribe` 都是"写完没验证"。
+> 上线后或改动邮件模板后，请按下面跑一遍（用临时提醒，不碰真实提醒）。
+
+```sql
+-- ① 造一条必然穿越的临时提醒（AAPL 目标 0.01，当前价必然高于它）
+insert into public.price_alerts (user_id, symbol, direction, target_price, last_checked_price, status, note)
+values ('<你的 user_id>', 'AAPL', 'above', 0.01, 0.0001, 'active', 'email pipeline test')
+returning id;
+
+-- ② 手动跑一轮（绕过交易时段门控）
+--    curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" https://tidewhale-alerts.<...>.workers.dev/run
+--    期望：{"symbols":N,"evaluated":N,"triggered":[{"symbol":"AAPL","channels":["email"],...}]}
+
+-- ③ 确认发信成功（sent=1 表示 Resend 返回 2xx）
+select status, detail->'emails' from public.job_runs where job = 'price_alerts' order by started_at desc limit 1;
+--    {"sent":1,"failed":0,"skipped":0}
+
+-- ④ 确认收件箱真的收到（这一步只能人看，注意垃圾箱），主题形如：
+--    [TideWhale] AAPL 涨到 358.54，价格提醒已触发
+
+-- ⑤ 清理：删事件 + 删临时提醒（正常提醒的 status 不要动）
+delete from public.alert_events where alert_id = '<临时提醒 id>';
+delete from public.price_alerts where id = '<临时提醒 id>';
+```
+
+退订链路（`/api/unsubscribe`，只需要 token，不需要登录）：
+
+```powershell
+# 伪造签名 → 400 invalid_token
+# 真 token → 200 {"ok":true}，并且 notification_preferences.email_enabled 变 false
+#            （验证完记得改回 true）
+```
+
+token 生成规则见 `lib/unsubscribe.ts`：`base64url("v1.<userId>") + "." + base64url(HMAC-SHA256(payload, UNSUBSCRIBE_SECRET))`。
+
 ## 部署 / 本地调试
 
 ```powershell

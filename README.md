@@ -789,6 +789,45 @@ npm run deploy:cf                # 构建并直接部署（需 wrangler login �
 
 - 构建命令必须是 `npm run build:cf`；`npm run build` 只产 `.next`，随后的 `wrangler deploy` 会报 `Could not find compiled Open Next config`。
 
+### 质量闸门（GitHub Actions CI）
+
+`.github/workflows/ci.yml`：PR 与 push `main` 时跑**三道闸门**，不部署、不需要任何密钥（测试用 fetch stub），通常 30 秒内完成。
+
+```yaml
+npm ci → npm run typecheck → npm run check:i18n → npm test
+```
+
+- 与 Cloudflare Workers Builds **互相独立**：CI 负责"代码对不对"，Workers Builds 负责"打包上线"
+- 任何一项红都不要合并；本地也可以用同样三条命令先自测
+- 2026-11 加的：之前仓库完全没有 CI，回归只能靠人肉跑
+
+### 依赖与安全
+
+```powershell
+npm audit --omit=dev        # 看运行时与构建链的已知漏洞
+```
+
+- 2026-11-29 处理完：`@opennextjs/cloudflare` 升到 1.20.19、`wrangler` 升到 4.169，审计项 **10 → 2**
+- 剩余 2 个是 `next → postcss`（`GHSA-qx2v-qp2m-jg93`），`fixAvailable` 指向 **Next 16（大版本）**，需要单独排期
+- 判断严重性时先看**链路位置**：Worker 运行时是 workerd，`wrangler → miniflare → undici` 这类只影响构建机，不等于线上可被利用
+
+### 收尾检查清单（每次任务必做）
+
+完整命令与解释见 [docs/operations/git-hygiene.md](docs/operations/git-hygiene.md)，一句话版：
+
+```powershell
+git status -sb                 # 期望 ## main...origin/main
+git branch -a                  # 期望只有 main + origin/main
+git stash list                 # 期望空
+git for-each-ref --format='%(refname)' | Where-Object { $_ -notmatch '^refs/(heads|remotes|tags)' }   # 期望空（有 refs/agents/*、refs/cline/* 就是检查点残留）
+git ls-remote --heads origin   # 期望只有 refs/heads/main
+```
+
+不符合就跑：`git fetch --prune origin` → 删本地已合并分支 → `git update-ref -d <检查点引用>` → `git gc --quiet`。
+
+> 这一轮踩过的所有坑（表权限 403、变量被清空导致 503、PR 构建红叉、邮件链路没验证、缓存导致误判等）整理在
+> [docs/operations/lessons-learned.md](docs/operations/lessons-learned.md)，新功能上线前建议扫一遍第 5 节「上线前自检」。
+
 ### 生产域名
 
 - 主站：`https://offlineinvest.com`（Cloudflare Workers Custom Domain，绑定到 `data-insider`）
