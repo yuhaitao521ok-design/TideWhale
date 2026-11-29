@@ -248,3 +248,42 @@ export function zoomByScale(
 
   return { start: Math.round(start), end: Math.round(start + nextSpan) };
 }
+
+
+/** 价格刻度：固定两位小数（图表 Y 轴与提示框共用） */
+export function formatTick(value: number): string {
+  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** 过滤掉 null / 非有限数，得到可用于 min/max 计算的序列 */
+export function numericValues(values: (number | null)[]): number[] {
+  return values.filter((value): value is number => value !== null && Number.isFinite(value));
+}
+
+/**
+ * 把可能含 null 的序列转成 SVG 折线路径；null / 非有限数处断开（产生新的 M 段）。
+ * `xFor` / `yFor` 由调用方按当前视窗与坐标轴换算，便于复用与单测。
+ */
+export function buildLine(
+  values: (number | null)[],
+  xFor: (index: number) => number,
+  yFor: (value: number) => number,
+): { path: string; points: { x: number; y: number }[] } {
+  const points: { x: number; y: number }[] = [];
+  let path = "";
+  let drawing = false;
+
+  values.forEach((value, index) => {
+    if (value === null || !Number.isFinite(value)) {
+      drawing = false;
+      return;
+    }
+    const x = xFor(index);
+    const y = yFor(value);
+    points.push({ x, y });
+    path += `${drawing ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)} `;
+    drawing = true;
+  });
+
+  return { path: path.trim(), points };
+}
