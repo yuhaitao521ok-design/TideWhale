@@ -751,7 +751,11 @@ npm run preview:cf               # 构建并在本地 Workers 运行时预览
 npm run deploy:cf                # 构建并直接部署（需 wrangler login 或 CLOUDFLARE_API_TOKEN）
 ```
 
-> ⚠️ **不要直接跑裸的 `npx wrangler deploy`**。它会把 Dashboard 里的明文变量（`AUTH_ENABLED` / `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `LLM_*`）一起清掉，症状是 `/api/health` 立刻变成 `503 {"auth":{"enabled":false},"database":{"reachable":false}}`——密钥（wrangler secret）不受影响，只有明文变量会丢。要么用 `npm run deploy:cf`（OpenNext 的 deploy 会带 `--keep-vars`），要么手动补 `npx wrangler deploy --keep-vars`；事故后可用 `.env.local` 的值 `--var KEY:value` 逐项恢复，再用 `npx wrangler versions view <id> --name data-insider` 核对 Bindings 是否齐全。
+> ⚠️ **运行时变量分两类**：
+> 1. **非机密**（`AUTH_ENABLED` / `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` / `LLM_*`）已写进 `wrangler.jsonc` 的 `vars`，**任何部署方式都会带上**，不需要 `--keep-vars`；
+> 2. **机密**（`SUPABASE_SECRET_KEY` / `INTERNAL_API_TOKEN` / `UNSUBSCRIBE_SECRET` / `RESEND_API_KEY` / `ALERT_EMAIL_FROM` / `TURNSTILE_*`）用 `wrangler secret put` 管理，部署不会丢。
+>
+> 历史教训：这些明文变量原先只存在于 Dashboard，一次裸的 `npx wrangler deploy` 就把它们清空了，`/api/health` 立刻变成 `503 {"auth":{"enabled":false},"database":{"reachable":false}}`。现在写进配置就不会再发生；用 `npx wrangler versions view <id> --name data-insider` 可核对 Bindings。
 
 #### 注意事项
 
