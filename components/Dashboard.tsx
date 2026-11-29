@@ -1439,6 +1439,8 @@ export default function Dashboard() {
         const data = (await response.json().catch(() => ({}))) as {
           alerts?: unknown;
           error?: string;
+          /** 服务端给出的具体原因（数据库约束 / RPC 报错），用于 tooltip 排查 */
+          reason?: string;
         };
 
         if (response.ok) {
@@ -1449,7 +1451,11 @@ export default function Dashboard() {
         }
 
         if (response.status === 501) break;
-        setCloudError(data.error || t("价格提醒同步失败"));
+        // 把服务端给的具体原因（数据库约束 / RPC 报错）带出来，不然界面只有一句「同步失败」
+        console.warn("[alerts] 保存失败", { status: response.status, ...data });
+        setCloudError(
+          data.reason ? `${data.error || t("价格提醒同步失败")}（${data.reason}）` : data.error || t("价格提醒同步失败"),
+        );
         break;
       }
     } catch {

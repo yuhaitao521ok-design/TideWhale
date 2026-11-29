@@ -203,9 +203,49 @@ export async function PUT(request: NextRequest) {
         );
       }
 
+      // 登录态问题：PostgREST 用过期/缺失的 JWT 时 auth.uid() 为空或直接 401，
+      // 以前会落到下面的 500「提醒保存失败」，让人以为是数据问题。
+      if (
+        error.code === "PGRST301" ||
+        /jwt|token|not_authenticated|not authenticated/i.test(message)
+      ) {
+        console.warn("[alerts] rpc auth failed", { code: error.code, message });
+        return commit(
+          NextResponse.json(
+            { error: "登录状态已过期，请重新登录后再试", code: "unauthorized" },
+            { status: 401 },
+          ),
+        );
+      }
+
+      // 数据库约束（价格 ≤ 0、代码格式、方向非法……）属于数据问题，不是服务故障
+      if (error.code === "23514" || error.code === "23503") {
+        console.warn("[alerts] rpc constraint violation", {
+          code: error.code,
+          message,
+          details: error.details,
+        });
+        return commit(
+          NextResponse.json(
+            {
+              error: "提醒数据不合法",
+              code: "invalid_alerts",
+              reason: message.slice(0, 120),
+            },
+            { status: 400 },
+          ),
+        );
+      }
+
+      console.warn("[alerts] rpc failed", {
+        code: error.code,
+        message,
+        details: error.details,
+        hint: error.hint,
+      });
       return commit(
         NextResponse.json(
-          { error: "提醒保存失败", code: "alerts_write_failed" },
+          { error: "提醒保存失败", code: "alerts_write_failed", reason: message.slice(0, 120) },
           { status: 500 },
         ),
       );
