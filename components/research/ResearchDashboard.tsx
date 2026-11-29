@@ -159,12 +159,15 @@ export default function ResearchDashboard() {
   }, []);
 
   useEffect(() => {
+    // 已登录时研究池归云端（写 per-user 缓存），共享 key 只留给游客，
+    // 避免同一浏览器换账号后看到对方的研究池。
+    if (cloudUserId) return;
     try {
       window.localStorage.setItem(UNIVERSE_KEY, JSON.stringify(symbols));
     } catch {
       // 忽略隐私模式写入失败
     }
-  }, [symbols]);
+  }, [symbols, cloudUserId]);
 
   /* --------------------------- Phase 1c 云端同步 ---------------------------- */
 
