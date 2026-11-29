@@ -4,12 +4,20 @@ import assert from "node:assert/strict";
 import {
   ADMIN_ACCENT_KEY,
   ADMIN_ACCENTS,
+  ADMIN_SURFACE_KEY,
+  ADMIN_SURFACES,
   adminAccentAttribute,
+  adminSurfaceAttribute,
   isAdminAccent,
   isAdminAccentChoice,
+  isAdminSurface,
+  isAdminSurfaceChoice,
   normalizeAdminAccent,
+  normalizeAdminSurface,
   readAdminAccent,
+  readAdminSurface,
   writeAdminAccent,
+  writeAdminSurface,
 } from "@/lib/admin-appearance";
 
 test("isAdminAccent：只接受内置配色标识", () => {
@@ -80,3 +88,75 @@ test("writeAdminAccent：写入合法值，非法值写成跟随站点，异常�
   );
   assert.doesNotThrow(() => writeAdminAccent(undefined, "slate"));
 });
+
+/* --------------------------- 页面底色（surface） --------------------------- */
+
+test("isAdminSurface / normalizeAdminSurface：只接受内置底色，非法值回落跟随站点", () => {
+  for (const surface of ADMIN_SURFACES) {
+    assert.equal(isAdminSurface(surface), true);
+    assert.equal(normalizeAdminSurface(surface), surface);
+  }
+  assert.equal(isAdminSurface("site"), false);
+  assert.equal(isAdminSurface("neon"), false);
+  assert.equal(normalizeAdminSurface("neon"), "site");
+  assert.equal(normalizeAdminSurface(null), "site");
+  assert.equal(isAdminSurfaceChoice("site"), true);
+});
+
+test("adminSurfaceAttribute：跟随站点时不渲染属性", () => {
+  assert.equal(adminSurfaceAttribute("site"), undefined);
+  assert.equal(adminSurfaceAttribute("ocean"), "ocean");
+});
+
+test("readAdminSurface / writeAdminSurface：读写与异常兜底", () => {
+  assert.equal(readAdminSurface(null), "site");
+
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  };
+
+  writeAdminSurface(storage, "warm");
+  assert.equal(store.get(ADMIN_SURFACE_KEY), "warm");
+  assert.equal(readAdminSurface(storage), "warm");
+
+  writeAdminSurface(storage, "bogus" as never);
+  assert.equal(store.get(ADMIN_SURFACE_KEY), "site");
+
+  assert.equal(
+    readAdminSurface({
+      getItem: () => {
+        throw new Error("blocked");
+      },
+    }),
+    "site",
+  );
+  assert.doesNotThrow(() =>
+    writeAdminSurface(
+      {
+        setItem: () => {
+          throw new Error("quota");
+        },
+      },
+      "cool",
+    ),
+  );
+  assert.doesNotThrow(() => writeAdminSurface(undefined, "cool"));
+});
+
+test("底色与按钮色各自独立存取，互不覆盖", () => {
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  };
+
+  writeAdminAccent(storage, "rose");
+  writeAdminSurface(storage, "ocean");
+
+  assert.equal(readAdminAccent(storage), "rose");
+  assert.equal(readAdminSurface(storage), "ocean");
+  assert.notEqual(ADMIN_ACCENT_KEY, ADMIN_SURFACE_KEY);
+});
+

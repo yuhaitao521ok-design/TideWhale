@@ -7,7 +7,16 @@ import { useEffect, useState } from "react";
 import AdminAppearance from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
 import { useI18n } from "@/lib/i18n";
-import { ADMIN_ACCENT_FOLLOW, adminAccentAttribute, readAdminAccent, type AdminAccentChoice } from "@/lib/admin-appearance";
+import {
+  ADMIN_ACCENT_FOLLOW,
+  ADMIN_SURFACE_FOLLOW,
+  adminAccentAttribute,
+  adminSurfaceAttribute,
+  readAdminAccent,
+  readAdminSurface,
+  type AdminAccentChoice,
+  type AdminSurfaceChoice,
+} from "@/lib/admin-appearance";
 import { roleLabelKey } from "@/lib/platform-roles";
 import type { AdminOverview } from "@/lib/admin-data";
 
@@ -95,10 +104,13 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
   const [accent, setAccent] = useState<AdminAccentChoice>(ADMIN_ACCENT_FOLLOW);
+  const [surface, setSurface] = useState<AdminSurfaceChoice>(ADMIN_SURFACE_FOLLOW);
 
   // 首帧用「跟随站点」保证与 SSR 输出一致，挂载后再读本地偏好
   useEffect(() => {
-    setAccent(readAdminAccent(typeof window === "undefined" ? null : window.localStorage));
+    const storage = typeof window === "undefined" ? null : window.localStorage;
+    setAccent(readAdminAccent(storage));
+    setSurface(readAdminSurface(storage));
   }, []);
 
   function refresh() {
@@ -113,8 +125,11 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
   return (
     <div
       data-admin-accent={adminAccentAttribute(accent)}
-      className="mx-auto w-full max-w-[1200px] px-4 py-6"
+      data-admin-surface={adminSurfaceAttribute(surface)}
+      className="relative mx-auto w-full max-w-[1200px] px-4 py-6"
     >
+      {/* 底色铺满视口：CSS 变量覆盖在根节点上，整页背景才会跟着变 */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 bg-background" />
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -135,7 +150,12 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AdminAppearance accent={accent} onChange={setAccent} />
+          <AdminAppearance
+            accent={accent}
+            surface={surface}
+            onAccentChange={setAccent}
+            onSurfaceChange={setSurface}
+          />
           <Link
             href="/"
             className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
