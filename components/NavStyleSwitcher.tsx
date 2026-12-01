@@ -2,9 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { NAV_STYLE_KEY, isNavStyle, useNavStyle, type NavStyle } from "@/lib/nav-style";
+import {
+  NAV_MOBILE_ONLY_CLASS,
+  NAV_STYLE_KEY,
+  isNavStyle,
+  useNavStyle,
+  type NavStyle,
+} from "@/lib/nav-style";
 
-/** 底部导航风格切换：水晶滑块 / 胶囊徽标，选择持久化 */
+/**
+ * 底部导航风格切换：水晶滑块 / 胶囊徽标，选择持久化。
+ *
+ * 只在手机 / 平板出现（与 `MobileTabBar` 同一个断点 `NAV_MOBILE_ONLY_CLASS`）：
+ * 桌面端没有底部标签栏，这个按钮切了也看不到任何效果，所以直接用 CSS 隐藏，
+ * 不渲染进布局、也不进 Tab 焦点顺序。
+ */
 export default function NavStyleSwitcher() {
   const { t } = useI18n();
   const [style, setStyle] = useNavStyle();
@@ -35,7 +47,7 @@ export default function NavStyleSwitcher() {
   ];
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${NAV_MOBILE_ONLY_CLASS}`}>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}

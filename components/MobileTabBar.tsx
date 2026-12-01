@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
-import { useNavStyle } from "@/lib/nav-style";
+import { NAV_MOBILE_ONLY_CLASS, useNavStyle } from "@/lib/nav-style";
 
 const TABS = [
   { key: "market", href: "/", label: "行情" },
@@ -141,7 +141,7 @@ function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label }: N
   return (
     <nav
       data-nav-style="crystal"
-      className="tab-glass fixed inset-x-0 bottom-0 z-40 lg:hidden"
+      className={`tab-glass fixed inset-x-0 bottom-0 z-40 ${NAV_MOBILE_ONLY_CLASS}`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label={label("移动端导航")}
     >
@@ -201,7 +201,7 @@ function CapsuleNav({ pathname, pressed, ripples, onPress, onRelease, label }: N
   return (
     <nav
       data-nav-style="capsule"
-      className="fixed inset-x-0 bottom-0 z-40 lg:hidden"
+      className={`fixed inset-x-0 bottom-0 z-40 ${NAV_MOBILE_ONLY_CLASS}`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label={label("移动端导航")}
     >
