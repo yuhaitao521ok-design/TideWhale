@@ -2,18 +2,28 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import AdminAppearance from "@/components/admin/AdminAppearance";
+import AdminAppearance, { type AdminSyncState } from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
 import { useI18n } from "@/lib/i18n";
 import {
+  EMPTY_PALETTE_SET,
   buildAdminThemeVars,
-  readAdminPalette,
-  type AdminPalette,
+  readAdminAppearance,
+  resolvePalette,
+  writeAdminAppearance,
+  type AdminAppearanceRecord,
+  type AdminPaletteSet,
   type AdminTheme,
 } from "@/lib/admin-appearance";
 import { roleLabelKey } from "@/lib/platform-roles";
+import {
+  pickNewerSection,
+  sanitizeSettingsData,
+  type CloudSettingsPayload,
+  type SettingsSection,
+} from "@/lib/user-settings";
 import type { AdminOverview } from "@/lib/admin-data";
 
 function formatTime(value: string | null): string {
@@ -99,16 +109,169 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
   const { t } = useI18n();
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
-  const [palette, setPalette] = useState<AdminPalette | null>(null);
+  const [appearance, setAppearance] = useState<AdminAppearanceRecord | null>(null);
+  const [syncState, setSyncState] = useState<AdminSyncState>("unknown");
   const [theme, setTheme] = useState<AdminTheme>("light");
 
-  // 首帧不输出配色（与 SSR 一致），挂载后再读本地偏好与当前明暗
+  const recordRef = useRef<AdminAppearanceRecord | null>(null);
+  const versionRef = useRef(0);
+  const readyRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  /** 云端那份更新 → 落到本地（顺带写回 localStorage）。 */
+  const applyRemoteAppearance = useCallback((section: SettingsSection<AdminPaletteSet>) => {
+    const record: AdminAppearanceRecord = { updatedAt: section.updatedAt, set: section.value };
+    recordRef.current = record;
+    setAppearance(record);
+    if (typeof window !== "undefined") writeAdminAppearance(window.localStorage, record);
+  }, []);
+
+  /**
+   * 上行到账号设置（`/api/me/settings` 的 appearance 分区）。
+   * 单飞 + while 循环：连点几次只会有一次请求在跑，最后一次状态一定会写上去。
+   */
+  const flushAppearance = useCallback(async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    let retries = 0;
+    try {
+      while (dirtyRef.current) {
+        dirtyRef.current = false;
+        const record = recordRef.current;
+        if (!record) break;
+
+        const response = await fetch("/api/me/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sections: { appearance: { updatedAt: record.updatedAt, value: record.set } },
+            expectedVersion: versionRef.current,
+          }),
+        });
+        const payload = (await response.json().catch(() => ({}))) as {
+          settings?: CloudSettingsPayload | null;
+        };
+
+        if (response.ok && payload.settings) {
+          versionRef.current = payload.settings.version;
+          setSyncState("cloud");
+          continue;
+        }
+
+        // 版本冲突：谁新听谁的。云端那份更新 → 以云端为准；
+        // 只是别的分区（如图表设置）抢先占了版本号 → 拿新版本号重试一次，别丢掉刚改的颜色
+        if (response.status === 409 && payload.settings) {
+          versionRef.current = payload.settings.version;
+          const remote = sanitizeSettingsData(payload.settings.data).appearance;
+          const current = recordRef.current;
+          if (remote && current && remote.updatedAt > current.updatedAt) {
+            applyRemoteAppearance(remote);
+            setSyncState("cloud");
+            break;
+          }
+          if (retries < 2) {
+            retries += 1;
+            dirtyRef.current = true;
+            continue;
+          }
+          setSyncState("local");
+          break;
+        }
+
+        // 501（迁移未应用）/ 404（认证未启用）/ 网络异常：静默降级为「仅本机」
+        setSyncState("local");
+        break;
+      }
+    } catch {
+      setSyncState("local");
+    } finally {
+      savingRef.current = false;
+    }
+  }, [applyRemoteAppearance]);
+
+  /** 面板改了一个作用域：先落本地（立即生效），再防抖上行。 */
+  const changeAppearance = useCallback(
+    (next: AdminPaletteSet) => {
+      const record: AdminAppearanceRecord = { updatedAt: Date.now(), set: next };
+      recordRef.current = record;
+      setAppearance(record);
+      if (typeof window !== "undefined") writeAdminAppearance(window.localStorage, record);
+
+      if (!readyRef.current) return;
+      dirtyRef.current = true;
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        void flushAppearance();
+      }, 800);
+    },
+    [flushAppearance],
+  );
+
+  // 首帧不输出配色（与 SSR 一致）：挂载后先读本地，再问一次云端，按 updatedAt 取新的
   useEffect(() => {
-    setPalette(readAdminPalette(typeof window === "undefined" ? null : window.localStorage));
+    const storage = typeof window === "undefined" ? null : window.localStorage;
+    const local = readAdminAppearance(storage);
+    if (local) {
+      recordRef.current = local;
+      setAppearance(local);
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/me/settings", { cache: "no-store" });
+        if (cancelled) return;
+
+        const payload = (await response.json().catch(() => ({}))) as {
+          settings?: CloudSettingsPayload | null;
+        };
+        if (!response.ok || !payload.settings) {
+          setSyncState("local");
+          return;
+        }
+
+        versionRef.current = payload.settings.version;
+        const remote = sanitizeSettingsData(payload.settings.data).appearance;
+        // 用 ref 而不是闭包里的 local：等待期间用户可能已经又改过一次
+        const current = recordRef.current;
+        const winner = pickNewerSection(
+          current ? { updatedAt: current.updatedAt, value: current.set } : undefined,
+          remote,
+        );
+
+        readyRef.current = true;
+        setSyncState("cloud");
+
+        if (winner === "remote" && remote) {
+          applyRemoteAppearance(remote);
+          return;
+        }
+        if (winner === "local" && current) {
+          dirtyRef.current = true;
+          void flushAppearance();
+        }
+      } catch {
+        if (!cancelled) setSyncState("local");
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [applyRemoteAppearance, flushAppearance]);
+
+  // 卸载时清掉待发的防抖请求
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
   }, []);
 
   // 明暗可能由 ThemeToggle 切换：观察 <html class="dark"> 同步本地状态，
-  // 供「首次选色时以站点配色为底」使用
+  // 供「首次选色时以站点配色为底」与「亮/暗两套配色切换」使用
   useEffect(() => {
     const root = document.documentElement;
     const sync = () => setTheme(root.classList.contains("dark") ? "dark" : "light");
@@ -118,6 +281,9 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
     return () => observer.disconnect();
   }, []);
 
+  // 亮/暗各一套时，切主题这里会自动取到对应那套
+  const paletteSet = appearance?.set ?? EMPTY_PALETTE_SET;
+  const palette = resolvePalette(paletteSet, theme);
   const themeVars = palette ? buildAdminThemeVars(palette) : undefined;
 
   function refresh() {
@@ -156,7 +322,12 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AdminAppearance palette={palette} theme={theme} onChange={setPalette} />
+          <AdminAppearance
+            set={paletteSet}
+            theme={theme}
+            onChange={changeAppearance}
+            syncState={syncState}
+          />
           <Link
             href="/"
             className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"

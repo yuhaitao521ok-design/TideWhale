@@ -9,23 +9,31 @@ import {
   ADMIN_CARD_COLORS,
   ADMIN_PAGE_COLORS,
   ADMIN_PRESETS,
-  buildAdminThemeVars,
   normalizeHex,
+  paletteForScope,
   randomPalette,
+  resolvePalette,
   sitePalette,
-  writeAdminPalette,
+  withPaletteScope,
   type AdminColorOption,
   type AdminPalette,
+  type AdminPaletteScope,
+  type AdminPaletteSet,
   type AdminTheme,
 } from "@/lib/admin-appearance";
 
 type SlotKey = "page" | "card" | "accent";
+
+/** 与云端同步的状态：未知（还没问过）/ 已同步 / 只在本机。 */
+export type AdminSyncState = "unknown" | "cloud" | "local";
 
 const SLOT_COLORS: Record<SlotKey, AdminColorOption[]> = {
   page: ADMIN_PAGE_COLORS,
   card: ADMIN_CARD_COLORS,
   accent: ADMIN_ACCENT_COLORS,
 };
+
+const SCOPES: AdminPaletteScope[] = ["shared", "light", "dark"];
 
 /** 三个预览小圆点：页面 / 卡片 / 按钮。 */
 export function PaletteDots({ palette, theme }: { palette: AdminPalette | null; theme: AdminTheme }) {
@@ -109,21 +117,26 @@ function SlotRow({
  * - 配色方案：10 套调好的「页面 + 卡片 + 按钮」三色组合
  * - 三个色槽各自可选 16 个内置色，或用取色器挑任意颜色
  * - 随机配色：按和谐关系（同类 / 互补 / 三分）随机生成一套
+ * - 作用域：共用 / 亮色 / 暗色 —— 亮暗各存一套时，切到暗色会自动换成暗色那套
  *
  * 选中的配色以**内联 CSS 变量**写在后台根节点上，主站不受影响；
- * 「跟随站点」则清空变量，回到明暗主题默认外观。
+ * 「跟随站点」则清空当前作用域，回到明暗主题默认外观。
+ * 登录状态下配色还会同步到账号（`/api/me/settings` 的 `appearance` 分区）。
  */
 export default function AdminAppearance({
-  palette,
+  set,
   theme,
   onChange,
+  syncState,
 }: {
-  palette: AdminPalette | null;
+  set: AdminPaletteSet;
   theme: AdminTheme;
-  onChange: (next: AdminPalette | null) => void;
+  onChange: (next: AdminPaletteSet) => void;
+  syncState: AdminSyncState;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<AdminPaletteScope>("shared");
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -142,23 +155,43 @@ export default function AdminAppearance({
     };
   }, [open]);
 
+  const scopeLabels: Record<AdminPaletteScope, string> = {
+    shared: t("共用"),
+    light: t("亮色"),
+    dark: t("暗色"),
+  };
+
+  const ownPalette = set[scope];
+  const active = paletteForScope(set, scope, theme);
+  const effective = resolvePalette(set, theme);
+
+  /** 只改当前作用域，另外两套原样保留。 */
   function commit(next: AdminPalette | null) {
-    onChange(next);
-    writeAdminPalette(typeof window === "undefined" ? null : window.localStorage, next);
+    onChange(withPaletteScope(set, scope, next));
   }
 
-  /** 首次调整某个色槽时，先以当前主题的站点配色为底，得到一套完整配色。 */
+  /** 首次调整某个色槽时，先以当前作用域生效的配色为底，得到一套完整配色。 */
   function patchSlot(slot: SlotKey, hex: string) {
-    const base = palette ?? sitePalette(theme);
-    commit({ ...base, [slot]: hex });
+    commit({ ...active, [slot]: hex });
   }
 
-  const active = palette ?? sitePalette(theme);
   const presetActive = (preset: AdminPalette) =>
-    palette !== null &&
-    normalizeHex(palette.page) === normalizeHex(preset.page) &&
-    normalizeHex(palette.card) === normalizeHex(preset.card) &&
-    normalizeHex(palette.accent) === normalizeHex(preset.accent);
+    ownPalette !== null &&
+    normalizeHex(ownPalette.page) === normalizeHex(preset.page) &&
+    normalizeHex(ownPalette.card) === normalizeHex(preset.card) &&
+    normalizeHex(ownPalette.accent) === normalizeHex(preset.accent);
+
+  const scopeHint =
+    scope === "shared"
+      ? t("亮暗共用同一套配色")
+      : ownPalette
+        ? scope === theme
+          ? t("只在这个明暗下生效")
+          : t("切换右上角明暗即可看到效果")
+        : t("还没单独设置，先沿用「共用」");
+
+  const syncLabel =
+    syncState === "cloud" ? t("已同步到账号") : syncState === "local" ? t("仅保存在本机") : null;
 
   return (
     <div className="relative" ref={panelRef}>
@@ -174,7 +207,7 @@ export default function AdminAppearance({
               : "border-border text-muted-foreground hover:border-accent/40 hover:text-foreground"
           }`}
         >
-          <PaletteDots palette={palette} theme={theme} />
+          <PaletteDots palette={effective} theme={theme} />
           <span>{t("外观")}</span>
         </button>
         <ThemeToggle />
@@ -184,11 +217,40 @@ export default function AdminAppearance({
         <div
           role="dialog"
           aria-label={t("外观")}
-          className="absolute right-0 top-full z-50 mt-2 w-[330px] rounded-xl border border-border bg-popover p-3 shadow-[var(--shadow-pop)]"
+          className="absolute right-0 top-full z-50 mt-2 w-[340px] rounded-xl border border-border bg-popover p-3 shadow-[var(--shadow-pop)]"
         >
-          <p className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
-            {t("配色方案")}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+              {t("配色方案")}
+            </p>
+            <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
+              {SCOPES.map((key) => {
+                const selected = scope === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setScope(key)}
+                    aria-pressed={selected}
+                    className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] transition-colors ${
+                      selected
+                        ? "bg-accent text-accent-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {scopeLabels[key]}
+                    {set[key] !== null && (
+                      <span
+                        aria-hidden
+                        className={`h-1 w-1 rounded-full ${selected ? "bg-accent-foreground" : "bg-accent"}`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{scopeHint}</p>
           <div className="mt-1.5 grid grid-cols-2 gap-1">
             {ADMIN_PRESETS.map((preset) => {
               const selected = presetActive(preset);
@@ -239,7 +301,7 @@ export default function AdminAppearance({
             <button
               type="button"
               onClick={() => commit(null)}
-              disabled={palette === null}
+              disabled={ownPalette === null}
               className="h-7 rounded-md border border-border px-2 text-[11.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground disabled:opacity-40"
             >
               {t("跟随站点")}
@@ -248,6 +310,17 @@ export default function AdminAppearance({
           <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
             {t("文字与分隔线会按对比度自动适配，任意配色都能看清。")}
           </p>
+          {syncLabel && (
+            <p className="mt-0.5 flex items-center gap-1 text-[10px] leading-relaxed text-muted-foreground">
+              <span
+                aria-hidden
+                className={`h-1.5 w-1.5 rounded-full ${
+                  syncState === "cloud" ? "bg-positive-text" : "bg-border-strong"
+                }`}
+              />
+              {syncLabel}
+            </p>
+          )}
         </div>
       )}
     </div>

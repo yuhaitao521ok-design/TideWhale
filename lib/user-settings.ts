@@ -1,3 +1,4 @@
+import { sanitizeAdminPaletteSet, type AdminPaletteSet } from "@/lib/admin-appearance";
 import { sanitizeIndicatorConfigs, type IndicatorConfig } from "@/lib/indicators";
 import {
   RANGE_KEYS,
@@ -31,6 +32,8 @@ export interface SettingsSection<T> {
 /** Sections currently synced. Add new keys here as later phases land. */
 export interface SettingsData {
   chart?: SettingsSection<ChartSettings>;
+  /** 后台（/admin）外观：亮/暗两套配色跟着账号走。 */
+  appearance?: SettingsSection<AdminPaletteSet>;
 }
 
 /** Shape returned by GET/PATCH `/api/me/settings`. */
@@ -83,6 +86,25 @@ export function sanitizeChartSettings(raw: unknown): ChartSettings | null {
   };
 }
 
+/**
+ * 返回 null 表示这份数据根本不是配色设置（调用方应拒绝写入）；
+ * 三个作用域各自非法时只丢那一格，见 `sanitizeAdminPaletteSet`。
+ */
+export function sanitizeAppearanceSettings(raw: unknown): AdminPaletteSet | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  return sanitizeAdminPaletteSet(raw);
+}
+
+export function appearanceSection(
+  set: AdminPaletteSet,
+  updatedAt: number,
+): SettingsSection<AdminPaletteSet> {
+  return {
+    updatedAt: Number.isFinite(updatedAt) ? Math.max(0, Math.floor(updatedAt)) : 0,
+    value: sanitizeAdminPaletteSet(set),
+  };
+}
+
 function readSection<T>(
   raw: unknown,
   sanitize: (value: unknown) => T | null,
@@ -109,6 +131,9 @@ export function sanitizeSettingsData(raw: unknown): SettingsData {
 
   const chart = readSection(source.chart, sanitizeChartSettings);
   if (chart) next.chart = chart;
+
+  const appearance = readSection(source.appearance, sanitizeAppearanceSettings);
+  if (appearance) next.appearance = appearance;
 
   return next;
 }

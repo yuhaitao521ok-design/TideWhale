@@ -4,8 +4,10 @@ import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase, isSameOrigin } from "@/lib/auth/route";
 import { asObject } from "@/lib/auth/validation";
 import {
+  appearanceSection,
   chartSection,
   exceedsSettingsLimit,
+  sanitizeAppearanceSettings,
   sanitizeChartSettings,
   sanitizeSettingsData,
   type CloudSettingsPayload,
@@ -16,7 +18,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Sections the API accepts today. Extend together with `SettingsData`. */
-const KNOWN_SECTIONS = new Set(["chart"]);
+const KNOWN_SECTIONS = new Set(["chart", "appearance"]);
 
 const MISSING_RPC = /does not exist|PGRST202|42883/i;
 
@@ -126,6 +128,22 @@ export async function PATCH(request: NextRequest) {
         ? Math.max(0, Math.floor(chartRaw.updatedAt))
         : 0;
     sections.chart = chartSection(value, updatedAt);
+  }
+
+  if (sectionsRaw.appearance !== undefined) {
+    const appearanceRaw = asObject(sectionsRaw.appearance);
+    const value = sanitizeAppearanceSettings(appearanceRaw.value);
+    if (!value) {
+      return NextResponse.json(
+        { error: "外观设置不合法", code: "invalid_settings" },
+        { status: 400 },
+      );
+    }
+    const updatedAt =
+      typeof appearanceRaw.updatedAt === "number" && Number.isFinite(appearanceRaw.updatedAt)
+        ? Math.max(0, Math.floor(appearanceRaw.updatedAt))
+        : 0;
+    sections.appearance = appearanceSection(value, updatedAt);
   }
 
   if (Object.keys(sections).length === 0) {

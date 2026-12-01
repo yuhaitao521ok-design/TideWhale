@@ -3,25 +3,32 @@ import assert from "node:assert/strict";
 
 import {
   ADMIN_ACCENT_COLORS,
+  ADMIN_APPEARANCE_KEY,
   ADMIN_CARD_COLORS,
   ADMIN_PAGE_COLORS,
   ADMIN_PALETTE_KEY,
   ADMIN_PRESETS,
   ADMIN_MIN_TEXT_CONTRAST,
   ADMIN_TEXT_LIGHT,
+  EMPTY_PALETTE_SET,
   buildAdminThemeVars,
   contrastRatio,
   hexToRgba,
   isDarkColor,
+  isPaletteSetEmpty,
   mixHex,
   normalizeHex,
   normalizePalette,
+  paletteForScope,
   randomPalette,
   readableForeground,
-  readAdminPalette,
+  readAdminAppearance,
   relativeLuminance,
+  resolvePalette,
+  sanitizeAdminPaletteSet,
   sitePalette,
-  writeAdminPalette,
+  withPaletteScope,
+  writeAdminAppearance,
   type AdminPalette,
 } from "@/lib/admin-appearance";
 
@@ -189,35 +196,122 @@ test("normalizePalette：三个色槽齐全才有效", () => {
   assert.equal(normalizePalette("nope"), null);
 });
 
-test("readAdminPalette / writeAdminPalette：读写、清空与异常兜底", () => {
+const LIGHT_PALETTE: AdminPalette = { page: "#fbf7ef", card: "#fffdf9", accent: "#d97706" };
+const DARK_PALETTE: AdminPalette = { page: "#0b1220", card: "#131c2e", accent: "#60a5fa" };
+
+test("resolvePalette：亮/暗各一套时按当前明暗取，缺了用共用，再缺就跟随站点", () => {
+  assert.equal(resolvePalette(null, "light"), null);
+  assert.equal(resolvePalette(EMPTY_PALETTE_SET, "dark"), null);
+
+  const sharedOnly = { ...EMPTY_PALETTE_SET, shared: DARK_PALETTE };
+  assert.deepEqual(resolvePalette(sharedOnly, "light"), DARK_PALETTE);
+  assert.deepEqual(resolvePalette(sharedOnly, "dark"), DARK_PALETTE);
+
+  const lightOnly = { ...EMPTY_PALETTE_SET, light: LIGHT_PALETTE };
+  assert.deepEqual(resolvePalette(lightOnly, "light"), LIGHT_PALETTE);
+  assert.equal(resolvePalette(lightOnly, "dark"), null);
+
+  const both = { shared: DARK_PALETTE, light: LIGHT_PALETTE, dark: null };
+  assert.deepEqual(resolvePalette(both, "light"), LIGHT_PALETTE);
+  assert.deepEqual(resolvePalette(both, "dark"), DARK_PALETTE);
+});
+
+test("paletteForScope：编辑某个作用域时按 自己的 → 共用的 → 站点默认 打底", () => {
+  assert.deepEqual(paletteForScope(null, "shared", "dark"), sitePalette("dark"));
+  assert.deepEqual(paletteForScope(null, "light", "dark"), sitePalette("light"));
+  assert.deepEqual(paletteForScope(null, "dark", "light"), sitePalette("dark"));
+
+  const sharedOnly = { ...EMPTY_PALETTE_SET, shared: DARK_PALETTE };
+  assert.deepEqual(paletteForScope(sharedOnly, "light", "light"), DARK_PALETTE);
+  assert.deepEqual(paletteForScope(sharedOnly, "shared", "light"), DARK_PALETTE);
+
+  const both = { shared: DARK_PALETTE, light: LIGHT_PALETTE, dark: null };
+  assert.deepEqual(paletteForScope(both, "light", "dark"), LIGHT_PALETTE);
+});
+
+test("withPaletteScope：只改一个作用域，其它不动；传 null 即回到跟随站点", () => {
+  const start = { shared: DARK_PALETTE, light: null, dark: null };
+  const withLight = withPaletteScope(start, "light", LIGHT_PALETTE);
+  assert.deepEqual(withLight, { shared: DARK_PALETTE, light: LIGHT_PALETTE, dark: null });
+  assert.equal(start.light, null); // 不改原对象
+
+  const cleared = withPaletteScope(withLight, "shared", null);
+  assert.deepEqual(cleared, { shared: null, light: LIGHT_PALETTE, dark: null });
+
+  // 非法配色按「跟随站点」处理，不会写入半套
+  const dirty = withPaletteScope(start, "dark", { page: "#ffffff" } as unknown as AdminPalette);
+  assert.equal(dirty.dark, null);
+
+  // 3 位写法会规范成 6 位
+  const shorthand = withPaletteScope(null, "shared", { page: "#FFF", card: "#000", accent: "#ABC" });
+  assert.deepEqual(shorthand.shared, { page: "#ffffff", card: "#000000", accent: "#aabbcc" });
+
+  assert.equal(isPaletteSetEmpty(EMPTY_PALETTE_SET), true);
+  assert.equal(isPaletteSetEmpty(shorthand), false);
+  assert.equal(isPaletteSetEmpty({ shared: null, light: null, dark: LIGHT_PALETTE }), false);
+});
+
+test("sanitizeAdminPaletteSet：坏的那一格只丢那一格", () => {
+  assert.deepEqual(sanitizeAdminPaletteSet(null), EMPTY_PALETTE_SET);
+  assert.deepEqual(sanitizeAdminPaletteSet("nope"), EMPTY_PALETTE_SET);
+  assert.deepEqual(sanitizeAdminPaletteSet([]), EMPTY_PALETTE_SET);
+  assert.deepEqual(sanitizeAdminPaletteSet({}), EMPTY_PALETTE_SET);
+
+  assert.deepEqual(
+    sanitizeAdminPaletteSet({
+      shared: { page: "#FFF", card: "#000", accent: "#abc" },
+      light: { page: "#ffffff" },
+      dark: DARK_PALETTE,
+    }),
+    {
+      shared: { page: "#ffffff", card: "#000000", accent: "#aabbcc" },
+      light: null,
+      dark: DARK_PALETTE,
+    },
+  );
+});
+
+function createStorage() {
   const store = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => store.set(key, value),
+  return {
+    store,
+    storage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
   };
+}
 
-  const palette = { page: "#0b1220", card: "#131c2e", accent: "#60a5fa" };
-  writeAdminPalette(storage, palette);
-  assert.deepEqual(readAdminPalette(storage), palette);
-  assert.equal(store.get(ADMIN_PALETTE_KEY), JSON.stringify(palette));
+test("readAdminAppearance / writeAdminAppearance：v2 读写、清空与异常兜底", () => {
+  const { store, storage } = createStorage();
 
-  // 跟随站点 → 写空串，读回 null
-  writeAdminPalette(storage, null);
-  assert.equal(readAdminPalette(storage), null);
+  assert.equal(readAdminAppearance(storage), null);
 
-  // 损坏的 JSON
-  store.set(ADMIN_PALETTE_KEY, "{not json");
-  assert.equal(readAdminPalette(storage), null);
+  const record = { updatedAt: 1_700_000_000_000, set: { ...EMPTY_PALETTE_SET, shared: DARK_PALETTE } };
+  writeAdminAppearance(storage, record);
+  assert.deepEqual(readAdminAppearance(storage), record);
+  assert.ok(store.get(ADMIN_APPEARANCE_KEY)?.includes("1700000000000"));
 
-  // 半套配色直接作废
-  store.set(ADMIN_PALETTE_KEY, JSON.stringify({ page: "#ffffff" }));
-  assert.equal(readAdminPalette(storage), null);
+  // 时间戳：小数截断、负数归零
+  writeAdminAppearance(storage, { updatedAt: -5.7, set: EMPTY_PALETTE_SET });
+  assert.equal(readAdminAppearance(storage)?.updatedAt, 0);
 
-  // 无 storage / 抛异常
-  assert.equal(readAdminPalette(null), null);
-  assert.doesNotThrow(() => writeAdminPalette(null, palette));
+  // 完全清空
+  writeAdminAppearance(storage, null);
+  assert.equal(readAdminAppearance(storage), null);
+
+  // 损坏的 JSON / 结构不对
+  store.set(ADMIN_APPEARANCE_KEY, "{not json");
+  assert.equal(readAdminAppearance(storage), null);
+  store.set(ADMIN_APPEARANCE_KEY, "[1,2]");
+  assert.equal(readAdminAppearance(storage), null);
+
+  // 无 storage / 读抛异常 / 写超配额都不炸
+  assert.equal(readAdminAppearance(null), null);
+  assert.doesNotThrow(() => writeAdminAppearance(null, record));
   assert.equal(
-    readAdminPalette({
+    readAdminAppearance({
       getItem: () => {
         throw new Error("blocked");
       },
@@ -225,16 +319,43 @@ test("readAdminPalette / writeAdminPalette：读写、清空与异常兜底", ()
     null,
   );
   assert.doesNotThrow(() =>
-    writeAdminPalette(
+    writeAdminAppearance(
       {
         setItem: () => {
           throw new Error("quota");
         },
       },
-      palette,
+      record,
     ),
   );
 });
+
+test("旧版 key 自动迁移：单套配色变成 shared，写回后旧键被清掉", () => {
+  const { store, storage } = createStorage();
+
+  store.set(ADMIN_PALETTE_KEY, JSON.stringify(DARK_PALETTE));
+  assert.deepEqual(readAdminAppearance(storage), {
+    updatedAt: 0,
+    set: { ...EMPTY_PALETTE_SET, shared: DARK_PALETTE },
+  });
+
+  // 写入新格式后旧键消失
+  writeAdminAppearance(storage, { updatedAt: 42, set: { ...EMPTY_PALETTE_SET, shared: DARK_PALETTE } });
+  assert.equal(store.has(ADMIN_PALETTE_KEY), false);
+
+  // 清空后旧键也不会复活（否则「跟随站点」会被旧配色盖回去）
+  writeAdminAppearance(storage, null);
+  store.set(ADMIN_PALETTE_KEY, JSON.stringify(DARK_PALETTE));
+  assert.equal(readAdminAppearance(storage), null);
+
+  // 旧键本身损坏 → 当作没设置过
+  const broken = new Map<string, string>([[ADMIN_PALETTE_KEY, "{oops"]]);
+  assert.equal(
+    readAdminAppearance({ getItem: (key: string) => broken.get(key) ?? null }),
+    null,
+  );
+});
+
 
 test("每个色板色值都能生成可读主题（防止某个颜色被漏掉）", () => {
   const fallback = sitePalette("light");

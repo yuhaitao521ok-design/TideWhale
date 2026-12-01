@@ -199,10 +199,13 @@ git ls-remote --heads origin   # 期望只有 refs/heads/main
   - **卡片**：框里面的颜色（卡片 / 弹层 / 弱化块）—— 16 个内置色
   - **按钮**：按钮色（主按钮、链接、聚焦环）—— 16 个高饱和色
   - 每行末尾还有取色器，可以挑**任意** hex；另有 **10 套预设方案**（午夜蓝 / 森林 / 赛博 / 落日 / 奶油 / 樱花 / 海盐 / 紫罗兰 / 沙漠 / 极简）和 **随机配色**（按同类 / 互补 / 三分关系生成，自动调剂对比度）
+  - **作用域：共用 / 亮色 / 暗色** —— 「共用」一套两处都用；给亮色或暗色单独设一套后，右上角 ☀/☾ 切明暗时配色会自动跟着换（没单独设的那一侧仍沿用「共用」）。作用域按钮上的小圆点表示这一格已经存了自己的配色
   - 实现：`lib/admin-appearance.ts` 的 `buildAdminThemeVars()` 把三个色槽算成 `--background` / `--card` / `--popover` / `--muted` / `--border` / `--border-strong` / `--overlay` / `--hover` / `--accent*` / `--foreground` / `--muted-foreground`，**内联在后台根节点**上，主站不受影响
   - 文字色按 WCAG 相对亮度自动选择（≥ 4.4:1），页面与卡片明暗相反时会把页面底往卡片方向微调，避免出现读不清的组合
   - 底色另有一层 `fixed inset-0 -z-10` 铺满视口，否则只有内层容器变色、页面边缘仍是默认底
-  - 偏好存在 `localStorage` 的 `data-insider:admin-palette:v1`（整套三个色值，缺一即回落到「跟随站点」）；亮暗开关仍复用全站 `data-insider:theme`
+  - **跟着账号走**：登录状态下配色会同步到 `user_settings.data.appearance`（走 `GET/PATCH /api/me/settings` 的 `appearance` 分区，与图表设置同一套 RPC / 版本冲突处理），换设备登录直接带上；面板底部会显示「已同步到账号」或「仅保存在本机」。未登录 / `AUTH_ENABLED=0` / 迁移未应用（501）时**静默降级为仅本机**，不弹错
+  - 本地缓存 `data-insider:admin-appearance:v2` = `{ updatedAt, set: { shared, light, dark } }`；老键 `data-insider:admin-palette:v1`（只有一套配色）会被自动迁移成 `shared`，并在下一次写入时删掉，避免「跟随站点」被旧配色复活。本地/云端按 `updatedAt` 取新的，相同时间戳不写回
+  - 亮暗开关复用全站 `data-insider:theme`，与主站共用同一个偏好
 
 鉴权在服务端完成：未登录 → 提示登录；无控制台权限 → 提示无权限（**不加载任何数据**）；`/api/admin/overview` 与 `/api/admin/roles` 各自校验（401 / 403）。页面 `noindex`。
 

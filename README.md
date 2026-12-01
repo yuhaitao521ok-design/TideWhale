@@ -109,7 +109,7 @@ npm run build && npm start
 
 `AUTH_ENABLED=1` 并配好 Supabase 后，页面右上角出现账号菜单，支持邮箱密码、Google 登录、忘记 / 重置密码：
 
-- **登录后**：自选股、分组、组内顺序与多自选列表（`/api/me/watchlist`、`/api/me/watchlists`）、图表设置（周期 / 间隔 / 指标 / 折线-K 线，`/api/me/settings`）、价格提醒（`/api/me/alerts`）、回测库 / 对比快照（`/api/me/backtest-*`）与研究页标的池（`/api/me/research-pool`，最多 100 只）都按账号保存到 Supabase，带版本号 / 合并策略，换设备 / 换浏览器直接同步；
+- **登录后**：自选股、分组、组内顺序与多自选列表（`/api/me/watchlist`、`/api/me/watchlists`）、图表设置（周期 / 间隔 / 指标 / 折线-K 线，`/api/me/settings`）、后台 `/admin` 的外观配色（同一接口的 `appearance` 分区，含亮/暗两套）、价格提醒（`/api/me/alerts`）、回测库 / 对比快照（`/api/me/backtest-*`）与研究页标的池（`/api/me/research-pool`，最多 100 只）都按账号保存到 Supabase，带版本号 / 合并策略，换设备 / 换浏览器直接同步；
 - **未登录**：与以前完全一样，走 localStorage，匿名可用，不强制登录；
 - **`AUTH_ENABLED=0`（默认）**：登录入口隐藏，`/api/me/*` 统一返回 404 `auth_disabled`，页面与 API 行为不变。
 
