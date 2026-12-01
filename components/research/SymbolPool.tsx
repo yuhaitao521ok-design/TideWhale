@@ -9,6 +9,12 @@ interface SymbolPoolProps {
   onRemove: (symbol: string) => void;
   onReset: () => void;
   onClear: () => void;
+  /** 把「行情」页的自选股导入进来（已在池中的跳过） */
+  onImportWatchlist?: () => void;
+  /** 导入进行中（按钮置灰，避免连点） */
+  importing?: boolean;
+  /** 导入结果提示（成功 / 没有自选股 / 失败），显示在按钮下方 */
+  importMessage?: string | null;
   /** 正在加载的标的（显示脉冲点） */
   pending?: string[];
   /** 紧凑模式：放进相关性矩阵头部 */
@@ -22,6 +28,9 @@ export default function SymbolPool({
   onRemove,
   onReset,
   onClear,
+  onImportWatchlist,
+  importing = false,
+  importMessage = null,
   pending = [],
   compact = false,
 }: SymbolPoolProps) {
@@ -34,12 +43,32 @@ export default function SymbolPool({
         <div className={compact ? "w-full max-w-xs" : "w-full max-w-md"}>
           <SearchBox onPick={onAdd} />
         </div>
+        {onImportWatchlist && (
+          <button
+            type="button"
+            onClick={onImportWatchlist}
+            disabled={importing}
+            title={t("导入行情页的自选股，已在池中的会跳过")}
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 3v10m0 0 3.5-3.5M12 13 8.5 9.5M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {importing ? t("导入中…") : t("导入自选")}
+          </button>
+        )}
         <button
           type="button"
           onClick={onReset}
           className="h-8 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
-          {t("恢复自选")}
+          {t("恢复默认")}
         </button>
         <button
           type="button"
@@ -52,6 +81,12 @@ export default function SymbolPool({
           {symbols.length} {t("只")}
         </span>
       </div>
+
+      {importMessage && (
+        <p role="status" className="text-[10.5px] leading-4 text-accent">
+          {importMessage}
+        </p>
+      )}
 
       <div
         className={

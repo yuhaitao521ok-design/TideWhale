@@ -42,6 +42,7 @@ import {
   type AlphaBeta,
 } from "@/lib/quant";
 import { DEFAULT_WATCHLIST, RANGE_CONFIG, type ChartPoint, type RangeKey } from "@/lib/types";
+import { loadWatchlistSymbols, mergeSymbols } from "@/lib/watchlist-import";
 
 const WATCHLIST_KEY = "data-insider:watchlist:v1";
 const UNIVERSE_KEY = "data-insider:research:universe:v1";
@@ -125,6 +126,8 @@ export default function ResearchDashboard() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideHighlight, setGuideHighlight] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [importingFromWatchlist, setImportingFromWatchlist] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   /* -------------------------- Phase 1c 云端同步状态 -------------------------- */
   const [poolReady, setPoolReady] = useState(false);
@@ -515,6 +518,37 @@ export default function ResearchDashboard() {
     if (focus === symbol) setFocus(null);
   }
 
+  /**
+   * 把「行情」页的自选股导入标的池（相关性矩阵与标的池共用这一份状态）。
+   * 本地优先（就是行情页当前看到的那一份），本地为空才问云端；已在池中的跳过。
+   */
+  async function importFromWatchlist() {
+    if (importingFromWatchlist) return;
+    setImportingFromWatchlist(true);
+    setImportMessage(null);
+    try {
+      const { symbols: incoming } = await loadWatchlistSymbols(cloudUserId, {
+        limit: MAX_RESEARCH_SYMBOLS,
+      });
+      if (incoming.length === 0) {
+        setImportMessage(t("行情里还没有自选股"));
+        return;
+      }
+
+      const { next, added } = mergeSymbols(symbols, incoming, MAX_RESEARCH_SYMBOLS);
+      if (added === 0) {
+        setImportMessage(t("自选股都已在标的池里"));
+        return;
+      }
+      setSymbols(next);
+      setImportMessage(`${t("已从行情导入")} ${added} ${t("只")}`);
+    } catch {
+      setImportMessage(t("导入失败，请稍后重试"));
+    } finally {
+      setImportingFromWatchlist(false);
+    }
+  }
+
   function explain(id: string) {
     setGuideOpen(true);
     setGuideHighlight(id);
@@ -643,6 +677,9 @@ export default function ResearchDashboard() {
                 onRemove={removeSymbol}
                 onReset={() => setSymbols([...DEFAULT_WATCHLIST])}
                 onClear={() => setSymbols([])}
+                onImportWatchlist={importFromWatchlist}
+                importing={importingFromWatchlist}
+                importMessage={importMessage}
                 pending={pending}
               />
               {cloudError ? (
@@ -746,6 +783,9 @@ export default function ResearchDashboard() {
             onRemove={removeSymbol}
             onReset={() => setSymbols([...DEFAULT_WATCHLIST])}
             onClear={() => setSymbols([])}
+            onImportWatchlist={importFromWatchlist}
+            importing={importingFromWatchlist}
+            importMessage={importMessage}
           />
 
           <div className="grid gap-4 xl:grid-cols-2">

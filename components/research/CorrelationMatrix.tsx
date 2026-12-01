@@ -27,6 +27,10 @@ interface CorrelationMatrixProps {
   onRemove: (symbol: string) => void;
   onReset: () => void;
   onClear: () => void;
+  /** 从「行情」页的自选股导入（透传给头部的 SymbolPool） */
+  onImportWatchlist?: () => void;
+  importing?: boolean;
+  importMessage?: string | null;
 }
 
 type Pair = { i: number; j: number; value: number; samples: number };
@@ -42,6 +46,9 @@ export default function CorrelationMatrix({
   onRemove,
   onReset,
   onClear,
+  onImportWatchlist,
+  importing,
+  importMessage,
 }: CorrelationMatrixProps) {
   const { t } = useI18n();
   const [orderBy, setOrderBy] = useState<"cluster" | "symbol">("cluster");
@@ -192,6 +199,9 @@ export default function CorrelationMatrix({
           onRemove={onRemove}
           onReset={onReset}
           onClear={onClear}
+          onImportWatchlist={onImportWatchlist}
+          importing={importing}
+          importMessage={importMessage}
           pending={pending}
         />
       </div>
