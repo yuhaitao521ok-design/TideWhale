@@ -26,24 +26,52 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
 
   return (
     <section id="factor-guide" className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <div className="min-w-0">
-          <h2 className="text-[13px] font-medium">{t("因子说明")}</h2>
-          <p className="mt-0.5 truncate text-[10.5px] text-muted-foreground">
-            {t("每个因子在算什么、怎么读、参考区间，以及整张表的阅读顺序")}
-          </p>
-        </div>
+      {/* 整块头部就是展开/收起按钮：不再依赖右侧那个小按钮，
+          点击标题、副标题、空白处都会展开（键盘 Enter / 空格同样可用） */}
+      <h2 className="border-b border-border">
         <button
           type="button"
           onClick={onToggle}
-          className="h-7 shrink-0 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          aria-expanded={open}
+          aria-controls="factor-guide-body"
+          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
-          {open ? t("收起") : t("展开")}
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-baseline gap-x-1.5">
+              <span className="text-[13px] font-medium text-foreground">{t("因子说明")}</span>
+              {!open && (
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  {t("（点击展开说明）")}
+                </span>
+              )}
+            </span>
+            <span className="mt-0.5 block truncate text-[10.5px] font-normal text-muted-foreground">
+              {t("每个因子在算什么、怎么读、参考区间，以及整张表的阅读顺序")}
+            </span>
+          </span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            className={`shrink-0 text-muted-foreground transition-transform duration-200 ${
+              open ? "rotate-180" : ""
+            }`}
+          >
+            <path
+              d="m6 9.5 6 6 6-6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </button>
-      </div>
+      </h2>
 
       {open && (
-        <div className="space-y-4 p-4">
+        <div id="factor-guide-body" className="space-y-4 p-4">
           <div className="rounded-lg border border-border bg-muted/40 p-3">
             <p className="mb-2 text-[11.5px] font-medium text-foreground">{t("怎么看这张表")}</p>
             <ol className="space-y-1.5">
