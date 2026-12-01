@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import SymbolPool from "@/components/research/SymbolPool";
 import type { ResearchRow } from "@/components/research/types";
 import { formatNumber } from "@/lib/format";
+import { correlationHeatColor, heatLegendGradient } from "@/lib/heat-scale";
 import { useI18n } from "@/lib/i18n";
 import {
   MIN_CORRELATION_SAMPLES,
@@ -13,6 +14,7 @@ import {
   fisherAverageCorrelation,
   seriateCorrelation,
 } from "@/lib/quant";
+import { useThemeMode } from "@/lib/theme-mode";
 
 interface CorrelationMatrixProps {
   /** 标的池（含尚未加载完成的） */
@@ -25,16 +27,6 @@ interface CorrelationMatrixProps {
   onRemove: (symbol: string) => void;
   onReset: () => void;
   onClear: () => void;
-}
-
-function cellColor(value: number | null): string {
-  if (value === null) return "var(--muted)";
-  const magnitude = Math.min(1, Math.abs(value));
-  // 0 附近保持中性，避免「几乎不相关」也被涂成浅红/浅绿
-  if (magnitude < 0.1) return "var(--muted)";
-  const base = value >= 0 ? "var(--positive)" : "var(--negative)";
-  const strength = Math.round(16 + ((magnitude - 0.1) / 0.9) * 68);
-  return `color-mix(in srgb, ${base} ${strength}%, transparent)`;
 }
 
 type Pair = { i: number; j: number; value: number; samples: number };
@@ -247,6 +239,7 @@ function MatrixBody({
   onRemove: (symbol: string) => void;
 }) {
   const { t } = useI18n();
+  const theme = useThemeMode();
 
   return (
     <>
@@ -291,14 +284,14 @@ function MatrixBody({
             </b>
           </span>
         )}
-        <span className="ml-auto inline-flex items-center gap-1">
-          <span>-1</span>
+        <span
+          className="ml-auto inline-flex items-center gap-1"
+          title={t("颜色越深=相关性越强；绿色=同涨同跌，红色=反向")}
+        >
+          <span>−1</span>
           <span
-            className="h-2 w-24 rounded-full"
-            style={{
-              background:
-                "linear-gradient(90deg, color-mix(in srgb, var(--negative) 65%, transparent), transparent, color-mix(in srgb, var(--positive) 65%, transparent))",
-            }}
+            className="h-2 w-24 rounded-full ring-1 ring-inset ring-black/10 dark:ring-white/15"
+            style={{ background: heatLegendGradient(theme) }}
           />
           <span>+1</span>
         </span>
@@ -352,13 +345,18 @@ function MatrixBody({
                 {indexOrder.map((indexB) => {
                   const value = matrix[indexA]?.[indexB] ?? null;
                   const same = indexA === indexB;
+                  const heat = correlationHeatColor(value, theme);
                   return (
                     <td key={`cell-${rows[indexA].symbol}-${rows[indexB].symbol}`} className="p-0.5">
                       <div
                         className={`num flex h-5 min-w-[38px] items-center justify-center rounded ${
-                          same ? "font-medium text-foreground/70" : "text-foreground/85"
+                          same ? "font-medium text-foreground/70" : "font-medium"
                         }`}
-                        style={{ background: same ? "var(--muted)" : cellColor(value) }}
+                        style={
+                          same
+                            ? { background: "var(--muted)" }
+                            : { background: heat.background, color: heat.color }
+                        }
                         title={`${rows[indexA].symbol} / ${rows[indexB].symbol}：${
                           value === null ? "--" : value.toFixed(3)
                         }${
@@ -379,7 +377,7 @@ function MatrixBody({
       </div>
 
       <p className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground">
-        {t("绿=同涨同跌，红=反向；平均相关性越低、分散度越高。相关性会随行情变化，建议切换区间对比。")}
+        {t("绿=同涨同跌，红=反向，颜色越深相关越强；平均相关性越低、分散度越高。相关性会随行情变化，建议切换区间对比。")}
       </p>
       <p className="px-4 pb-2 text-[10px] leading-4 text-muted-foreground">
         {t("样本 ≥ 20 个交易日的配对才计入；平均相关性用 Fisher z；悬停单元格可看共同交易日数。")}
