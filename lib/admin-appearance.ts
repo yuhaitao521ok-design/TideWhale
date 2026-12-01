@@ -9,6 +9,9 @@
  * 文字色、分隔线、悬停层等派生量由 `buildAdminThemeVars()` 按对比度自动算出，
  * 所以再夸张的底色也不会出现看不清的字。
  *
+ * 一套配色可以只设一次（`shared`，亮暗共用），也可以给亮色 / 暗色各存一套
+ * （`light` / `dark`），这样切到暗色时自定义色也会跟着换。
+ *
  * 所有变量都是**内联到后台根节点**的 CSS 自定义属性，主站完全不受影响。
  */
 
@@ -114,6 +117,7 @@ export const ADMIN_PRESETS: AdminPreset[] = [
   { name: "极简", page: "#f2f2f3", card: "#ffffff", accent: "#111827" },
 ];
 
+/** 旧版（只有一套配色）的存储键，只用于迁移读取。 */
 export const ADMIN_PALETTE_KEY = "data-insider:admin-palette:v1";
 
 /* -------------------------------------------------------------------------- */
@@ -347,11 +351,88 @@ export function randomPalette(random: () => number = Math.random): AdminPalette 
 }
 
 /* -------------------------------------------------------------------------- */
+/*  亮 / 暗两套配色                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * 三个色槽在两种明暗下的取法：
+ * - `shared`  两边共用的那一套（默认）
+ * - `light` / `dark` 只在对应明暗下生效，填了就盖过 `shared`
+ *
+ * 任一项为 `null` 表示「这一格跟随站点」。
+ */
+export interface AdminPaletteSet {
+  shared: AdminPalette | null;
+  light: AdminPalette | null;
+  dark: AdminPalette | null;
+}
+
+export type AdminPaletteScope = keyof AdminPaletteSet;
+
+export const EMPTY_PALETTE_SET: AdminPaletteSet = { shared: null, light: null, dark: null };
+
+/** 当前明暗下真正生效的配色；`null` = 跟随站点。 */
+export function resolvePalette(
+  set: AdminPaletteSet | null | undefined,
+  theme: AdminTheme,
+): AdminPalette | null {
+  if (!set) return null;
+  return set[theme] ?? set.shared ?? null;
+}
+
+/**
+ * 面板正在编辑某个作用域时用哪套配色当「底」：
+ * 该作用域自己的 → 共用的 → 站点默认。这样第一次调某个色槽不会突然跳色。
+ */
+export function paletteForScope(
+  set: AdminPaletteSet | null | undefined,
+  scope: AdminPaletteScope,
+  theme: AdminTheme,
+): AdminPalette {
+  const own = set?.[scope];
+  if (own) return own;
+  if (set?.shared) return set.shared;
+  // 编辑亮/暗作用域时按那个明暗的站点默认打底；编辑「共用」时按当前看到的明暗打底
+  return sitePalette(scope === "shared" ? theme : scope);
+}
+
+/** 只改一个作用域，另外两个原样保留；传 `null` 即该作用域回到「跟随站点」。 */
+export function withPaletteScope(
+  set: AdminPaletteSet | null | undefined,
+  scope: AdminPaletteScope,
+  palette: AdminPalette | null,
+): AdminPaletteSet {
+  return { ...(set ?? EMPTY_PALETTE_SET), [scope]: palette ? normalizePalette(palette) : null };
+}
+
+/** 三个作用域都是「跟随站点」。 */
+export function isPaletteSetEmpty(set: AdminPaletteSet): boolean {
+  return !set.shared && !set.light && !set.dark;
+}
+
+/**
+ * 宽松解析：某一格坏掉只丢那一格，不整份作废。
+ * 本地缓存与云端数据都走这里（服务端也用同一个函数，避免两边规则漂移）。
+ */
+export function sanitizeAdminPaletteSet(raw: unknown): AdminPaletteSet {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...EMPTY_PALETTE_SET };
+  const source = raw as Record<string, unknown>;
+  return {
+    shared: normalizePalette(source.shared),
+    light: normalizePalette(source.light),
+    dark: normalizePalette(source.dark),
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /*  持久化                                                                      */
 /* -------------------------------------------------------------------------- */
 
 type ReadableStorage = { getItem: (key: string) => string | null };
-type WritableStorage = { setItem: (key: string, value: string) => void };
+type WritableStorage = {
+  setItem: (key: string, value: string) => void;
+  removeItem?: (key: string) => void;
+};
 
 /** 三个色槽都合法才算有效配色；缺一个就整体作废，避免出现半套主题。 */
 export function normalizePalette(value: unknown): AdminPalette | null {
@@ -364,33 +445,70 @@ export function normalizePalette(value: unknown): AdminPalette | null {
   return { page, card, accent };
 }
 
-/** `null` 表示「跟随站点」。 */
-export function readAdminPalette(storage?: ReadableStorage | null): AdminPalette | null {
+/** v2 存储键：三个作用域 + 变更时间。 */
+export const ADMIN_APPEARANCE_KEY = "data-insider:admin-appearance:v2";
+
+/** 本地记录：`updatedAt` 用来和云端比较谁更新（和 `/api/me/settings` 的分区同构）。 */
+export interface AdminAppearanceRecord {
+  updatedAt: number;
+  set: AdminPaletteSet;
+}
+
+function readUpdatedAt(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
+/**
+ * 读本地偏好。优先 v2；没有 v2 时把旧版的单套配色迁移成 `shared`
+ * （`updatedAt` 记 0，云端若有更新的记录会盖过它）。
+ */
+export function readAdminAppearance(storage?: ReadableStorage | null): AdminAppearanceRecord | null {
   if (!storage) return null;
   try {
-    const raw = storage.getItem(ADMIN_PALETTE_KEY);
-    if (!raw) return null;
-    return normalizePalette(JSON.parse(raw));
+    const raw = storage.getItem(ADMIN_APPEARANCE_KEY);
+    // 空串 = 显式清空过，此时不再回看旧键，否则「跟随站点」会被旧配色复活
+    if (raw === "") return null;
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+      const record = parsed as Record<string, unknown>;
+      return { updatedAt: readUpdatedAt(record.updatedAt), set: sanitizeAdminPaletteSet(record.set) };
+    }
+
+    const legacy = storage.getItem(ADMIN_PALETTE_KEY);
+    if (!legacy) return null;
+    const palette = normalizePalette(JSON.parse(legacy));
+    if (!palette) return null;
+    return { updatedAt: 0, set: { ...EMPTY_PALETTE_SET, shared: palette } };
   } catch {
-    // JSON 损坏 / 隐私模式读取失败 → 回到跟随站点
+    // JSON 损坏 / 隐私模式读取失败 → 当作没设置过
     return null;
   }
 }
 
-export function writeAdminPalette(
+export function writeAdminAppearance(
   storage: WritableStorage | null | undefined,
-  palette: AdminPalette | null,
+  record: AdminAppearanceRecord | null,
 ): void {
   if (!storage) return;
   try {
-    if (!palette) {
-      storage.setItem(ADMIN_PALETTE_KEY, "");
-      return;
+    if (!record) {
+      storage.setItem(ADMIN_APPEARANCE_KEY, "");
+    } else {
+      storage.setItem(
+        ADMIN_APPEARANCE_KEY,
+        JSON.stringify({ updatedAt: readUpdatedAt(record.updatedAt), set: sanitizeAdminPaletteSet(record.set) }),
+      );
     }
-    const safe = normalizePalette(palette);
-    storage.setItem(ADMIN_PALETTE_KEY, safe ? JSON.stringify(safe) : "");
+    // 迁移完成：删掉旧键，否则以后清空 v2 时旧配色又会被读回来
+    try {
+      storage.removeItem?.(ADMIN_PALETTE_KEY);
+    } catch {
+      // 只读存储
+    }
   } catch {
     // 配额 / 隐私模式写入失败不影响当前会话
   }
 }
+
 

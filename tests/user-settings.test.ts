@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 
 import {
   MAX_SETTINGS_BYTES,
+  appearanceSection,
   chartSection,
   exceedsSettingsLimit,
   parseSettingsCache,
   pickNewerSection,
+  sanitizeAppearanceSettings,
   sanitizeChartSettings,
   sanitizeSettingsData,
   serializeSettingsCache,
@@ -117,3 +119,80 @@ test("exceedsSettingsLimit：超过 16KB 判定为超限", () => {
   } as unknown as SettingsData;
   assert.equal(exceedsSettingsLimit(huge), true);
 });
+
+test("sanitizeAppearanceSettings：只接受对象，三格各自校验", () => {
+  assert.equal(sanitizeAppearanceSettings(null), null);
+  assert.equal(sanitizeAppearanceSettings("nope"), null);
+  assert.equal(sanitizeAppearanceSettings([]), null);
+
+  const value = sanitizeAppearanceSettings({
+    shared: { page: "#FFF", card: "#000", accent: "#abc" },
+    light: { page: "#ffffff" }, // 半套 → 丢
+    dark: { page: "#0b1220", card: "#131c2e", accent: "#60a5fa" },
+  });
+  assert.deepEqual(value, {
+    shared: { page: "#ffffff", card: "#000000", accent: "#aabbcc" },
+    light: null,
+    dark: { page: "#0b1220", card: "#131c2e", accent: "#60a5fa" },
+  });
+
+  // 空对象是合法的（= 三个作用域都跟随站点）
+  assert.deepEqual(sanitizeAppearanceSettings({}), { shared: null, light: null, dark: null });
+});
+
+test("appearanceSection：时间戳归一化，value 顺手过一遍校验", () => {
+  const section = appearanceSection(
+    { shared: null, light: null, dark: { page: "#FFF", card: "#000", accent: "#ABC" } },
+    12.9,
+  );
+  assert.equal(section.updatedAt, 12);
+  assert.deepEqual(section.value.dark, { page: "#ffffff", card: "#000000", accent: "#aabbcc" });
+
+  assert.equal(appearanceSection({ shared: null, light: null, dark: null }, -1).updatedAt, 0);
+  assert.equal(
+    appearanceSection({ shared: null, light: null, dark: null }, Number.NaN).updatedAt,
+    0,
+  );
+});
+
+test("sanitizeSettingsData：appearance 与 chart 分区互不影响", () => {
+  const data = sanitizeSettingsData({
+    chart: { updatedAt: 5, value: { range: "1M", mode: "line", intervals: {}, indicators: [] } },
+    appearance: {
+      updatedAt: 9,
+      value: { shared: { page: "#0b1220", card: "#131c2e", accent: "#60a5fa" }, light: null, dark: null },
+    },
+    unknownSection: { updatedAt: 1, value: {} },
+  });
+
+  assert.ok(data.chart);
+  assert.ok(data.appearance);
+  assert.equal(data.appearance.updatedAt, 9);
+  assert.deepEqual(data.appearance.value.shared, {
+    page: "#0b1220",
+    card: "#131c2e",
+    accent: "#60a5fa",
+  });
+  assert.equal("unknownSection" in data, false);
+
+  // 坏掉的 appearance 分区整段丢弃，不影响 chart
+  const partial = sanitizeSettingsData({
+    chart: { updatedAt: 5, value: { range: "1M", mode: "line", intervals: {}, indicators: [] } },
+    appearance: "not-an-object",
+  });
+  assert.ok(partial.chart);
+  assert.equal(partial.appearance, undefined);
+});
+
+test("pickNewerSection：后台配色同样按 updatedAt 决定云端还是本地", () => {
+  const local = { updatedAt: 100, value: { shared: null, light: null, dark: null } };
+  const remote = { updatedAt: 200, value: { shared: null, light: null, dark: null } };
+
+  assert.equal(pickNewerSection(undefined, undefined), "none");
+  assert.equal(pickNewerSection(local, undefined), "local");
+  assert.equal(pickNewerSection(undefined, remote), "remote");
+  assert.equal(pickNewerSection(local, remote), "remote");
+  assert.equal(pickNewerSection(remote, local), "local");
+  assert.equal(pickNewerSection(local, local), "none");
+});
+
