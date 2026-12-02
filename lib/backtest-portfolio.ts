@@ -13,6 +13,7 @@
  */
 
 import type { BatchBacktestRow } from "@/lib/backtest-batch";
+import { toMillis } from "@/lib/backtest-batch";
 
 /** 年化用的交易日数（与 `lib/quant.ts` / 回测指标保持一致） */
 const TRADING_DAYS = 252;
@@ -147,7 +148,8 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
 
   // 每只标的的日收益映射（策略 / 买入持有）
   const entries = usable.map((row) => {
-    const curve = row.curve ?? [];
+    // 防御式归一：即使调用方传进来的是秒级时间戳（或旧的缓存行），这里也统一成毫秒
+    const curve = (row.curve ?? []).map((point) => ({ ...point, t: toMillis(point.t) }));
     const strategyCurve = curve.map((point) => ({ t: point.t, value: point.s }));
     const benchmarkCurve = curve.map((point) => ({ t: point.t, value: point.b }));
     const strategy = dailyReturns(strategyCurve);
@@ -155,6 +157,7 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
     const returns = [...strategy.values()];
     return {
       row,
+      curve,
       weight: row.weight / 100,
       strategy,
       benchmark,
@@ -165,7 +168,7 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
   // 时间轴：所有标的出现过的交易日（升序）
   const stamps = new Set<number>();
   for (const entry of entries) {
-    for (const point of entry.row.curve ?? []) stamps.add(point.t);
+    for (const point of entry.curve) stamps.add(point.t);
   }
   const timeline = [...stamps].sort((a, b) => a - b);
   if (timeline.length < 2) return null;
@@ -202,9 +205,18 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
   const totalReturn = round((equity - 1) * 100, 2);
   const benchmarkTotal = round((benchmark - 1) * 100, 2);
   const days = timeline.length;
-  const spanDays = Math.max(1, (timeline[days - 1] - timeline[0]) / 86_400_000);
-  const years = spanDays / 365.25;
-  const cagr = years > 0 && equity > 0 ? round((equity ** (1 / years) - 1) * 100, 2) : null;
+  // 曲线时间戳已统一成毫秒；用「至少 1 天」兜住单点区间，避免 1/年数 爆掉
+  const spanDays = Math.max(
+    1,
+    (timeline[days - 1] - timeline[0]) / 86_400_000,
+  );
+  const years = Math.max(spanDays / 365.25, 1 / 365.25);
+  const rawCagr = equity > 0 ? (equity ** (1 / years) - 1) * 100 : null;
+  // 护栏：年化只可能在 ±10000% 以内，超出就是时间轴 / 净值异常，显示 -- 而不是天文数字
+  const cagr =
+    rawCagr !== null && Number.isFinite(rawCagr) && Math.abs(rawCagr) <= 10_000
+      ? round(rawCagr, 2)
+      : null;
   const volatility =
     portfolioReturns.length > 1
       ? round(stdDev(portfolioReturns) * Math.sqrt(TRADING_DAYS) * 100, 2)
