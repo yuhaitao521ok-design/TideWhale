@@ -28,13 +28,17 @@ export function normalizeWatchlistSymbol(value: unknown): string {
   return SYMBOL_RE.test(cleaned) ? cleaned : "";
 }
 
-/** 去重 + 归一化 + 保序（最多 `limit` 个）。 */
-export function sanitizeSymbols(values: unknown, limit = Number.POSITIVE_INFINITY): string[] {
+/** 去重 + 归一化 + 保序（最多 `limit` 个）。`normalize` 可按调用方规则替换。 */
+export function sanitizeSymbols(
+  values: unknown,
+  limit = Number.POSITIVE_INFINITY,
+  normalize: (value: unknown) => string = normalizeWatchlistSymbol,
+): string[] {
   if (!Array.isArray(values)) return [];
   const seen = new Set<string>();
   const next: string[] = [];
   for (const value of values) {
-    const symbol = normalizeWatchlistSymbol(value);
+    const symbol = normalize(value);
     if (!symbol || seen.has(symbol)) continue;
     seen.add(symbol);
     next.push(symbol);
@@ -44,10 +48,14 @@ export function sanitizeSymbols(values: unknown, limit = Number.POSITIVE_INFINIT
 }
 
 /** 解析 localStorage 里的自选股数组（损坏 / 非数组 → 空）。 */
-export function parseWatchlistSymbols(raw: string | null, limit = Number.POSITIVE_INFINITY): string[] {
+export function parseWatchlistSymbols(
+  raw: string | null,
+  limit = Number.POSITIVE_INFINITY,
+  normalize: (value: unknown) => string = normalizeWatchlistSymbol,
+): string[] {
   if (!raw) return [];
   try {
-    return sanitizeSymbols(JSON.parse(raw), limit);
+    return sanitizeSymbols(JSON.parse(raw), limit, normalize);
   } catch {
     return [];
   }
@@ -65,17 +73,18 @@ export function readLocalWatchlistSymbols(
   userId: string | null | undefined,
   storage: Readable | null | undefined,
   limit = Number.POSITIVE_INFINITY,
+  normalize: (value: unknown) => string = normalizeWatchlistSymbol,
 ): string[] {
   if (!storage) return [];
   try {
     const scoped = scopedStorageKey(WATCHLIST_STORAGE_KEY, userId);
     const own = storage.getItem(scoped);
     if (own) {
-      const parsed = parseWatchlistSymbols(own, limit);
+      const parsed = parseWatchlistSymbols(own, limit, normalize);
       if (parsed.length > 0) return parsed;
     }
     if (!userId) return [];
-    return parseWatchlistSymbols(storage.getItem(WATCHLIST_STORAGE_KEY), limit);
+    return parseWatchlistSymbols(storage.getItem(WATCHLIST_STORAGE_KEY), limit, normalize);
   } catch {
     // 隐私模式读 localStorage 会抛异常
     return [];
@@ -93,6 +102,7 @@ type WatchlistFetch = (input: string, init?: RequestInit) => Promise<Response>;
 export async function fetchCloudWatchlistSymbols(
   fetchImpl: WatchlistFetch = fetch,
   limit = Number.POSITIVE_INFINITY,
+  normalize: (value: unknown) => string = normalizeWatchlistSymbol,
 ): Promise<string[]> {
   try {
     const response = await fetchImpl("/api/me/watchlist", {
@@ -101,7 +111,7 @@ export async function fetchCloudWatchlistSymbols(
     });
     if (!response.ok) return [];
     const payload: unknown = await response.json();
-    return sanitizeSymbols(extractCloudItems(payload), limit);
+    return sanitizeSymbols(extractCloudItems(payload), limit, normalize);
   } catch {
     return [];
   }
@@ -140,21 +150,24 @@ export async function loadWatchlistSymbols(
     storage?: Readable | null;
     fetchImpl?: WatchlistFetch;
     limit?: number;
+    /** 调用方自己的代码规则（回测库允许 `^GSPC` / `=F`，研究页不允许） */
+    normalize?: (value: unknown) => string;
   } = {},
 ): Promise<WatchlistImportResult> {
   const limit = options.limit ?? Number.POSITIVE_INFINITY;
+  const normalize = options.normalize ?? normalizeWatchlistSymbol;
   const storage =
     options.storage === undefined && typeof window !== "undefined"
       ? (window.localStorage as Readable)
       : (options.storage ?? null);
 
-  const local = readLocalWatchlistSymbols(userId, storage, limit);
+  const local = readLocalWatchlistSymbols(userId, storage, limit, normalize);
   if (local.length > 0) return { symbols: local, source: "local" };
 
   // 游客没必要为一次导入打接口；登录态才尝试云端兜底（换设备场景）
   if (!userId) return { symbols: [], source: "none" };
 
-  const cloud = await fetchCloudWatchlistSymbols(options.fetchImpl ?? fetch, limit);
+  const cloud = await fetchCloudWatchlistSymbols(options.fetchImpl ?? fetch, limit, normalize);
   return cloud.length > 0 ? { symbols: cloud, source: "cloud" } : { symbols: [], source: "none" };
 }
 
@@ -166,13 +179,14 @@ export function mergeSymbols(
   current: string[],
   incoming: string[],
   limit = Number.POSITIVE_INFINITY,
+  normalize: (value: unknown) => string = normalizeWatchlistSymbol,
 ): { next: string[]; added: number } {
   const next = [...current];
   const seen = new Set(current);
   let added = 0;
 
   for (const value of incoming) {
-    const symbol = normalizeWatchlistSymbol(value);
+    const symbol = normalize(value);
     if (!symbol || seen.has(symbol)) continue;
     if (next.length >= limit) break;
     seen.add(symbol);

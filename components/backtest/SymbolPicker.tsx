@@ -173,7 +173,7 @@ export default function SymbolPicker({
           placeholder="AAPL"
           spellCheck={false}
           autoComplete="off"
-          className="num min-w-0 flex-1 bg-transparent text-[12.5px] uppercase outline-none placeholder:text-muted-foreground/60"
+          className="num min-w-0 flex-1 bg-transparent text-[13.5px] uppercase outline-none placeholder:text-muted-foreground/60"
         />
         {loading && (
           <span className="h-3 w-3 shrink-0 animate-spin rounded-full border border-accent border-t-transparent" />
@@ -206,7 +206,7 @@ export default function SymbolPicker({
       </div>
 
       {invalid && (
-        <p className="mt-1 text-[10px] leading-4 text-negative-text">
+        <p className="mt-1 text-[11.5px] leading-4 text-negative-text">
           {t("请输入有效的股票代码")}
         </p>
       )}
@@ -228,14 +228,14 @@ export default function SymbolPicker({
                 active === index ? "bg-muted" : "hover:bg-hover"
               }`}
             >
-              <span className="w-[58px] shrink-0 truncate text-[11.5px] font-medium text-foreground">
+              <span className="w-[64px] shrink-0 truncate text-[13px] font-medium text-foreground">
                 {item.symbol}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[10.5px] leading-4 text-foreground/85">
+                <span className="block truncate text-[12.5px] leading-4 text-foreground/85">
                   {item.name}
                 </span>
-                <span className="block truncate text-[9px] leading-3 text-muted-foreground">
+                <span className="block truncate text-[11px] leading-4 text-muted-foreground">
                   {item.exchange} · {item.type}
                 </span>
               </span>

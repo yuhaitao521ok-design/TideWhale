@@ -5,6 +5,7 @@ import PageShell from "@/components/PageShell";
 import DrawdownChart from "@/components/backtest/DrawdownChart";
 import EquityChart from "@/components/backtest/EquityChart";
 import BatchResults from "@/components/backtest/BatchResults";
+import BacktestGuide, { StepHeading } from "@/components/backtest/BacktestGuide";
 import StrategyPicker from "@/components/backtest/StrategyPicker";
 import SymbolLibrary from "@/components/backtest/SymbolLibrary";
 import SymbolPicker from "@/components/backtest/SymbolPicker";
@@ -40,6 +41,7 @@ import {
   LEGACY_LIBRARY_KEY,
   LIBRARY_KEY,
   MAX_BACKTEST_GROUPS,
+  MAX_BACKTEST_SYMBOLS,
   addSymbol,
   allocationOf,
   clearAllocation,
@@ -82,8 +84,16 @@ import {
   type RangeKey,
 } from "@/lib/types";
 import { libraryCacheKey, readLibraryCache, snapshotsCacheKey, writeLibraryCache, writeSnapshotsCache } from "@/lib/backtest-storage";
+import { loadWatchlistSymbols } from "@/lib/watchlist-import";
 
 const SYMBOL_RE = /^[A-Z0-9.^=-]{1,12}$/;
+
+/** 导入自选股时用的代码规则：回测库允许 `^GSPC` / `=F`，比研究页宽松 */
+function normalizeLibrarySymbol(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const cleaned = value.trim().toUpperCase();
+  return SYMBOL_RE.test(cleaned) ? cleaned : "";
+}
 
 const CAPITALS = [1_000, 10_000, 100_000];
 
@@ -122,6 +132,8 @@ export default function BacktestDashboard() {
   const [shareBusyId, setShareBusyId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const [importingWatchlist, setImportingWatchlist] = useState(false);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
   const urlSyncedRef = useRef(false);
 
   /* -------------------------- Phase 1c 云端同步状态 -------------------------- */
@@ -807,6 +819,62 @@ export default function BacktestDashboard() {
     setLibrary((prev) => clearAllocation(prev, activeGroupId));
   }
 
+  /* --------------------------- 从行情自选股导入 --------------------------- */
+
+  /**
+   * 把「行情」页的自选股导入标的库（按自选股原有顺序排在最前）。
+   * 已有代码跳过；返回实际新增数量，用于提示。
+   */
+  async function importWatchlist() {
+    if (importingWatchlist) return;
+    setImportingWatchlist(true);
+    setImportMessage(null);
+    try {
+      const { symbols: incoming } = await loadWatchlistSymbols(cloudUserId, {
+        limit: MAX_BACKTEST_SYMBOLS,
+        normalize: normalizeLibrarySymbol,
+      });
+      if (incoming.length === 0) {
+        setImportMessage(t("行情里还没有自选股"));
+        return;
+      }
+
+      const existing = new Set(library.symbols);
+      const fresh = incoming.filter((item) => !existing.has(item));
+      if (fresh.length === 0) {
+        setImportMessage(t("自选股都已在标的库里"));
+        return;
+      }
+
+      const room = Math.max(0, MAX_BACKTEST_SYMBOLS - library.symbols.length);
+      if (room === 0) {
+        setImportMessage(`${t("标的库已满")}（${MAX_BACKTEST_SYMBOLS}）`);
+        return;
+      }
+
+      const adding = fresh.slice(0, room);
+      setLibrary((prev) => {
+        // addSymbol 会把代码插到最前，倒着加一遍，结果正好保持自选股原顺序
+        let next = prev;
+        for (const item of [...adding].reverse()) next = addSymbol(next, item);
+        return next;
+      });
+      setActiveGroupId(ALL_SYMBOLS_ID);
+      setImportMessage(`${t("已从行情导入")} ${adding.length} ${t("只")}`);
+    } catch {
+      setImportMessage(t("导入失败，请稍后重试"));
+    } finally {
+      setImportingWatchlist(false);
+    }
+  }
+
+  /** 导入提示 4 秒后自动消失，避免一直占着侧栏 */
+  useEffect(() => {
+    if (!importMessage) return;
+    const timer = window.setTimeout(() => setImportMessage(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [importMessage]);
+
   /* ------------------------------- 组合回测 ------------------------------- */
 
   async function runBatch(groupId: string) {
@@ -966,145 +1034,170 @@ export default function BacktestDashboard() {
     >
       <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
         <aside className="min-w-0 space-y-3">
-          <section className="rounded-xl border border-border bg-card p-3 shadow-[0_1px_2px_rgba(9,9,11,0.04)]">
-            <p className="mb-2 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-              {t("标的与区间")}
-              <span className="num rounded bg-muted px-1.5 py-0.5 text-[9.5px] font-normal text-muted-foreground/80">
-                {frameLabel}
-              </span>
-            </p>
-            <SymbolPicker
-              value={symbol}
-              onChange={commitSymbol}
-              onDraft={setDraft}
-              invalid={draft.length > 0 && !SYMBOL_RE.test(draft)}
-            />
+          <BacktestGuide />
 
-            <div className="mt-3 space-y-2">
-              <div>
-                <p className="mb-1 text-[10.5px] text-muted-foreground">{t("回测区间")}</p>
-                <div className="flex gap-1">
-                  {BACKTEST_RANGES.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => changeRange(item)}
-                      aria-pressed={range === item}
-                      className={`num h-6 flex-1 rounded-md border text-[10.5px] transition-colors ${
-                        range === item
-                          ? "border-accent/50 bg-accent-soft font-medium text-accent"
-                          : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
-                      }`}
-                    >
-                      {t(RANGE_CONFIG[item].label)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-1 flex items-center justify-between text-[10.5px] text-muted-foreground">
-                  {t("K 线周期")}
-                  <span className="text-[10px] text-muted-foreground/70">
-                    ≈ {bars.toLocaleString("en-US")} {t("根 K 线")}
+          {/* 标的与区间 / 标的库 / 初始资金 / 策略：四步放在同一张卡里，
+              用分隔线 + 数字编号串起来，新用户顺着 1→4 从上到下填即可 */}
+          <section className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(9,9,11,0.04)]">
+            <div className="p-3">
+              <StepHeading
+                step={1}
+                title={t("标的与区间")}
+                extra={
+                  <span className="num shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    {frameLabel}
                   </span>
-                </p>
-                <div className="flex gap-1">
-                  {allowedIntervals.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setIntervalKey(item)}
-                      aria-pressed={interval === item}
-                      className={`h-6 flex-1 rounded-md border text-[10.5px] transition-colors ${
-                        interval === item
-                          ? "border-accent/50 bg-accent-soft font-medium text-accent"
-                          : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
-                      }`}
-                    >
-                      {t(INTERVAL_CONFIG[item].label)}
-                    </button>
-                  ))}
+                }
+              />
+              <SymbolPicker
+                value={symbol}
+                onChange={commitSymbol}
+                onDraft={setDraft}
+                invalid={draft.length > 0 && !SYMBOL_RE.test(draft)}
+              />
+
+              <div className="mt-3 space-y-2.5">
+                <div>
+                  <p className="mb-1 text-[12px] text-muted-foreground">{t("回测区间")}</p>
+                  <div className="flex gap-1">
+                    {BACKTEST_RANGES.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => changeRange(item)}
+                        aria-pressed={range === item}
+                        className={`num h-7 flex-1 rounded-md border text-[12px] transition-colors ${
+                          range === item
+                            ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                            : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
+                        }`}
+                      >
+                        {t(RANGE_CONFIG[item].label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-1 flex items-center justify-between text-[12px] text-muted-foreground">
+                    {t("K 线周期")}
+                    <span className="text-[11.5px] text-muted-foreground/80">
+                      ≈ {bars.toLocaleString("en-US")} {t("根 K 线")}
+                    </span>
+                  </p>
+                  <div className="flex gap-1">
+                    {allowedIntervals.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setIntervalKey(item)}
+                        aria-pressed={interval === item}
+                        className={`h-7 flex-1 rounded-md border text-[12px] transition-colors ${
+                          interval === item
+                            ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                            : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
+                        }`}
+                      >
+                        {t(INTERVAL_CONFIG[item].label)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
-          </section>
 
-          <SymbolLibrary
-            library={library}
-            activeGroupId={activeGroupId}
-            onActiveGroupChange={setActiveGroupId}
-            currentSymbol={symbol}
-            onSelect={commitSymbol}
-            onRemove={removeLibrarySymbol}
-            onCreateGroup={createLibraryGroup}
-            onRenameGroup={renameLibraryGroup}
-            onDeleteGroup={deleteLibraryGroup}
-            onToggleGroup={toggleLibraryGroup}
-            onClearGroups={clearLibraryGroups}
-            onMoveGroup={moveLibraryGroup}
-            onWeightChange={setLibraryWeight}
-            onClearWeights={clearLibraryWeights}
-            onClear={clearLibrary}
-            onBatchBacktest={(groupId) => void runBatch(groupId)}
-            batch={batch}
-          />
-
-          <section className="rounded-xl border border-border bg-card p-3">
-            <p className="mb-2 text-[11px] font-medium text-muted-foreground">
-              {t("初始资金（USD）")}
-            </p>
-            <input
-              type="number"
-              min={100}
-              step={1000}
-              value={params.initialCapital}
-              onChange={(event) => {
-                const value = Number.parseFloat(event.target.value);
-                if (!Number.isFinite(value)) return;
-                update({ initialCapital: Math.max(100, value) });
-              }}
-              aria-label={t("初始资金（USD）")}
-              className="num h-7 w-full rounded-md border border-border bg-card px-2 text-right text-[12px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
-            />
-            <div className="mt-1.5 flex gap-1">
-              {CAPITALS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => update({ initialCapital: value })}
-                  className={`num flex-1 rounded border px-1 py-0.5 text-[10px] transition-colors ${
-                    params.initialCapital === value
-                      ? "border-accent/40 bg-accent-soft text-accent"
-                      : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
-                  }`}
-                >
-                  {value >= 1000 ? `${value / 1000}k` : value}
-                </button>
-              ))}
+            <div className="border-t border-border p-3">
+              <SymbolLibrary
+                embedded
+                step={2}
+                library={library}
+                activeGroupId={activeGroupId}
+                onActiveGroupChange={setActiveGroupId}
+                currentSymbol={symbol}
+                onSelect={commitSymbol}
+                onRemove={removeLibrarySymbol}
+                onCreateGroup={createLibraryGroup}
+                onRenameGroup={renameLibraryGroup}
+                onDeleteGroup={deleteLibraryGroup}
+                onToggleGroup={toggleLibraryGroup}
+                onClearGroups={clearLibraryGroups}
+                onMoveGroup={moveLibraryGroup}
+                onWeightChange={setLibraryWeight}
+                onClearWeights={clearLibraryWeights}
+                onClear={clearLibrary}
+                onBatchBacktest={(groupId) => void runBatch(groupId)}
+                batch={batch}
+                onImportWatchlist={() => void importWatchlist()}
+                importingWatchlist={importingWatchlist}
+                importMessage={importMessage}
+              />
             </div>
-          </section>
 
-          <section className="rounded-xl border border-border bg-card p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-[11px] font-medium text-muted-foreground">{t("策略")}</p>
-              <span className="rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
-                {params.strategies.length} {t("个已选")}
-              </span>
+            <div className="border-t border-border p-3">
+              <StepHeading
+                step={3}
+                title={t("初始资金（USD）")}
+                extra={
+                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
+                    {params.initialCapital.toLocaleString("en-US")}
+                  </span>
+                }
+              />
+              <input
+                type="number"
+                min={100}
+                step={1000}
+                value={params.initialCapital}
+                onChange={(event) => {
+                  const value = Number.parseFloat(event.target.value);
+                  if (!Number.isFinite(value)) return;
+                  update({ initialCapital: Math.max(100, value) });
+                }}
+                aria-label={t("初始资金（USD）")}
+                className="num h-8 w-full rounded-md border border-border bg-card px-2 text-right text-[13.5px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+              />
+              <div className="mt-1.5 flex gap-1">
+                {CAPITALS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => update({ initialCapital: value })}
+                    className={`num flex-1 rounded border px-1 py-1 text-[12px] transition-colors ${
+                      params.initialCapital === value
+                        ? "border-accent/40 bg-accent-soft text-accent"
+                        : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
+                    }`}
+                  >
+                    {value >= 1000 ? `${value / 1000}k` : value}
+                  </button>
+                ))}
+              </div>
             </div>
-            <StrategyPicker params={params} onChange={update} duties={strategyDuties} />
 
-            <div className="mt-3 space-y-1.5 border-t border-border pt-2">
-              {activeFields.map((key) => renderField(key))}
-              {field("feeBps", "手续费 bp", 0, 50)}
+            <div className="border-t border-border p-3">
+              <StepHeading
+                step={4}
+                title={t("策略")}
+                extra={
+                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    {params.strategies.length} {t("个已选")}
+                  </span>
+                }
+              />
+              <StrategyPicker params={params} onChange={update} duties={strategyDuties} />
+
+              <div className="mt-3 space-y-1.5 border-t border-border pt-2">
+                {activeFields.map((key) => renderField(key))}
+                {field("feeBps", "手续费 bp", 0, 50)}
+              </div>
             </div>
           </section>
 
           <section className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+            <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">
               {t("回测粒度建议")}
             </p>
-            <ul className="space-y-1 text-[10.5px] leading-4 text-muted-foreground">
+            <ul className="space-y-1 text-[12px] leading-5 text-muted-foreground">
               <li>{t("日线是最常用的回测粒度：数据完整、信号稳定，适合大多数中长线策略。")}</li>
               <li>{t("5 年以上的长线可切到周线或月线：噪音更少、交易更少，但信号更滞后。")}</li>
               <li>{t("3–6 个月的短线可用小时线：噪音和滑点更大，结论仅供参考。")}</li>
