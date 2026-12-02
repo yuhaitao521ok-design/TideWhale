@@ -2664,17 +2664,17 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="grid items-start gap-4 md:grid-cols-[250px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px] 2xl:grid-cols-[320px_minmax(0,1fr)_340px]">
+        <div className="grid items-start gap-4 md:grid-cols-[290px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_320px] 2xl:grid-cols-[360px_minmax(0,1fr)_340px]">
           <aside
             id="watchlist"
             className="scroll-mt-20 overflow-hidden rounded-xl border border-border bg-card md:sticky md:top-[68px] md:flex md:max-h-[calc(100vh-88px)] md:flex-col"
           >
-            <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <h2 className="text-[14px] font-medium">{t("自选股")}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="whitespace-nowrap text-[14px] font-medium">{t("自选股")}</h2>
                 <span
                   title={`自选股 ${watchlist.length} / ${MAX_WATCHLIST}`}
-                  className={`num rounded-full px-1.5 text-[11.5px] leading-4 ${
+                  className={`num shrink-0 whitespace-nowrap rounded-full px-1.5 text-[11.5px] leading-4 ${
                     watchlist.length >= MAX_WATCHLIST
                       ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                       : "bg-muted text-muted-foreground"
@@ -2687,13 +2687,13 @@ export default function Dashboard() {
                 {cloudError && (
                   <span
                     title={cloudError}
-                    className="rounded-full bg-negative-soft px-1.5 text-[11px] leading-4 text-negative-text"
+                    className="shrink-0 whitespace-nowrap rounded-full bg-negative-soft px-1.5 text-[11px] leading-4 text-negative-text"
                   >
                     {t("同步失败")}
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 {storageMode === "cloud" && (
                   <button
                     type="button"
@@ -2701,7 +2701,7 @@ export default function Dashboard() {
                     aria-expanded={shareOpen}
                     aria-label={t("分享")}
                     title={t("创建分享链接")}
-                    className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors ${
+                    className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[12px] transition-colors ${
                       shareOpen
                         ? "bg-accent-soft text-accent"
                         : "text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -2730,7 +2730,7 @@ export default function Dashboard() {
                   data-group-create-toggle
                   aria-label={t("新建分组")}
                   title={t("新建分组（把标的分类）")}
-                  className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors ${
+                  className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[12px] transition-colors ${
                     creatingGroup
                       ? "bg-accent-soft text-accent"
                       : "text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -2752,7 +2752,7 @@ export default function Dashboard() {
                   aria-pressed={sortMode !== "manual"}
                   aria-label={`按涨跌幅排序（当前：${sortWatchlistLabel(sortMode)}）`}
                   title={`按涨跌幅排序 · 当前：${sortWatchlistLabel(sortMode)}（点击切换）`}
-                  className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors ${
+                  className={`inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[12px] transition-colors ${
                     sortMode === "manual"
                       ? "text-muted-foreground hover:bg-hover hover:text-foreground"
                       : "bg-accent-soft text-accent"
@@ -3444,7 +3444,7 @@ export default function Dashboard() {
                             onPointerMove={handleItemPointerMove}
                             onPointerUp={(event) => finishDrag(event, true)}
                             onPointerCancel={(event) => finishDrag(event, false)}
-                            className={`group relative shrink-0 select-none rounded-lg border transition-colors md:w-auto ${watchlistStacked ? "w-auto" : "w-[236px]"} ${
+                            className={`group relative shrink-0 select-none rounded-lg border transition-colors md:w-auto ${watchlistStacked ? "w-auto" : "w-[252px]"} ${
                               isDragging
                                 ? "z-10 cursor-grabbing border-accent/50 bg-card opacity-70 shadow-[var(--shadow-pop)]"
                                 : `cursor-grab ${
@@ -3555,7 +3555,7 @@ export default function Dashboard() {
                                 className="h-6 w-12 shrink-0"
                               />
 
-                              <div className="w-[68px] shrink-0 text-right">
+                              <div className="w-[76px] shrink-0 text-right">
                                 <p className="num text-[13.5px] leading-4">
                                   {item ? formatPrice(item.price, item.currency) : "--"}
                                 </p>
