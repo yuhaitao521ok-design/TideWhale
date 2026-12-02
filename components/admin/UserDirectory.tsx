@@ -152,15 +152,15 @@ export default function UserDirectory({
   return (
     <section className="mb-4 rounded-xl border border-border bg-card">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
-        <h2 className="text-[12.5px] font-medium text-foreground">
+        <h2 className="text-[13.5px] font-medium text-foreground">
           {t("用户管理")}
           {typeof data?.total === "number" && (
-            <span className="num ml-1.5 text-[10.5px] font-normal text-muted-foreground">
+            <span className="num ml-1.5 text-[12px] font-normal text-muted-foreground">
               {data.total}
             </span>
           )}
         </h2>
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-[11.5px] text-muted-foreground">
           {canManage ? t("可授权 / 封禁") : t("只读模式")}
         </span>
       </header>
@@ -172,20 +172,20 @@ export default function UserDirectory({
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("搜索邮箱或昵称")}
           aria-label={t("搜索邮箱或昵称")}
-          className="h-7 w-full rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none focus:border-accent/60"
+          className="h-7 w-full rounded-md border border-border bg-background px-2 text-[13px] text-foreground outline-none focus:border-accent/60"
         />
       </div>
 
       {error && (
-        <p className="border-b border-border bg-negative-soft px-3.5 py-1.5 text-[11px] text-negative-text">
+        <p className="border-b border-border bg-negative-soft px-3.5 py-1.5 text-[12.5px] text-negative-text">
           {error}
         </p>
       )}
 
       {loading && !data ? (
-        <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("加载中")}…</p>
+        <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("加载中")}…</p>
       ) : (data?.users.length ?? 0) === 0 ? (
-        <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">
+        <p className="px-3.5 py-3 text-[13px] text-muted-foreground">
           {debounced ? t("没有匹配的用户") : t("暂无数据")}
         </p>
       ) : (
@@ -193,33 +193,33 @@ export default function UserDirectory({
           {data?.users.map((user) => (
             <li key={user.userId} className="flex flex-wrap items-center gap-2 px-3.5 py-1.5">
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-1.5 truncate text-[11.5px] text-foreground/90">
+                <p className="flex flex-wrap items-center gap-1.5 truncate text-[13px] text-foreground/90">
                   {user.displayName || user.email.split("@")[0]}
                   {user.email === viewerEmail && (
-                    <span className="rounded bg-accent-soft px-1 text-[9px] text-accent">
+                    <span className="rounded bg-accent-soft px-1 text-[11px] text-accent">
                       {t("你")}
                     </span>
                   )}
                   {user.role !== "user" && (
-                    <span className="rounded bg-muted px-1 text-[9px] text-muted-foreground">
+                    <span className="rounded bg-muted px-1 text-[11px] text-muted-foreground">
                       {t(roleLabelKey(user.role))}
                     </span>
                   )}
                   {user.banned && (
-                    <span className="rounded bg-negative-soft px-1 text-[9px] text-negative-text">
+                    <span className="rounded bg-negative-soft px-1 text-[11px] text-negative-text">
                       {t("已封禁")}
                     </span>
                   )}
                   {user.banned && user.banReason && (
                     <span
-                      className="max-w-[40ch] truncate text-[9px] text-muted-foreground"
+                      className="max-w-[40ch] truncate text-[11px] text-muted-foreground"
                       title={user.banReason}
                     >
                       · {user.banReason}
                     </span>
                   )}
                 </p>
-                <p className="truncate text-[10px] text-muted-foreground">{user.email}</p>
+                <p className="truncate text-[11.5px] text-muted-foreground">{user.email}</p>
               </div>
 
               {canManage && user.role !== "super_admin" && user.email !== viewerEmail ? (
@@ -229,7 +229,7 @@ export default function UserDirectory({
                     onChange={(event) => setRole(user, event.target.value)}
                     disabled={busyId === user.userId}
                     aria-label={t("角色")}
-                    className="h-6 shrink-0 rounded-md border border-border bg-background px-1 text-[10.5px] text-foreground outline-none"
+                    className="h-6 shrink-0 rounded-md border border-border bg-background px-1 text-[12px] text-foreground outline-none"
                   >
                     <option value="none">{t("普通用户")}</option>
                     <option value="admin">{t("管理员")}</option>
@@ -252,20 +252,20 @@ export default function UserDirectory({
                         autoFocus
                         aria-label={t("封禁原因")}
                         placeholder={t("封禁原因（可留空）")}
-                        className="h-6 w-36 rounded-md border border-border bg-background px-1.5 text-[10.5px] text-foreground outline-none focus:border-accent/60"
+                        className="h-6 w-36 rounded-md border border-border bg-background px-1.5 text-[12px] text-foreground outline-none focus:border-accent/60"
                       />
                       <button
                         type="button"
                         onClick={() => submitBan(user)}
                         disabled={busyId === user.userId}
-                        className="rounded px-1.5 text-[10.5px] font-medium text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
+                        className="rounded px-1.5 text-[12px] font-medium text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
                       >
                         {t("确认封禁")}
                       </button>
                       <button
                         type="button"
                         onClick={() => setBanDraft(null)}
-                        className="rounded px-1.5 text-[10.5px] text-muted-foreground transition-colors hover:bg-hover"
+                        className="rounded px-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-hover"
                       >
                         {t("取消")}
                       </button>
@@ -275,7 +275,7 @@ export default function UserDirectory({
                       type="button"
                       onClick={() => toggleBan(user)}
                       disabled={busyId === user.userId}
-                      className={`shrink-0 rounded px-1.5 text-[10.5px] transition-colors hover:bg-hover disabled:opacity-50 ${
+                      className={`shrink-0 rounded px-1.5 text-[12px] transition-colors hover:bg-hover disabled:opacity-50 ${
                         user.banned ? "text-positive-text" : "text-negative-text"
                       }`}
                     >
@@ -284,7 +284,7 @@ export default function UserDirectory({
                   )}
                 </>
               ) : (
-                <span className="shrink-0 text-[10.5px] text-muted-foreground">
+                <span className="shrink-0 text-[12px] text-muted-foreground">
                   {t(roleLabelKey(user.role))}
                 </span>
               )}
@@ -294,7 +294,7 @@ export default function UserDirectory({
       )}
 
       <div className="flex items-center justify-between border-t border-border px-3.5 py-1.5">
-        <span className="num text-[10px] text-muted-foreground">
+        <span className="num text-[11.5px] text-muted-foreground">
           {data?.page ?? page} / {pages}
         </span>
         <div className="flex items-center gap-1">
@@ -302,7 +302,7 @@ export default function UserDirectory({
             type="button"
             onClick={() => setPage((prev) => Math.max(1, prev - 1))}
             disabled={page <= 1 || loading}
-            className="h-6 rounded-md border border-border px-2 text-[10.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+            className="h-6 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
           >
             {t("上一页")}
           </button>
@@ -310,7 +310,7 @@ export default function UserDirectory({
             type="button"
             onClick={() => setPage((prev) => Math.min(pages, prev + 1))}
             disabled={page >= pages || loading}
-            className="h-6 rounded-md border border-border px-2 text-[10.5px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
+            className="h-6 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
           >
             {t("下一页")}
           </button>

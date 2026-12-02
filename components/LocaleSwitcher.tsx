@@ -50,7 +50,7 @@ export default function LocaleSwitcher() {
             strokeLinecap="round"
           />
         </svg>
-        <span className="text-[11px] leading-4">{LOCALE_META[locale].short}</span>
+        <span className="text-[12.5px] leading-4">{LOCALE_META[locale].short}</span>
       </button>
 
       {open && (
@@ -71,7 +71,7 @@ export default function LocaleSwitcher() {
                   setLocale(item);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[11.5px] transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors ${
                   active
                     ? "bg-accent-soft text-accent"
                     : "text-foreground/85 hover:bg-hover hover:text-foreground"

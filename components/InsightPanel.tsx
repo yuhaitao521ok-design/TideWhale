@@ -53,8 +53,8 @@ export default function InsightPanel({
             </svg>
           </span>
           <div>
-            <h2 className="text-[13px] font-medium">{t("AI 解读")}</h2>
-            <p className="text-[11px] text-muted-foreground">
+            <h2 className="text-[14px] font-medium">{t("AI 解读")}</h2>
+            <p className="text-[12.5px] text-muted-foreground">
               {symbol} · {t("由 AI 生成，仅供参考")}
             </p>
           </div>
@@ -63,7 +63,7 @@ export default function InsightPanel({
         <div className="ml-auto flex items-center gap-2">
           {data && (
             <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] ${SENTIMENT[data.sentiment].className}`}
+              className={`rounded-full border px-2 py-0.5 text-[11.5px] ${SENTIMENT[data.sentiment].className}`}
             >
               <span
                 className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${SENTIMENT[data.sentiment].dot}`}
@@ -76,7 +76,7 @@ export default function InsightPanel({
               type="button"
               onClick={() => void onRequest()}
               disabled={loading}
-              className="h-7 rounded-lg bg-accent px-3 text-[11px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-7 rounded-lg bg-accent px-3 text-[12.5px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? "生成中…" : data ? "重新生成" : "生成解读"}
             </button>
@@ -85,7 +85,7 @@ export default function InsightPanel({
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className="h-7 rounded-lg border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="h-7 rounded-lg border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               aria-label={expanded ? "收起" : "展开"}
             >
               {expanded ? "收起" : "展开"}
@@ -95,19 +95,19 @@ export default function InsightPanel({
       </header>
 
       {!enabled && (
-        <p className="mt-4 rounded-lg border border-dashed border-border bg-muted/40 p-3 text-[12px] leading-relaxed text-muted-foreground">
+        <p className="mt-4 rounded-lg border border-dashed border-border bg-muted/40 p-3 text-[13px] leading-relaxed text-muted-foreground">
           未检测到{" "}
-          <code className="rounded bg-muted px-1 py-0.5 text-[11px] text-foreground/80">
+          <code className="rounded bg-muted px-1 py-0.5 text-[12.5px] text-foreground/80">
             PERPLEXITY_API_KEY
           </code>
           ，{t("AI 解读")}已关闭。在项目根目录创建{" "}
-          <code className="rounded bg-muted px-1 py-0.5 text-[11px] text-foreground/80">.env.local</code>
+          <code className="rounded bg-muted px-1 py-0.5 text-[12.5px] text-foreground/80">.env.local</code>
           {t("，填入密钥后重启即可启用（行情数据不受影响）")}。
         </p>
       )}
 
       {enabled && error && (
-        <p className="mt-4 rounded-lg border border-negative/25 bg-negative-soft p-3 text-[12px] leading-relaxed text-negative-text">
+        <p className="mt-4 rounded-lg border border-negative/25 bg-negative-soft p-3 text-[13px] leading-relaxed text-negative-text">
           {error}
         </p>
       )}
@@ -121,7 +121,7 @@ export default function InsightPanel({
       )}
 
       {enabled && !loading && !data && !error && (
-        <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
+        <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground">
           {t("点击「生成解读」，让 AI 分析")} {symbol} {t("当前")} {range}{" "}
           {t("周期的价格表现、关键观察与潜在风险。每次生成约需 5–15 秒。")}
         </p>
@@ -129,12 +129,12 @@ export default function InsightPanel({
 
       {data && expanded && (
         <div className="mt-4 space-y-3 rise">
-          <p className="text-[13px] leading-6 text-foreground/90">{data.summary}</p>
+          <p className="text-[14px] leading-6 text-foreground/90">{data.summary}</p>
 
           {data.bullets.length > 0 && (
             <ul className="space-y-1.5">
               {data.bullets.map((bullet, index) => (
-                <li key={index} className="flex gap-2 text-[12px] leading-5 text-foreground/80">
+                <li key={index} className="flex gap-2 text-[13px] leading-5 text-foreground/80">
                   <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/70" />
                   <span>{bullet}</span>
                 </li>
@@ -144,10 +144,10 @@ export default function InsightPanel({
 
           {data.risks.length > 0 && (
             <div className="rounded-lg border border-negative/20 bg-negative-soft p-3">
-              <p className="mb-1 text-[11px] font-medium text-negative-text">{t("风险提示")}</p>
+              <p className="mb-1 text-[12.5px] font-medium text-negative-text">{t("风险提示")}</p>
               <ul className="space-y-1">
                 {data.risks.map((risk, index) => (
-                  <li key={index} className="text-[11px] leading-5 text-foreground/75">
+                  <li key={index} className="text-[12.5px] leading-5 text-foreground/75">
                     · {risk}
                   </li>
                 ))}
@@ -163,7 +163,7 @@ export default function InsightPanel({
                   href={citation.url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="max-w-[220px] truncate rounded-md border border-border bg-card px-2 py-1 text-[10px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
+                  className="max-w-[220px] truncate rounded-md border border-border bg-card px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
                 >
                   ↗ {citation.title}
                 </a>
@@ -171,7 +171,7 @@ export default function InsightPanel({
             </div>
           )}
 
-          <p className="text-[10px] text-muted-foreground/70">
+          <p className="text-[11.5px] text-muted-foreground/70">
             {data.model} · 生成于{" "}
             {formatTimeInZone(data.generatedAt, "Asia/Shanghai", {
               month: "2-digit",

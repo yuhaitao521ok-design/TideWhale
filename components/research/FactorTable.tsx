@@ -61,14 +61,14 @@ export default function FactorTable({
           }`}
         >
           {label}
-          {sortKey === key && <span className="ml-0.5 text-[8px]">{sortDesc ? "▼" : "▲"}</span>}
+          {sortKey === key && <span className="ml-0.5 text-[11.5px]">{sortDesc ? "▼" : "▲"}</span>}
         </button>
         <button
           type="button"
           onClick={() => onExplain(explainId)}
           title={`${t("因子说明")}：${label}`}
           aria-label={`${t("因子说明")}：${label}`}
-          className="grid h-3.5 w-3.5 place-items-center rounded-full border border-border text-[8px] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+          className="grid h-3.5 w-3.5 place-items-center rounded-full border border-border text-[11.5px] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
         >
           i
         </button>
@@ -87,14 +87,14 @@ export default function FactorTable({
   }
 
   if (rows.length === 0) {
-    return <p className="px-4 py-6 text-[12px] text-muted-foreground">{t("暂无数据")}</p>;
+    return <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("暂无数据")}</p>;
   }
 
   return (
     <div className="overflow-auto scroll-thin">
-      <table className="w-full min-w-[1180px] text-[11.5px]">
+      <table className="w-full min-w-[1180px] text-[13px]">
         <thead>
-          <tr className="border-b border-border text-[10px] text-muted-foreground">
+          <tr className="border-b border-border text-[11.5px] text-muted-foreground">
             {headerCell("symbol", t("代码"), "symbol", "left")}
             {headerCell("resonance", t("共振"), "resonance")}
             {headerCell("d20", t("动量 1M"), "momentum1M")}
@@ -146,7 +146,7 @@ export default function FactorTable({
               </td>
               <td className="px-2.5 py-1.5 text-right">
                 <span
-                  className={`num inline-flex h-4 min-w-[30px] items-center justify-center rounded px-1 text-[10px] ${scoreTone(
+                  className={`num inline-flex h-4 min-w-[30px] items-center justify-center rounded px-1 text-[11.5px] ${scoreTone(
                     row.trend.score,
                   )}`}
                   title={t("共振分越高，短中长期方向越一致")}

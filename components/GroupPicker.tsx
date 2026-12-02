@@ -66,7 +66,7 @@ export default function GroupPicker({
   }
 
   const optionClass =
-    "flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] text-foreground/85 transition-colors hover:bg-hover";
+    "flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12.5px] text-foreground/85 transition-colors hover:bg-hover";
 
   const width = 196;
   const viewportWidth = typeof window !== "undefined" ? window.innerWidth : 360;
@@ -92,7 +92,7 @@ export default function GroupPicker({
         anchor ? "fixed" : "absolute right-0 top-full mt-1"
       }`}
     >
-      <p className="mb-1 px-1 text-[10px] text-muted-foreground">{symbol} 的分组</p>
+      <p className="mb-1 px-1 text-[11.5px] text-muted-foreground">{symbol} 的分组</p>
 
       <button type="button" onClick={() => onAssign(symbol, null)} className={optionClass}>
         <span
@@ -139,12 +139,12 @@ export default function GroupPicker({
               }}
               placeholder={t("新分组名称")}
               aria-label={t("新分组名称")}
-              className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+              className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[12.5px] outline-none focus:border-accent/60"
             />
             <button
               type="button"
               onClick={submit}
-              className="h-6 rounded-md bg-foreground px-1.5 text-[10.5px] text-background"
+              className="h-6 rounded-md bg-foreground px-1.5 text-[12px] text-background"
             >
               {t("建")}
             </button>
@@ -154,12 +154,12 @@ export default function GroupPicker({
             type="button"
             disabled={groups.length >= MAX_GROUPS}
             onClick={() => setCreating(true)}
-            className="flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex w-full items-center gap-1 rounded-md px-1.5 py-1 text-left text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             {t("＋ 新建分组")}
           </button>
         )}
-        {error && <p className="mt-1 px-1 text-[10px] text-negative-text">{error}</p>}
+        {error && <p className="mt-1 px-1 text-[11.5px] text-negative-text">{error}</p>}
       </div>
     </div>
   );

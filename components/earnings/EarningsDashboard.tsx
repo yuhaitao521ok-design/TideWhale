@@ -111,7 +111,7 @@ export default function EarningsDashboard() {
               type="button"
               onClick={() => setView(item.key)}
               aria-pressed={view === item.key}
-              className={`h-7 rounded-md px-2.5 text-[12px] transition-colors ${
+              className={`h-7 rounded-md px-2.5 text-[13px] transition-colors ${
                 view === item.key
                   ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                   : "text-muted-foreground hover:text-foreground"
@@ -139,7 +139,7 @@ export default function EarningsDashboard() {
                 type="date"
                 value={date}
                 onChange={(event) => setDate(event.target.value || todayInEastern())}
-                className="num h-7 rounded-md border border-border bg-card px-2 text-[12px] outline-none focus:border-accent/60"
+                className="num h-7 rounded-md border border-border bg-card px-2 text-[13px] outline-none focus:border-accent/60"
                 aria-label={t("选择日期")}
               />
               <button
@@ -153,19 +153,19 @@ export default function EarningsDashboard() {
               <button
                 type="button"
                 onClick={() => setDate(todayInEastern())}
-                className="h-7 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                className="h-7 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               >
                 {t("今天")}
               </button>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+            <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
               <span className="num">{rows.length} {t("家")}</span>
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value as typeof sort)}
                 aria-label={t("排序")}
-                className="h-7 rounded-md border border-border bg-card px-1.5 text-[11px] text-foreground outline-none"
+                className="h-7 rounded-md border border-border bg-card px-1.5 text-[12.5px] text-foreground outline-none"
               >
                 <option value="cap">{t("按市值")}</option>
                 <option value="symbol">{t("按代码")}</option>
@@ -175,7 +175,7 @@ export default function EarningsDashboard() {
           </div>
 
           {error ? (
-            <p className="px-4 py-6 text-[12px] text-negative-text">{error}</p>
+            <p className="px-4 py-6 text-[13px] text-negative-text">{error}</p>
           ) : loading ? (
             <div className="space-y-2 p-4">
               {Array.from({ length: 6 }).map((_, index) => (
@@ -183,12 +183,12 @@ export default function EarningsDashboard() {
               ))}
             </div>
           ) : sorted.length === 0 ? (
-            <p className="px-4 py-6 text-[12px] text-muted-foreground">{t("该日期没有财报安排")}</p>
+            <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("该日期没有财报安排")}</p>
           ) : (
             <div className="max-h-[calc(100vh-260px)] overflow-auto scroll-thin">
-              <table className="w-full min-w-[720px] border-collapse text-[12px]">
+              <table className="w-full min-w-[720px] border-collapse text-[13px]">
                 <thead className="sticky top-0 z-10 bg-card">
-                  <tr className="border-b border-border text-[10.5px] text-muted-foreground">
+                  <tr className="border-b border-border text-[12px] text-muted-foreground">
                     <th className="px-3 py-2 text-left font-medium">{t("代码")}</th>
                     <th className="px-3 py-2 text-left font-medium">{t("公司")}</th>
                     <th className="px-3 py-2 text-left font-medium">{t("时段")}</th>
@@ -212,7 +212,7 @@ export default function EarningsDashboard() {
                       </td>
                       <td className="px-3 py-1.5">
                         <span
-                          className={`rounded px-1 text-[10px] leading-4 ${
+                          className={`rounded px-1 text-[11.5px] leading-4 ${
                             row.session === "pre"
                               ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
                               : row.session === "post"
@@ -248,24 +248,24 @@ export default function EarningsDashboard() {
       ) : (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5">
-            <span className="text-[12px] text-muted-foreground">{t("标的")}</span>
+            <span className="text-[13px] text-muted-foreground">{t("标的")}</span>
             <input
               value={symbol}
               onChange={(event) => setSymbol(event.target.value.toUpperCase())}
-              className="num h-7 w-[100px] rounded-md border border-border bg-card px-2 text-[12px] uppercase outline-none focus:border-accent/60"
+              className="num h-7 w-[100px] rounded-md border border-border bg-card px-2 text-[13px] uppercase outline-none focus:border-accent/60"
               aria-label={t("股票代码")}
             />
             <button
               type="button"
               onClick={() => setView("calendar")}
-              className="ml-auto h-7 rounded-md border border-border px-2 text-[11px] text-muted-foreground hover:bg-hover hover:text-foreground"
+              className="ml-auto h-7 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground hover:bg-hover hover:text-foreground"
             >
               {t("返回日历")}
             </button>
           </div>
 
           {detailError ? (
-            <p className="rounded-xl border border-border bg-card px-4 py-6 text-[12px] text-negative-text">
+            <p className="rounded-xl border border-border bg-card px-4 py-6 text-[13px] text-negative-text">
               {detailError}
             </p>
           ) : detailLoading ? (
@@ -278,15 +278,15 @@ export default function EarningsDashboard() {
             <>
               <div className="grid gap-4 lg:grid-cols-2">
                 <article className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[13px] font-medium">
+                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
                     {t("EPS 实际 vs 预期")}
                   </h2>
                   {detail.surprise.length === 0 ? (
-                    <p className="px-4 py-4 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
                   ) : (
-                    <table className="w-full text-[11.5px]">
+                    <table className="w-full text-[13px]">
                       <thead>
-                        <tr className="text-[10px] text-muted-foreground">
+                        <tr className="text-[11.5px] text-muted-foreground">
                           <th className="px-3 py-1.5 text-left font-medium">{t("财季")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("实际 EPS")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("预期 EPS")}</th>
@@ -320,15 +320,15 @@ export default function EarningsDashboard() {
                 </article>
 
                 <article className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[13px] font-medium">
+                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
                     {t("未来季度 EPS 预期")}
                   </h2>
                   {detail.forecast.length === 0 ? (
-                    <p className="px-4 py-4 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
                   ) : (
-                    <table className="w-full text-[11.5px]">
+                    <table className="w-full text-[13px]">
                       <thead>
-                        <tr className="text-[10px] text-muted-foreground">
+                        <tr className="text-[11.5px] text-muted-foreground">
                           <th className="px-3 py-1.5 text-left font-medium">{t("财季")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("一致预期")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("区间")}</th>
@@ -360,7 +360,7 @@ export default function EarningsDashboard() {
 
               <article className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium">{t("三大报表")}</h2>
+                  <h2 className="text-[14px] font-medium">{t("三大报表")}</h2>
                   <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
                     {([
                       { key: "income", label: t("利润表") },
@@ -372,7 +372,7 @@ export default function EarningsDashboard() {
                         type="button"
                         onClick={() => setStatementTab(tab.key)}
                         aria-pressed={statementTab === tab.key}
-                        className={`h-6 rounded-md px-2 text-[11px] transition-colors ${
+                        className={`h-6 rounded-md px-2 text-[12.5px] transition-colors ${
                           statementTab === tab.key
                             ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                             : "text-muted-foreground hover:text-foreground"
@@ -388,16 +388,16 @@ export default function EarningsDashboard() {
                   const statement = detail.statements[statementTab];
                   if (!statement) {
                     return (
-                      <p className="px-4 py-4 text-[11.5px] text-muted-foreground">
+                      <p className="px-4 py-4 text-[13px] text-muted-foreground">
                         {t("暂无数据")}
                       </p>
                     );
                   }
                   return (
                     <div className="max-h-[520px] overflow-auto scroll-thin">
-                      <table className="w-full min-w-[640px] text-[11.5px]">
+                      <table className="w-full min-w-[640px] text-[13px]">
                         <thead className="sticky top-0 bg-card">
-                          <tr className="text-[10px] text-muted-foreground">
+                          <tr className="text-[11.5px] text-muted-foreground">
                             <th className="px-3 py-1.5 text-left font-medium">{t("科目")}</th>
                             {statement.periods.map((period) => (
                               <th key={period} className="num px-3 py-1.5 text-right font-medium">

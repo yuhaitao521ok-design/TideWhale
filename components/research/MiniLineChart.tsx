@@ -24,7 +24,7 @@ export default function MiniLineChart({
   if (points.length < 2) {
     return (
       <div
-        className="grid place-items-center rounded-lg border border-border/60 text-[11px] text-muted-foreground"
+        className="grid place-items-center rounded-lg border border-border/60 text-[12.5px] text-muted-foreground"
         style={{ height }}
       >
         {empty}
@@ -78,11 +78,11 @@ export default function MiniLineChart({
         <path d={area} fill={color} fillOpacity="0.1" />
         <path d={path} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" />
       </svg>
-      <div className="pointer-events-none absolute inset-x-1 top-0 flex justify-between text-[9.5px] text-muted-foreground">
+      <div className="pointer-events-none absolute inset-x-1 top-0 flex justify-between text-[11px] text-muted-foreground">
         <span>{format(max)}</span>
         <span>{format(min)}</span>
       </div>
-      <div className="pointer-events-none absolute bottom-0 right-1 text-[9.5px] text-foreground/70">
+      <div className="pointer-events-none absolute bottom-0 right-1 text-[11px] text-foreground/70">
         {format(last)}
       </div>
     </div>

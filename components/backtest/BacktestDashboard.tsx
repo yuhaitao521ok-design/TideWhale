@@ -1225,16 +1225,16 @@ export default function BacktestDashboard() {
           )}
 
           {cloudError ? (
-            <p className="text-[11px] text-negative-text">{cloudError}</p>
+            <p className="text-[12.5px] text-negative-text">{cloudError}</p>
           ) : null}
 
           {error ? (
             <div className="rounded-xl border border-border bg-card p-5">
-              <p className="text-[12px] text-negative-text">{error}</p>
+              <p className="text-[13px] text-negative-text">{error}</p>
               <button
                 type="button"
                 onClick={() => void load(symbol, range, interval)}
-                className="mt-2 h-7 rounded-md border border-border px-2.5 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                className="mt-2 h-7 rounded-md border border-border px-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               >
                 {t("重试")}
               </button>
@@ -1245,13 +1245,13 @@ export default function BacktestDashboard() {
               <div className="skeleton h-[360px] rounded-xl" />
             </div>
           ) : !result ? (
-            <p className="rounded-xl border border-dashed border-border bg-card px-4 py-8 text-center text-[12px] text-muted-foreground">
+            <p className="rounded-xl border border-dashed border-border bg-card px-4 py-8 text-center text-[13px] text-muted-foreground">
               {t("数据点不足，无法回测")}
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-border bg-card px-3 py-2 text-[10.5px] text-muted-foreground">
-                <span className="num text-[12.5px] font-medium tracking-wide text-foreground">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border border-border bg-card px-3 py-2 text-[12px] text-muted-foreground">
+                <span className="num text-[13.5px] font-medium tracking-wide text-foreground">
                   {symbol}
                 </span>
                 <span className="num rounded bg-muted px-1.5 py-0.5">{frameLabel}</span>
@@ -1297,9 +1297,9 @@ export default function BacktestDashboard() {
                     key={item.label}
                     className="bg-card px-3.5 py-2.5 transition-colors hover:bg-muted/50"
                   >
-                    <p className="text-[10.5px] text-muted-foreground">{item.label}</p>
+                    <p className="text-[12px] text-muted-foreground">{item.label}</p>
                     <p
-                      className={`num mt-0.5 text-[13.5px] font-medium ${
+                      className={`num mt-0.5 text-[14.5px] font-medium ${
                         item.tone === null
                           ? "text-foreground"
                           : item.tone
@@ -1315,16 +1315,16 @@ export default function BacktestDashboard() {
 
               <section className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium">{t("净值曲线")}</h2>
+                  <h2 className="text-[14px] font-medium">{t("净值曲线")}</h2>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={saveCurrentSnapshot}
-                      className="inline-flex h-6 items-center gap-1 rounded-md border border-border px-2 text-[10px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
+                      className="inline-flex h-6 items-center gap-1 rounded-md border border-border px-2 text-[11.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
                     >
                       ＋ {t("保存快照")}
                     </button>
-                    <span className="num text-[10px] text-muted-foreground">
+                    <span className="num text-[11.5px] text-muted-foreground">
                       {symbol} · {frameLabel}
                     </span>
                   </div>
@@ -1332,13 +1332,13 @@ export default function BacktestDashboard() {
 
                 {snapshots.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-muted/30 px-4 py-2">
-                    <span className="text-[10px] text-muted-foreground">{t("对比快照")}</span>
+                    <span className="text-[11.5px] text-muted-foreground">{t("对比快照")}</span>
                     {snapshots.map((item) => {
                       const active = compareIds.includes(item.id);
                       return (
                         <span
                           key={item.id}
-                          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] transition-colors ${
+                          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] transition-colors ${
                             active
                               ? "border-accent/50 bg-accent-soft text-accent"
                               : "border-border text-muted-foreground hover:bg-hover"
@@ -1374,7 +1374,7 @@ export default function BacktestDashboard() {
                         </span>
                       );
                     })}
-                    <span className="ml-auto text-[9.5px] text-muted-foreground/70">
+                    <span className="ml-auto text-[11px] text-muted-foreground/70">
                       {t("最多同时对比 3 组")}
                     </span>
                   </div>
@@ -1382,7 +1382,7 @@ export default function BacktestDashboard() {
 
                 {shareUrl && (
                   <div className="flex flex-wrap items-center gap-1.5 border-b border-border bg-accent-soft/40 px-4 py-2">
-                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                    <span className="shrink-0 text-[11.5px] text-muted-foreground">
                       {t("分享链接")}
                     </span>
                     <input
@@ -1390,12 +1390,12 @@ export default function BacktestDashboard() {
                       value={shareUrl}
                       onFocus={(event) => event.currentTarget.select()}
                       aria-label={t("分享链接")}
-                      className="h-6 min-w-0 flex-1 rounded border border-border bg-card px-1.5 text-[10.5px] text-foreground outline-none"
+                      className="h-6 min-w-0 flex-1 rounded border border-border bg-card px-1.5 text-[12px] text-foreground outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => void copyShareUrl()}
-                      className="h-6 shrink-0 rounded-md bg-foreground px-1.5 text-[10px] font-medium text-background"
+                      className="h-6 shrink-0 rounded-md bg-foreground px-1.5 text-[11.5px] font-medium text-background"
                     >
                       {shareCopied ? t("已复制") : t("复制链接")}
                     </button>
@@ -1403,11 +1403,11 @@ export default function BacktestDashboard() {
                       type="button"
                       onClick={() => setShareUrl("")}
                       aria-label={t("收起")}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-[13px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                     >
                       ×
                     </button>
-                    <span className="w-full text-[9.5px] text-muted-foreground/70">
+                    <span className="w-full text-[11px] text-muted-foreground/70">
                       {t("快照内容已冻结，不会随后续分析变化")} · 30 {t("天")}
                     </span>
                   </div>
@@ -1434,8 +1434,8 @@ export default function BacktestDashboard() {
 
               <section className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium">{t("回撤水下图")}</h2>
-                  <span className="num text-[10px] text-muted-foreground">
+                  <h2 className="text-[14px] font-medium">{t("回撤水下图")}</h2>
+                  <span className="num text-[11.5px] text-muted-foreground">
                     {t("最长回撤")}{" "}
                     {result.stats.maxDrawdownDays === null
                       ? "--"
@@ -1447,7 +1447,7 @@ export default function BacktestDashboard() {
                   label={t("回撤")}
                   empty={t("暂无数据")}
                 />
-                <div className="space-y-0.5 border-t border-border/60 px-4 py-2 text-[10px] leading-4 text-muted-foreground">
+                <div className="space-y-0.5 border-t border-border/60 px-4 py-2 text-[11.5px] leading-4 text-muted-foreground">
                   <p>{t("回撤 = 净值距历史高点的回落幅度，0% 线即历史新高")}</p>
                   <p>{t("水下越深、停留越久，说明策略的回撤风险越大")}</p>
                   <p>
@@ -1460,25 +1460,25 @@ export default function BacktestDashboard() {
 
               <section className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium">
+                  <h2 className="text-[14px] font-medium">
                     {t("交易明细")}
-                    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+                    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-normal text-muted-foreground">
                       {result.trades.length}
                     </span>
                   </h2>
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-[11.5px] text-muted-foreground">
                     {t("按收盘价成交，含手续费")}
                   </span>
                 </div>
                 {result.trades.length === 0 ? (
-                  <p className="px-4 py-4 text-[11.5px] text-muted-foreground">
+                  <p className="px-4 py-4 text-[13px] text-muted-foreground">
                     {t("该参数区间内没有完整交易")}
                   </p>
                 ) : (
                   <div className="max-h-[380px] overflow-auto scroll-thin">
-                    <table className="w-full min-w-[680px] text-[11.5px]">
+                    <table className="w-full min-w-[680px] text-[13px]">
                       <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-                        <tr className="text-[10px] text-muted-foreground">
+                        <tr className="text-[11.5px] text-muted-foreground">
                           <th className="px-3 py-1.5 text-left font-medium">{t("买入")}</th>
                           <th className="px-3 py-1.5 text-left font-medium">{t("卖出")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("股数")}</th>
@@ -1522,7 +1522,7 @@ export default function BacktestDashboard() {
                               {trade.days}
                             </td>
                             <td className="px-3 py-1.5">
-                              <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10px] text-accent">
+                              <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11.5px] text-accent">
                                 {trade.entryKeys
                                   .slice(0, 2)
                                   .map((key) => t(strategyEntryText(key)))
@@ -1533,7 +1533,7 @@ export default function BacktestDashboard() {
                               </span>
                             </td>
                             <td className="px-3 py-1.5">
-                              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                              <span className="rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
                                 {trade.exitKeys
                                   .slice(0, 2)
                                   .map((key) => t(strategyExitText(key)))

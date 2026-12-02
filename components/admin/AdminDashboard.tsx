@@ -42,7 +42,7 @@ function StatusPill({ ok, label }: { ok: boolean | null; label: string }) {
         : "border-border bg-negative-soft text-negative-text";
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] ${tone}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[12px] ${tone}`}
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {label}
@@ -63,28 +63,28 @@ export function AdminDenied({
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-16">
       <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
-        <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-[12px] uppercase tracking-[0.08em] text-muted-foreground">
           {t("运营后台")}
         </p>
-        <h1 className="mt-1 text-[18px] font-semibold text-foreground">
+        <h1 className="mt-1 text-[19px] font-semibold text-foreground">
           {reason === "login" ? t("请先登录") : t("你没有权限访问这个页面")}
         </h1>
         {email && (
-          <p className="mt-1 text-[12px] text-muted-foreground">
+          <p className="mt-1 text-[13px] text-muted-foreground">
             {t("当前账号")}：{email}
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Link
             href={reason === "login" ? "/login?next=/admin" : "/"}
-            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
           >
             {reason === "login" ? t("去登录") : t("回到首页")}
           </Link>
           {reason === "login" && (
             <Link
               href="/"
-              className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-[12.5px] font-medium text-foreground transition-colors hover:border-accent/40 hover:text-accent"
+              className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-[13.5px] font-medium text-foreground transition-colors hover:border-accent/40 hover:text-accent"
             >
               {t("回到首页")}
             </Link>
@@ -98,9 +98,9 @@ export function AdminDenied({
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-xl border border-border bg-card px-3 py-2.5">
-      <p className="text-[10.5px] text-muted-foreground">{label}</p>
-      <p className="num mt-0.5 text-[17px] font-medium leading-6 text-foreground">{value}</p>
-      {hint && <p className="text-[9.5px] text-muted-foreground">{hint}</p>}
+      <p className="text-[12px] text-muted-foreground">{label}</p>
+      <p className="num mt-0.5 text-[18px] font-medium leading-6 text-foreground">{value}</p>
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -304,20 +304,20 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: "var(--background)" }} />
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="text-[12px] uppercase tracking-[0.08em] text-muted-foreground">
             {t("运营后台")}
           </p>
-          <h1 className="mt-0.5 text-[20px] font-semibold leading-tight text-foreground">
+          <h1 className="mt-0.5 text-[21px] font-semibold leading-tight text-foreground">
             {t("安全与健康")}
           </h1>
-          <p className="num mt-1 text-[11px] text-muted-foreground">{formatTime(data.time)}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+          <p className="num mt-1 text-[12.5px] text-muted-foreground">{formatTime(data.time)}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
             <span className="truncate">{viewer.email}</span>
-            <span className="rounded bg-muted px-1 text-[9.5px]">
+            <span className="rounded bg-muted px-1 text-[11px]">
               {t(roleLabelKey(viewer.role))}
             </span>
             {!viewer.canManage && (
-              <span className="rounded bg-muted px-1 text-[9.5px]">{t("只读模式")}</span>
+              <span className="rounded bg-muted px-1 text-[11px]">{t("只读模式")}</span>
             )}
           </p>
         </div>
@@ -330,13 +330,13 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           />
           <Link
             href="/"
-            className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[11.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
           >
             ← {t("回到首页")}
           </Link>
           <Link
             href="/api/health"
-            className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[11.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent"
+            className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent"
           >
             {t("公开健康接口")}
           </Link>
@@ -344,7 +344,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
             type="button"
             onClick={refresh}
             disabled={refreshing}
-            className="inline-flex h-8 items-center rounded-lg bg-foreground px-3 text-[11.5px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-8 items-center rounded-lg bg-foreground px-3 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {refreshing ? t("刷新中…") : t("刷新")}
           </button>
@@ -352,17 +352,17 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       </header>
 
       {data.error && (
-        <p className="mb-4 rounded-lg border border-border bg-negative-soft px-3 py-2 text-[12px] text-negative-text">
+        <p className="mb-4 rounded-lg border border-border bg-negative-soft px-3 py-2 text-[13px] text-negative-text">
           {data.error}
         </p>
       )}
 
       <section className="mb-4">
-        <h2 className="mb-1.5 text-[12.5px] font-medium text-foreground">{t("服务状态")}</h2>
+        <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("服务状态")}</h2>
         <div className="grid gap-2 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11.5px] text-foreground/85">{t("认证服务")}</p>
+              <p className="text-[13px] text-foreground/85">{t("认证服务")}</p>
               <StatusPill
                 ok={health.authReachable}
                 label={
@@ -377,7 +377,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           </div>
           <div className="rounded-xl border border-border bg-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11.5px] text-foreground/85">{t("数据库")}</p>
+              <p className="text-[13px] text-foreground/85">{t("数据库")}</p>
               <StatusPill
                 ok={health.databaseReachable}
                 label={
@@ -389,13 +389,13 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
                 }
               />
             </div>
-            <p className="num mt-1 text-[10px] text-muted-foreground">
+            <p className="num mt-1 text-[11.5px] text-muted-foreground">
               {t("延迟")} {health.databaseLatencyMs === null ? "—" : `${health.databaseLatencyMs} ms`}
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11.5px] text-foreground/85">{t("定时任务")}</p>
+              <p className="text-[13px] text-foreground/85">{t("定时任务")}</p>
               <StatusPill
                 ok={cronOk}
                 label={
@@ -407,7 +407,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
                 }
               />
             </div>
-            <p className="num mt-1 text-[10px] text-muted-foreground">
+            <p className="num mt-1 text-[11.5px] text-muted-foreground">
               {health.cronLastRunAgeMinutes === null
                 ? "—"
                 : `${t("上次运行")} ${health.cronLastRunAgeMinutes} ${t("分钟前")}`}
@@ -418,7 +418,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
 
       <section className="mb-4">
-        <h2 className="mb-1.5 text-[12.5px] font-medium text-foreground">{t("配置")}</h2>
+        <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("配置")}</h2>
         <div className="flex flex-wrap gap-1.5">
           {[
             { label: t("登录功能"), ok: config.authEnabled },
@@ -429,7 +429,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           ].map((item) => (
             <span
               key={item.label}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[10.5px] text-foreground/80"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[12px] text-foreground/80"
             >
               {item.label}
               <span className={item.ok ? "text-positive-text" : "text-muted-foreground"}>
@@ -441,7 +441,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       </section>
 
       <section className="mb-4">
-        <h2 className="mb-1.5 text-[12.5px] font-medium text-foreground">{t("数据总览")}</h2>
+        <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("数据总览")}</h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard label={t("用户")} value={String(counts.users ?? "—")} />
           <StatCard label={t("工作区")} value={String(counts.workspaces ?? "—")} />
@@ -483,20 +483,20 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[12.5px] font-medium text-foreground">{t("最近审计")}</h2>
+            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近审计")}</h2>
           </header>
           {recent.audit.length === 0 ? (
-            <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {recent.audit.map((row, index) => (
                 <li key={`${row.createdAt}-${index}`} className="flex flex-wrap items-center gap-2 px-3.5 py-1.5">
-                  <span className="text-[11.5px] text-foreground/85">{row.action}</span>
-                  <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
+                  <span className="text-[13px] text-foreground/85">{row.action}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
                     {row.actorEmail ||
                       (typeof row.metadata.email === "string" ? row.metadata.email : "")}
                   </span>
-                  <span className="num shrink-0 text-[10px] text-muted-foreground">
+                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
                     {formatTime(row.createdAt)}
                   </span>
                 </li>
@@ -507,10 +507,10 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
         <section className="rounded-xl border border-border bg-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[12.5px] font-medium text-foreground">{t("最近分享")}</h2>
+            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近分享")}</h2>
           </header>
           {recent.shares.length === 0 ? (
-            <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {recent.shares.map((row) => {
@@ -521,18 +521,18 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
                     : t("有效");
                 return (
                   <li key={row.id} className="flex flex-wrap items-center gap-2 px-3.5 py-1.5">
-                    <span className="text-[11.5px] text-foreground/85">{row.resourceType}</span>
-                    <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
+                    <span className="text-[13px] text-foreground/85">{row.resourceType}</span>
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
                       {row.viewCount} {t("次浏览")}
                     </span>
                     <span
-                      className={`shrink-0 text-[10.5px] ${
+                      className={`shrink-0 text-[12px] ${
                         status === t("有效") ? "text-positive-text" : "text-muted-foreground"
                       }`}
                     >
                       {status}
                     </span>
-                    <span className="num shrink-0 text-[10px] text-muted-foreground">
+                    <span className="num shrink-0 text-[11.5px] text-muted-foreground">
                       {formatTime(row.createdAt)}
                     </span>
                   </li>
@@ -544,17 +544,17 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
         <section className="rounded-xl border border-border bg-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[12.5px] font-medium text-foreground">{t("最近任务")}</h2>
+            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近任务")}</h2>
           </header>
           {recent.jobs.length === 0 ? (
-            <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {recent.jobs.map((row, index) => (
                 <li key={`${row.startedAt}-${index}`} className="flex items-center gap-2 px-3.5 py-1.5">
-                  <span className="text-[11.5px] text-foreground/85">{row.job}</span>
+                  <span className="text-[13px] text-foreground/85">{row.job}</span>
                   <span
-                    className={`min-w-0 flex-1 text-[10.5px] ${
+                    className={`min-w-0 flex-1 text-[12px] ${
                       row.status === "ok"
                         ? "text-positive-text"
                         : row.status === "running"
@@ -564,7 +564,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
                   >
                     {row.status}
                   </span>
-                  <span className="num shrink-0 text-[10px] text-muted-foreground">
+                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
                     {formatTime(row.startedAt)}
                   </span>
                 </li>
@@ -575,18 +575,18 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
         <section className="rounded-xl border border-border bg-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[12.5px] font-medium text-foreground">{t("最近注册")}</h2>
+            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近注册")}</h2>
           </header>
           {recent.users.length === 0 ? (
-            <p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {recent.users.map((row, index) => (
                 <li key={`${row.email}-${index}`} className="flex items-center gap-2 px-3.5 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground/85">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/85">
                     {row.email}
                   </span>
-                  <span className="num shrink-0 text-[10px] text-muted-foreground">
+                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
                     {formatTime(row.createdAt)}
                   </span>
                 </li>
@@ -596,7 +596,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
         </section>
       </div>
 
-      <p className="mt-4 text-[10px] text-muted-foreground">
+      <p className="mt-4 text-[11.5px] text-muted-foreground">
         {t("数据来自 service role，只展示汇总与最近记录，不含任何密钥")}
       </p>
     </div>

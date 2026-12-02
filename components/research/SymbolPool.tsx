@@ -49,7 +49,7 @@ export default function SymbolPool({
             onClick={onImportWatchlist}
             disabled={importing}
             title={t("导入行情页的自选股，已在池中的会跳过")}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path
@@ -66,24 +66,24 @@ export default function SymbolPool({
         <button
           type="button"
           onClick={onReset}
-          className="h-8 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          className="h-8 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           {t("恢复默认")}
         </button>
         <button
           type="button"
           onClick={onClear}
-          className="h-8 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-negative-text"
+          className="h-8 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-negative-text"
         >
           {t("清空")}
         </button>
-        <span className="text-[10.5px] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           {symbols.length} {t("只")}
         </span>
       </div>
 
       {importMessage && (
-        <p role="status" className="text-[10.5px] leading-4 text-accent">
+        <p role="status" className="text-[12px] leading-4 text-accent">
           {importMessage}
         </p>
       )}
@@ -99,7 +99,7 @@ export default function SymbolPool({
           <span
             key={symbol}
             className={`group inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 pl-2 pr-1 ${
-              compact ? "shrink-0 py-0.5 text-[10.5px]" : "py-1 text-[11.5px]"
+              compact ? "shrink-0 py-0.5 text-[12px]" : "py-1 text-[13px]"
             }`}
           >
             <span className="num font-medium text-foreground/90">{symbol}</span>
@@ -120,12 +120,12 @@ export default function SymbolPool({
           </span>
         ))}
         {symbols.length === 0 && (
-          <span className="text-[11px] text-muted-foreground">{t("标的池为空，先加几只看研究指标")}</span>
+          <span className="text-[12.5px] text-muted-foreground">{t("标的池为空，先加几只看研究指标")}</span>
         )}
       </div>
 
       {!compact && (
-        <p className="text-[10.5px] text-muted-foreground">
+        <p className="text-[12px] text-muted-foreground">
           {t("没有数量上限：输入代码直接加，或搜公司名；全部在本地计算，不加标的不会发请求")}
         </p>
       )}

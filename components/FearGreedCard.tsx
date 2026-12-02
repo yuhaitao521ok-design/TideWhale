@@ -96,12 +96,12 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
       aria-label={t("恐惧贪婪指数")}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <h2 className="text-[12px] font-medium">{t("恐惧贪婪指数")}</h2>
+        <h2 className="text-[13px] font-medium">{t("恐惧贪婪指数")}</h2>
         <a
           href="https://www.cnn.com/markets/fear-and-greed"
           target="_blank"
           rel="noreferrer"
-          className="text-[9.5px] text-muted-foreground transition-colors hover:text-accent"
+          className="text-[11px] text-muted-foreground transition-colors hover:text-accent"
         >
           CNN Business
         </a>
@@ -109,13 +109,13 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
 
       {error && !data ? (
         <div className="space-y-2 px-3 py-3">
-          <p className="truncate text-[10.5px] text-negative-text" title={error}>
+          <p className="truncate text-[12px] text-negative-text" title={error}>
             {t("加载失败，请重试")}
           </p>
           <button
             type="button"
             onClick={retry}
-            className="h-6 rounded border border-border px-2 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="h-6 rounded border border-border px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             {t("重试")}
           </button>
@@ -125,7 +125,7 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
           <div className="skeleton h-8 w-24 rounded-md" />
           <div className="skeleton h-2.5 rounded-full" />
           <div className="skeleton h-9 rounded-md" />
-          <p className="text-[9px] text-muted-foreground/70">
+          <p className="text-[11px] text-muted-foreground/70">
             {loading ? t("加载中") : "--"}
           </p>
         </div>
@@ -139,15 +139,15 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
                 >
                   {formatNumber(data.score, 1)}
                 </span>
-                <span className={`text-[13px] font-medium ${RATING_TEXT_CLASS[data.rating]}`}>
+                <span className={`text-[14px] font-medium ${RATING_TEXT_CLASS[data.rating]}`}>
                   {ratingLabel(data.rating)}
                 </span>
               </div>
-              <p className="mt-1 text-[9px] text-muted-foreground">
+              <p className="mt-1 text-[11px] text-muted-foreground">
                 {t("0 = 极度恐惧，100 = 极度贪婪")}
               </p>
             </div>
-            <span className="num shrink-0 text-[9px] text-muted-foreground/70">{t("今日")}</span>
+            <span className="num shrink-0 text-[11px] text-muted-foreground/70">{t("今日")}</span>
           </div>
 
           <div>
@@ -173,7 +173,7 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
                 }}
               />
             </div>
-            <div className="num mt-0.5 flex justify-between text-[8.5px] text-muted-foreground/70">
+            <div className="num mt-0.5 flex justify-between text-[12px] text-muted-foreground/70">
               <span>0</span>
               <span>50</span>
               <span>100</span>
@@ -190,13 +190,13 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
               const delta = item.value === null ? null : data.score - item.value;
               return (
                 <div key={item.key} className="rounded-lg bg-muted/50 px-2 py-1.5">
-                  <p className="text-[9px] text-muted-foreground">{item.label}</p>
+                  <p className="text-[11px] text-muted-foreground">{item.label}</p>
                   <div className="flex items-baseline justify-between gap-1">
-                    <span className="num text-[11.5px] text-foreground">
+                    <span className="num text-[13px] text-foreground">
                       {item.value === null ? "--" : formatNumber(item.value, 1)}
                     </span>
                     <span
-                      className={`num text-[9px] ${
+                      className={`num text-[11px] ${
                         delta === null
                           ? "text-muted-foreground/60"
                           : delta >= 0
@@ -214,14 +214,14 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
 
           <div className="border-t border-border/60 pt-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[9.5px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 {t("近 30 日走势")}
                 <span className="ml-1 text-muted-foreground/60">
                   {data.history.length} {t("个交易日")}
                 </span>
               </p>
               {data.history.length > 1 && (
-                <span className="num text-[8.5px] text-muted-foreground/60">
+                <span className="num text-[12px] text-muted-foreground/60">
                   {data.history[0].date.slice(5)} →{" "}
                   {data.history[data.history.length - 1].date.slice(5)}
                 </span>
@@ -239,13 +239,13 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
               type="button"
               onClick={retry}
               title={error}
-              className="w-full rounded-md border border-border px-2 py-1 text-left text-[9px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="w-full rounded-md border border-border px-2 py-1 text-left text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               {t("加载失败，请重试")}
             </button>
           )}
 
-          <p className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[8.5px] text-muted-foreground/70">
+          <p className="flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[12px] text-muted-foreground/70">
             <span>{t("CNN Business · 仅供情绪参考")}</span>
             {data.updatedAt && (
               <span className="num" title={data.updatedAt}>

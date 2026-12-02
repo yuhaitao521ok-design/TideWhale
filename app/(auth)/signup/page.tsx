@@ -69,7 +69,7 @@ export default function SignupPage() {
       <AuthCard>
         <form onSubmit={onSubmit} className="space-y-4">
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("显示名称（可选）")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("显示名称（可选）")}</span>
             <input
               type="text"
               name="displayName"
@@ -83,7 +83,7 @@ export default function SignupPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("邮箱")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("邮箱")}</span>
             <input
               type="email"
               name="email"
@@ -97,7 +97,7 @@ export default function SignupPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("密码")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("密码")}</span>
             <input
               type="password"
               name="password"
@@ -124,7 +124,7 @@ export default function SignupPage() {
         <AuthDivider />
         <GoogleButton label={t("使用 Google 登录")} />
 
-        <p className="mt-4 text-center text-[12px] text-muted-foreground">
+        <p className="mt-4 text-center text-[13px] text-muted-foreground">
           {t("已有账号？")}{" "}
           <Link href="/login" className="font-medium text-accent hover:underline">
             {t("去登录")}

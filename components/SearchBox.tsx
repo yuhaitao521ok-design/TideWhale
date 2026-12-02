@@ -127,7 +127,7 @@ export default function SearchBox({ onPick }: SearchBoxProps) {
           onFocus={() => results.length > 0 && setOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={t("搜索代码或公司，如 AAPL / 英伟达")}
-          className="w-full bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+          className="w-full bg-transparent text-[14px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
           aria-label={t("搜索股票")}
           autoComplete="off"
           spellCheck={false}
@@ -135,7 +135,7 @@ export default function SearchBox({ onPick }: SearchBoxProps) {
         {loading ? (
           <span className="h-3 w-3 shrink-0 animate-spin rounded-full border border-accent border-t-transparent" />
         ) : (
-          <kbd className="hidden h-5 min-w-5 shrink-0 items-center justify-center rounded border border-border px-1 text-[10px] text-muted-foreground sm:flex">
+          <kbd className="hidden h-5 min-w-5 shrink-0 items-center justify-center rounded border border-border px-1 text-[11.5px] text-muted-foreground sm:flex">
             /
           </kbd>
         )}
@@ -153,12 +153,12 @@ export default function SearchBox({ onPick }: SearchBoxProps) {
                 active === index ? "bg-muted" : "hover:bg-hover"
               }`}
             >
-              <span className="w-14 shrink-0 truncate text-[13px] font-medium text-foreground">
+              <span className="w-14 shrink-0 truncate text-[14px] font-medium text-foreground">
                 {item.symbol}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[12px] text-foreground/85">{item.name}</span>
-                <span className="block truncate text-[10px] text-muted-foreground">
+                <span className="block truncate text-[13px] text-foreground/85">{item.name}</span>
+                <span className="block truncate text-[11.5px] text-muted-foreground">
                   {item.exchange} · {item.type}
                 </span>
               </span>
@@ -171,10 +171,10 @@ export default function SearchBox({ onPick }: SearchBoxProps) {
               onClick={() => pick(tickerCandidate!)}
               className="mt-1 flex w-full items-center gap-2 rounded-md border-t border-border px-2 py-2 text-left transition-colors hover:bg-hover"
             >
-              <span className="w-14 shrink-0 text-[13px] font-medium text-accent">
+              <span className="w-14 shrink-0 text-[14px] font-medium text-accent">
                 {tickerCandidate}
               </span>
-              <span className="text-[12px] text-muted-foreground">{t("直接添加该代码")}</span>
+              <span className="text-[13px] text-muted-foreground">{t("直接添加该代码")}</span>
             </button>
           )}
         </div>

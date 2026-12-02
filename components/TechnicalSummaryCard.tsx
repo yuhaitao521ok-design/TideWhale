@@ -33,9 +33,9 @@ function HorizonPanel({ view, label }: { view: HorizonView; label: string }) {
   return (
     <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10.5px] text-muted-foreground">{t(label)}</span>
+        <span className="text-[12px] text-muted-foreground">{t(label)}</span>
         <span
-          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] leading-4 ${VERDICT_CLASS[view.verdict]}`}
+          className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] leading-4 ${VERDICT_CLASS[view.verdict]}`}
         >
           {t(view.verdictLabel)} · {view.score > 0 ? "+" : ""}
           {view.score}
@@ -48,7 +48,7 @@ function HorizonPanel({ view, label }: { view: HorizonView; label: string }) {
         />
         <span className="absolute left-1/2 top-1/2 h-2 w-px -translate-y-1/2 bg-border-strong" />
       </div>
-      <p className="mt-1 truncate text-[9.5px] leading-4 text-muted-foreground/80">
+      <p className="mt-1 truncate text-[11px] leading-4 text-muted-foreground/80">
         {view.drivers.length > 0 ? (
           <>
             {t("主要依据")}：{view.drivers.map((driver) => t(driver)).join("、")}
@@ -73,26 +73,26 @@ export default function TechnicalSummaryCard({
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-[13px] font-medium">{t("技术面")}</h3>
-          <span className="text-[10px] text-muted-foreground">
+          <h3 className="text-[14px] font-medium">{t("技术面")}</h3>
+          <span className="text-[11.5px] text-muted-foreground">
             {t(RANGE_CONFIG[range].label)} · {INTERVAL_CONFIG[interval].short}
           </span>
           {summary.enough && (
             <span
-              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] leading-4 ${VERDICT_CLASS[summary.overall.verdict]}`}
+              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] leading-4 ${VERDICT_CLASS[summary.overall.verdict]}`}
             >
               {t("综合")} {t(summary.overall.verdictLabel)} · {summary.overall.score > 0 ? "+" : ""}
               {summary.overall.score}
             </span>
           )}
         </div>
-        <span className="text-[9.5px] text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground">
           {t("MA5/20/60 · RSI14 · MACD · ADX14 · ROC · 量能 · ATR（固定参数）")}
         </span>
       </div>
 
       {!summary.enough ? (
-        <p className="px-4 py-3 text-[11px] leading-5 text-muted-foreground">
+        <p className="px-4 py-3 text-[12.5px] leading-5 text-muted-foreground">
           {t("当前周期数据点不足（需要 ≥ 60 根），切换到更长周期即可查看技术面摘要")}
         </p>
       ) : (
@@ -106,10 +106,10 @@ export default function TechnicalSummaryCard({
             {summary.items.map((item) => (
               <div key={item.key} className="min-w-0">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[10.5px] text-muted-foreground">
+                  <span className="text-[12px] text-muted-foreground">
                     {t(item.label)}
                     <span
-                      className={`ml-1 rounded px-1 text-[8.5px] leading-3 ${
+                      className={`ml-1 rounded px-1 text-[12px] leading-4 ${
                         item.horizon === "short"
                           ? "bg-accent-soft text-accent"
                           : item.horizon === "long"
@@ -121,7 +121,7 @@ export default function TechnicalSummaryCard({
                     </span>
                   </span>
                   <span
-                    className={`num text-[11px] ${
+                    className={`num text-[12.5px] ${
                       item.tone === "up"
                         ? "text-positive-text"
                         : item.tone === "down"
@@ -133,7 +133,7 @@ export default function TechnicalSummaryCard({
                   </span>
                 </div>
                 {item.hint && (
-                  <p className="truncate text-[9.5px] leading-4 text-muted-foreground/80">
+                  <p className="truncate text-[11px] leading-4 text-muted-foreground/80">
                     {t(item.hint)}
                   </p>
                 )}

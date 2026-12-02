@@ -182,7 +182,7 @@ export default function PriceAlerts({
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`inline-flex h-7 items-center gap-1 rounded-lg border bg-card px-2 text-[11px] transition-colors hover:bg-hover hover:text-foreground ${
+        className={`inline-flex h-7 items-center gap-1 rounded-lg border bg-card px-2 text-[12.5px] transition-colors hover:bg-hover hover:text-foreground ${
           activeCount > 0 ? "border-accent/40 text-foreground" : "border-border text-muted-foreground"
         }`}
         title={t("价格提醒")}
@@ -199,7 +199,7 @@ export default function PriceAlerts({
         </svg>
         {t("提醒")}
         {activeCount > 0 && (
-          <span className="num rounded-full bg-accent-soft px-1 text-[10px] leading-4 text-accent">
+          <span className="num rounded-full bg-accent-soft px-1 text-[11.5px] leading-4 text-accent">
             {activeCount}
           </span>
         )}
@@ -212,8 +212,8 @@ export default function PriceAlerts({
           className="absolute right-0 top-full z-50 mt-1.5 w-[290px] rounded-lg border border-border bg-popover p-2.5 shadow-[var(--shadow-pop)] rise"
         >
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-medium">{symbol} {t("价格提醒")}</span>
-            <span className="text-[10px] text-muted-foreground">{t("仅本地保存")}</span>
+            <span className="text-[12.5px] font-medium">{symbol} {t("价格提醒")}</span>
+            <span className="text-[11.5px] text-muted-foreground">{t("仅本地保存")}</span>
           </div>
 
           <div className="flex items-center gap-1">
@@ -227,7 +227,7 @@ export default function PriceAlerts({
                   type="button"
                   onClick={() => setDirection(item.key)}
                   aria-pressed={direction === item.key}
-                  className={`h-6 rounded-md px-1.5 text-[11px] transition-colors ${
+                  className={`h-6 rounded-md px-1.5 text-[12.5px] transition-colors ${
                     direction === item.key
                       ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                       : "text-muted-foreground hover:text-foreground"
@@ -247,38 +247,38 @@ export default function PriceAlerts({
               inputMode="decimal"
               placeholder={t("目标价")}
               aria-label={t("目标价")}
-              className="num h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[11px] outline-none focus:border-accent/60"
+              className="num h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[12.5px] outline-none focus:border-accent/60"
             />
 
             <button
               type="button"
               onClick={submit}
-              className="h-7 rounded-md bg-foreground px-2 text-[11px] font-medium text-background transition-opacity hover:opacity-90"
+              className="h-7 rounded-md bg-foreground px-2 text-[12.5px] font-medium text-background transition-opacity hover:opacity-90"
             >
               {t("添加")}
             </button>
           </div>
 
-          {error && <p className="mt-1 text-[10.5px] text-negative-text">{error}</p>}
+          {error && <p className="mt-1 text-[12px] text-negative-text">{error}</p>}
 
           {notificationState === "default" && (
             <button
               type="button"
               onClick={onRequestPermission}
-              className="mt-2 w-full rounded-md border border-border px-2 py-1 text-[10.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="mt-2 w-full rounded-md border border-border px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               {t("开启浏览器通知（页面在后台时也能收到）")}
             </button>
           )}
           {notificationState === "denied" && (
-            <p className="mt-2 text-[10.5px] text-muted-foreground">
+            <p className="mt-2 text-[12px] text-muted-foreground">
               {t("浏览器通知已被拒绝，触发时仍会显示页面提示")}
             </p>
           )}
 
           <div className="scroll-thin mt-2 max-h-[190px] space-y-1 overflow-y-auto">
             {symbolAlerts.length === 0 ? (
-              <p className="rounded-md bg-muted px-2 py-2 text-[10.5px] leading-4 text-muted-foreground">
+              <p className="rounded-md bg-muted px-2 py-2 text-[12px] leading-4 text-muted-foreground">
                 {t("还没有提醒。设定目标价后，价格穿越时会弹出提示（可配合浏览器通知）")}
               </p>
             ) : (
@@ -295,10 +295,10 @@ export default function PriceAlerts({
                       }`}
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="num truncate text-[11px] text-foreground/85">
+                      <p className="num truncate text-[12.5px] text-foreground/85">
                         {describeAlert(alert, (value) => formatPrice(value, currency))}
                       </p>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[11.5px] text-muted-foreground">
                         {triggered && alert.triggeredAt
                           ? `已触发 · 现价 ${formatPrice(alert.triggeredPrice, currency)} · ${formatTimeInZone(
                               alert.triggeredAt,
@@ -312,7 +312,7 @@ export default function PriceAlerts({
                       <button
                         type="button"
                         onClick={() => onReenable(alert.id)}
-                        className="shrink-0 rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                        className="shrink-0 rounded border border-border px-1 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                         title={t("重新启用")}
                       >
                         {t("重开")}
@@ -321,7 +321,7 @@ export default function PriceAlerts({
                     <button
                       type="button"
                       onClick={() => onRemove(alert.id)}
-                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[12px] leading-none text-muted-foreground transition-colors hover:bg-hover hover:text-negative-text"
+                      className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-[13px] leading-none text-muted-foreground transition-colors hover:bg-hover hover:text-negative-text"
                       title={t("删除提醒")}
                       aria-label={t("删除提醒")}
                     >
@@ -337,24 +337,24 @@ export default function PriceAlerts({
             {authChecked && !authEnabled ? null : (
               <>
                 <div className="mb-1 flex items-center justify-between">
-              <span className="text-[10.5px] font-medium text-foreground/80">
+              <span className="text-[12px] font-medium text-foreground/80">
                 {t("通知设置")}
               </span>
               {prefs && isQuietHoursAt(prefs) && (
-                <span className="rounded-full bg-accent-soft px-1.5 text-[9.5px] leading-4 text-accent">
+                <span className="rounded-full bg-accent-soft px-1.5 text-[11px] leading-4 text-accent">
                   {t("免打扰生效中")}
                 </span>
               )}
             </div>
 
             {authChecked && !signedIn ? (
-              <p className="text-[10.5px] leading-4 text-muted-foreground">
+              <p className="text-[12px] leading-4 text-muted-foreground">
                 {t("登录后可开启邮件与免打扰")}
               </p>
             ) : prefs ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-muted-foreground">{t("邮件提醒")}</span>
+                  <span className="text-[12px] text-muted-foreground">{t("邮件提醒")}</span>
                   <button
                     type="button"
                     role="switch"
@@ -378,7 +378,7 @@ export default function PriceAlerts({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] text-muted-foreground">{t("免打扰")}</span>
+                  <span className="text-[12px] text-muted-foreground">{t("免打扰")}</span>
                   <button
                     type="button"
                     role="switch"
@@ -418,9 +418,9 @@ export default function PriceAlerts({
                             : prev,
                         )
                       }
-                      className="num h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[10.5px] outline-none focus:border-accent/60"
+                      className="num h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[12px] outline-none focus:border-accent/60"
                     />
-                    <span className="text-[10px] text-muted-foreground">–</span>
+                    <span className="text-[11.5px] text-muted-foreground">–</span>
                     <input
                       type="time"
                       value={prefs.quietHoursEnd}
@@ -430,20 +430,20 @@ export default function PriceAlerts({
                           prev ? { ...prev, quietHoursEnd: event.target.value || null } : prev,
                         )
                       }
-                      className="num h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[10.5px] outline-none focus:border-accent/60"
+                      className="num h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[12px] outline-none focus:border-accent/60"
                     />
                   </div>
                 )}
 
-                <p className="text-[9.5px] leading-4 text-muted-foreground">
+                <p className="text-[11px] leading-4 text-muted-foreground">
                   {t("窗口内不发送邮件，结束后按最新价格补一次判断")} · {prefs.timezone}
                 </p>
                 {prefsStatus === "error" && (
-                  <p className="text-[9.5px] text-negative-text">{t("设置保存失败")}</p>
+                  <p className="text-[11px] text-negative-text">{t("设置保存失败")}</p>
                 )}
               </div>
             ) : signedIn ? (
-              <p className="text-[9.5px] leading-4 text-negative-text">
+              <p className="text-[11px] leading-4 text-negative-text">
                 {t("设置读取失败")}
               </p>
             ) : (

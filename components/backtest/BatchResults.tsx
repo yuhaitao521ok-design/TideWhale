@@ -79,30 +79,30 @@ export default function BatchResults({
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h2 className="flex items-center gap-2 text-[13px] font-medium">
+        <h2 className="flex items-center gap-2 text-[14px] font-medium">
           {t("组合回测")}
-          <span className="rounded border border-accent/25 bg-accent-soft px-1.5 py-0.5 text-[10px] font-normal text-accent">
+          <span className="rounded border border-accent/25 bg-accent-soft px-1.5 py-0.5 text-[11.5px] font-normal text-accent">
             {groupName}
           </span>
-          <span className="num text-[10px] font-normal text-muted-foreground">
+          <span className="num text-[11.5px] font-normal text-muted-foreground">
             {rangeLabel} · {intervalLabel}
           </span>
         </h2>
         <div className="flex items-center gap-2">
           {running ? (
-            <span className="num inline-flex items-center gap-1.5 text-[10px] text-muted-foreground">
+            <span className="num inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
               <span className="h-2.5 w-2.5 animate-spin rounded-full border border-accent border-t-transparent" />
               {t("回测中")} {done}/{total}
             </span>
           ) : (
-            <span className="num text-[10px] text-muted-foreground">
+            <span className="num text-[11.5px] text-muted-foreground">
               {t("共")} {rows.length} {t("只")}
             </span>
           )}
           <button
             type="button"
             onClick={onClose}
-            className="rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="rounded px-1.5 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             {t("关闭")}
           </button>
@@ -110,9 +110,9 @@ export default function BatchResults({
       </div>
 
       <div className="max-h-[320px] overflow-auto scroll-thin">
-        <table className="w-full min-w-[720px] text-[11.5px]">
+        <table className="w-full min-w-[720px] text-[13px]">
           <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-            <tr className="text-[10px] text-muted-foreground">
+            <tr className="text-[11.5px] text-muted-foreground">
               {COLUMNS.map((column) => {
                 const active = sortKey === column.key;
                 return (
@@ -156,7 +156,7 @@ export default function BatchResults({
                 <td className="num px-3 py-1.5 font-medium">
                   {row.symbol}
                   {row.error && (
-                    <span className="ml-1.5 rounded bg-negative-soft px-1 py-0.5 text-[9px] text-negative-text">
+                    <span className="ml-1.5 rounded bg-negative-soft px-1 py-0.5 text-[11px] text-negative-text">
                       {t("失败")}
                     </span>
                   )}
@@ -166,7 +166,7 @@ export default function BatchResults({
                 </td>
                 {row.error ? (
                   <td
-                    className="px-3 py-1.5 text-[10px] text-muted-foreground"
+                    className="px-3 py-1.5 text-[11.5px] text-muted-foreground"
                     colSpan={COLUMNS.length - 1}
                   >
                     {row.error}
@@ -202,9 +202,9 @@ export default function BatchResults({
               </tr>
             ))}
             {!running && rows.length > 0 && weighted.invested > 0 && weighted.cash > 0 && (
-              <tr className="border-t border-dashed border-border/70 bg-muted/20 text-[11px]">
+              <tr className="border-t border-dashed border-border/70 bg-muted/20 text-[12.5px]">
                 <td className="px-3 py-1.5">
-                  <span className="rounded bg-muted px-1 py-0.5 text-[9.5px] text-muted-foreground">
+                  <span className="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">
                     {t("现金")}
                   </span>
                 </td>
@@ -223,7 +223,7 @@ export default function BatchResults({
               <tr>
                 <td
                   colSpan={COLUMNS.length}
-                  className="px-3 py-4 text-center text-[11px] text-muted-foreground"
+                  className="px-3 py-4 text-center text-[12.5px] text-muted-foreground"
                 >
                   {t("正在加载组合行情")}…
                 </td>
@@ -232,7 +232,7 @@ export default function BatchResults({
           </tbody>
           {!running && validRows.length > 0 && (
             <tfoot>
-              <tr className="border-t border-border bg-muted/30 text-[10.5px]">
+              <tr className="border-t border-border bg-muted/30 text-[12px]">
                 <td className="px-3 py-1.5 font-medium">{t("组合平均")}</td>
                 <td
                   className="num px-3 py-1.5 text-right text-muted-foreground"
@@ -261,7 +261,7 @@ export default function BatchResults({
               </tr>
               {weighted.invested > 0 && (
                 <tr
-                  className="border-t border-border bg-accent-soft/40 text-[10.5px]"
+                  className="border-t border-border bg-accent-soft/40 text-[12px]"
                   title={t("Σ(仓位 × 单只收益) + 现金 × 0%；回撤与夏普无法由单只结果加权")}
                 >
                   <td className="px-3 py-1.5 font-medium text-accent">
@@ -289,11 +289,11 @@ export default function BatchResults({
         </table>
       </div>
 
-      <p className="border-t border-border/60 px-4 py-2 text-[10px] leading-4 text-muted-foreground">
+      <p className="border-t border-border/60 px-4 py-2 text-[11.5px] leading-4 text-muted-foreground">
         {t("点击表头排序，点击任意一行切换为当前回测标的；结果使用当前区间 / 周期 / 策略参数")}
       </p>
       {weighted.invested > 0 && (
-        <p className="px-4 pb-2 text-[10px] leading-4 text-muted-foreground">
+        <p className="px-4 pb-2 text-[11.5px] leading-4 text-muted-foreground">
           {t("仓位在标的库分配，未分配部分按现金（收益 0%）计；回撤与夏普无法由单只结果加权")}
         </p>
       )}

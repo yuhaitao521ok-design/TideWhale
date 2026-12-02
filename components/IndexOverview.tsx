@@ -49,10 +49,10 @@ export default function IndexOverview({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-[12.5px] font-medium">{t("全球指数")}</h2>
-          <span className="text-[10px] text-muted-foreground">{t("美股")} · {t("亚太")}</span>
+          <h2 className="text-[13.5px] font-medium">{t("全球指数")}</h2>
+          <span className="text-[11.5px] text-muted-foreground">{t("美股")} · {t("亚太")}</span>
         </div>
-        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
           {error ? (
             <button
               type="button"
@@ -96,7 +96,7 @@ export default function IndexOverview({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-[11.5px] font-medium leading-4 text-foreground/90">
+                <span className="truncate text-[13px] font-medium leading-4 text-foreground/90">
                   {t(definition.label)}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
@@ -105,17 +105,17 @@ export default function IndexOverview({
                     isExtendedSession(quote.session) && (
                       <SessionBadge session={quote.session} size="xs" />
                     )}
-                  <span className="num text-[9.5px] leading-4 text-muted-foreground">
+                  <span className="num text-[11px] leading-4 text-muted-foreground">
                     {definition.short}
                   </span>
                 </span>
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
-                <span className="num text-[15px] font-medium leading-5 tracking-tight text-foreground">
+                <span className="num text-[16px] font-medium leading-5 tracking-tight text-foreground">
                   {quote ? formatNumber(quote.price, 2) : loading ? "…" : "--"}
                 </span>
-                <span className={`num text-[11px] leading-4 ${toneClass}`}>
+                <span className={`num text-[12.5px] leading-4 ${toneClass}`}>
                   {formatPercent(percent)}
                 </span>
               </div>

@@ -27,8 +27,8 @@ export default function SectorHeatmap({
       aria-label={t("板块热力图")}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <h2 className="text-[12px] font-medium">{t("板块热力")}</h2>
-        <span className="text-[9.5px] text-muted-foreground">{t("SPDR 行业 ETF")} · {t("点击看走势")}</span>
+        <h2 className="text-[13px] font-medium">{t("板块热力")}</h2>
+        <span className="text-[11px] text-muted-foreground">{t("SPDR 行业 ETF")} · {t("点击看走势")}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 xl:grid-cols-2">
@@ -63,14 +63,14 @@ export default function SectorHeatmap({
               }}
             >
               <span className="flex items-center justify-between gap-1">
-                <span className="truncate text-[11px] font-medium text-foreground/90">
+                <span className="truncate text-[12.5px] font-medium text-foreground/90">
                   {t(definition.label)}
                 </span>
-                <span className="num shrink-0 text-[9px] text-muted-foreground">
+                <span className="num shrink-0 text-[11px] text-muted-foreground">
                   {definition.short}
                 </span>
               </span>
-              <span className={`num text-[12px] leading-4 ${toneClass}`}>
+              <span className={`num text-[13px] leading-4 ${toneClass}`}>
                 {quote ? formatPercent(percent) : loading ? "…" : "--"}
               </span>
             </button>

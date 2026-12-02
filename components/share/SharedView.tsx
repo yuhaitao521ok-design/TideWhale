@@ -13,7 +13,7 @@ function SymbolChips({ symbols }: { symbols: string[] }) {
         <Link
           key={symbol}
           href={`/?symbol=${encodeURIComponent(symbol)}`}
-          className="num rounded-md border border-border bg-muted/50 px-2 py-1 text-[11.5px] text-foreground/85 transition-colors hover:border-accent/40 hover:text-accent"
+          className="num rounded-md border border-border bg-muted/50 px-2 py-1 text-[13px] text-foreground/85 transition-colors hover:border-accent/40 hover:text-accent"
         >
           {symbol}
         </Link>
@@ -57,8 +57,8 @@ function EquitySparkline({ points }: { points: { t: number; v: number }[] }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border bg-muted/30 px-2.5 py-1.5">
-      <p className="text-[10px] text-muted-foreground">{label}</p>
-      <p className="num text-[13px] font-medium text-foreground">{value}</p>
+      <p className="text-[11.5px] text-muted-foreground">{label}</p>
+      <p className="num text-[14px] font-medium text-foreground">{value}</p>
     </div>
   );
 }
@@ -72,13 +72,13 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-        <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-[12px] uppercase tracking-[0.08em] text-muted-foreground">
           {t("只读分享")}
         </p>
         <h1 className="mt-1 text-[22px] font-semibold leading-tight text-foreground">
           {snapshot.title}
         </h1>
-        <p className="num mt-1 text-[11.5px] text-muted-foreground">
+        <p className="num mt-1 text-[13px] text-muted-foreground">
           {backtest ? (
             <>
               {backtest.symbol} · {backtest.range} / {backtest.interval}
@@ -95,13 +95,13 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
         {report ? (
           <div className="mt-3 space-y-3">
             {report.note && (
-              <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12.5px] leading-5 text-foreground/85">
+              <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-[13.5px] leading-5 text-foreground/85">
                 {report.note}
               </p>
             )}
 
             {report.breadth && (
-              <p className="num text-[11.5px] text-muted-foreground">
+              <p className="num text-[13px] text-muted-foreground">
                 {t("自选")} {report.breadth.count} · {t("上涨")} {report.breadth.advancers} ·{" "}
                 {t("下跌")} {report.breadth.decliners} · {t("平均")}{" "}
                 {formatPercent(report.breadth.averageChangePercent)}
@@ -110,7 +110,7 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
 
             {report.indices.length > 0 && (
               <div className="overflow-hidden rounded-lg border border-border">
-                <table className="w-full text-[11.5px]">
+                <table className="w-full text-[13px]">
                   <tbody className="divide-y divide-border">
                     {report.indices.map((row) => (
                       <tr key={row.symbol}>
@@ -139,7 +139,7 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
                 {report.movers.map((mover, index) => (
                   <span
                     key={`${mover.symbol}-${index}`}
-                    className="num rounded-md border border-border px-2 py-1 text-[11px] text-foreground/85"
+                    className="num rounded-md border border-border px-2 py-1 text-[12.5px] text-foreground/85"
                   >
                     {mover.symbol}{" "}
                     <span
@@ -174,7 +174,7 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
               <div className="space-y-3">
                 {snapshot.groups.map((group) => (
                   <div key={group.name}>
-                    <p className="text-[11px] font-medium text-muted-foreground">{group.name}</p>
+                    <p className="text-[12.5px] font-medium text-muted-foreground">{group.name}</p>
                     <SymbolChips symbols={group.symbols} />
                   </div>
                 ))}
@@ -188,11 +188,11 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <Link
             href="/"
-            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
           >
             {t("打开 TideWhale")}
           </Link>
-          <span className="text-[10.5px] text-muted-foreground">
+          <span className="text-[12px] text-muted-foreground">
             {t("快照内容不会随原列表变化")}
           </span>
         </div>

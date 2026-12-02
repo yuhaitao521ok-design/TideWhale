@@ -52,10 +52,10 @@ export default function AlertToasts({ items, onDismiss }: AlertToastsProps) {
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-medium leading-4">{item.title}</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{item.body}</p>
+              <p className="text-[13px] font-medium leading-4">{item.title}</p>
+              <p className="mt-0.5 text-[12.5px] leading-4 text-muted-foreground">{item.body}</p>
               {item.price && (
-                <p className="num mt-1 text-[12px] text-foreground/85">现价 {item.price}</p>
+                <p className="num mt-1 text-[13px] text-foreground/85">现价 {item.price}</p>
               )}
             </div>
             <button

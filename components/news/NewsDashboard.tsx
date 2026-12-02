@@ -135,14 +135,14 @@ export default function NewsDashboard() {
       description={t("美国大公司突发消息与国际要闻，实时更新")}
       actions={
         <>
-          <span className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
+          <span className="hidden items-center gap-1.5 text-[12.5px] text-muted-foreground sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
             {t("最后更新")} {updatedLabel} ET
           </span>
           <button
             type="button"
             onClick={() => setAuto((value) => !value)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             aria-pressed={auto}
           >
             <span
@@ -155,7 +155,7 @@ export default function NewsDashboard() {
             type="button"
             onClick={() => void load(true)}
             disabled={loading}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[12px] font-medium transition-colors hover:bg-hover disabled:opacity-60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[13px] font-medium transition-colors hover:bg-hover disabled:opacity-60"
           >
             <svg
               width="12"
@@ -188,7 +188,7 @@ export default function NewsDashboard() {
                 type="button"
                 onClick={() => setTab(item.key)}
                 aria-pressed={active}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[12px] transition-colors ${
+                className={`shrink-0 rounded-full border px-2.5 py-1 text-[13px] transition-colors ${
                   active
                     ? "border-accent/40 bg-accent-soft font-medium text-accent"
                     : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -198,7 +198,7 @@ export default function NewsDashboard() {
               </button>
             );
           })}
-          <span className="ml-auto hidden shrink-0 self-center pl-2 text-[11px] text-muted-foreground sm:block">
+          <span className="ml-auto hidden shrink-0 self-center pl-2 text-[12.5px] text-muted-foreground sm:block">
             {filtered.length} {t("条")}
           </span>
         </div>
@@ -226,7 +226,7 @@ export default function NewsDashboard() {
             onChange={(event) => setDraft(event.target.value)}
             placeholder={t("搜索公司、标的或关键词")}
             aria-label={t("搜索公司、标的或关键词")}
-            className="h-8 w-full rounded-lg border border-border bg-card pl-7 pr-7 text-[12px] outline-none transition-colors focus:border-accent/50 sm:w-[260px]"
+            className="h-8 w-full rounded-lg border border-border bg-card pl-7 pr-7 text-[13px] outline-none transition-colors focus:border-accent/50 sm:w-[260px]"
           />
           {draft && (
             <button
@@ -259,22 +259,22 @@ export default function NewsDashboard() {
             </div>
           ) : error && !data ? (
             <div className="rounded-xl border border-negative/30 bg-negative-soft/40 px-4 py-8 text-center">
-              <p className="text-[12.5px]">
+              <p className="text-[13.5px]">
                 {t("加载失败")}
                 <span className="ml-1 text-muted-foreground">（{error}）</span>
               </p>
               <button
                 type="button"
                 onClick={() => void load(true)}
-                className="mt-3 rounded-lg border border-border bg-card px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-hover"
+                className="mt-3 rounded-lg border border-border bg-card px-3 py-1.5 text-[13px] font-medium transition-colors hover:bg-hover"
               >
                 {t("点击重试")}
               </button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center">
-              <p className="text-[13px] font-medium">{t("暂无匹配的新闻")}</p>
-              <p className="mt-1 text-[11.5px] text-muted-foreground">
+              <p className="text-[14px] font-medium">{t("暂无匹配的新闻")}</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 {t("试试切换分类或清空关键词")}
               </p>
             </div>
@@ -329,7 +329,7 @@ function LeadCard({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium ${
             breaking ? "bg-negative text-white" : "bg-accent text-accent-foreground"
           }`}
         >
@@ -337,17 +337,17 @@ function LeadCard({
           {breaking ? t("突发") : t("最新")}
         </span>
         <span
-          className="news-source-chip rounded px-1.5 py-[1px] text-[10.5px] font-medium"
+          className="news-source-chip rounded px-1.5 py-[1px] text-[12px] font-medium"
           style={{ "--news-hue": hue } as React.CSSProperties}
         >
           {item.source}
         </span>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-[12.5px] text-muted-foreground">
           {formatRelativeTime(item.publishedAt, locale)}
         </span>
       </div>
 
-      <h2 className="mt-2 text-[18px] font-medium leading-[1.4] tracking-[-0.01em]">
+      <h2 className="mt-2 text-[19px] font-medium leading-[1.4] tracking-[-0.01em]">
         <a
           href={item.url}
           target="_blank"
@@ -360,7 +360,7 @@ function LeadCard({
       </h2>
 
       {item.summary && (
-        <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground">
+        <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-5 text-muted-foreground">
           {item.summary}
         </p>
       )}
@@ -371,7 +371,7 @@ function LeadCard({
             key={ticker}
             type="button"
             onClick={() => onPickTicker(ticker)}
-            className="rounded-md border border-border bg-card/80 px-1.5 py-[1px] font-mono text-[10.5px] transition-colors hover:border-accent/40 hover:text-accent"
+            className="rounded-md border border-border bg-card/80 px-1.5 py-[1px] font-mono text-[12px] transition-colors hover:border-accent/40 hover:text-accent"
             title={t("查看该标的行情")}
           >
             {ticker}
@@ -381,7 +381,7 @@ function LeadCard({
           href={item.url}
           target="_blank"
           rel="noreferrer noopener"
-          className="ml-auto text-[10.5px] text-muted-foreground transition-colors hover:text-accent"
+          className="ml-auto text-[12px] text-muted-foreground transition-colors hover:text-accent"
         >
           {t("原文")} ↗
         </a>

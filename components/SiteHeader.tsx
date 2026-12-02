@@ -65,7 +65,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
   }
 
   const navItemClass =
-    "group relative flex items-center gap-1.5 rounded-lg px-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
+    "group relative flex items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
@@ -107,8 +107,8 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
               <circle cx="6.6" cy="3.9" r="0.55" fill="currentColor" fillOpacity="0.55" />
             </svg>
           </span>
-          <span className="text-[15px] font-medium tracking-tight">TideWhale</span>
-          <span className="hidden text-[12px] font-medium text-muted-foreground sm:inline">{t("潮鲸")}</span>
+          <span className="text-[16px] font-medium tracking-tight">TideWhale</span>
+          <span className="hidden text-[13px] font-medium text-muted-foreground sm:inline">{t("潮鲸")}</span>
         </Link>
 
         <nav
@@ -161,10 +161,10 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
                       onClick={() => goAnchor(item.key)}
                       className="flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-hover"
                     >
-                      <span className="text-[13px] font-medium text-foreground">
+                      <span className="text-[14px] font-medium text-foreground">
                         {t(item.label)}
                       </span>
-                      <span className="text-[10.5px] leading-4 text-muted-foreground">
+                      <span className="text-[12px] leading-4 text-muted-foreground">
                         {t(item.hint)}
                       </span>
                     </button>

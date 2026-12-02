@@ -57,7 +57,7 @@ function Avatar({ name, size = 32 }: { name: string; size?: number }) {
     <span
       aria-hidden="true"
       style={{ width: size, height: size }}
-      className="inline-flex shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-[11px] font-medium text-accent"
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-accent/25 bg-accent-soft text-[12.5px] font-medium text-accent"
     >
       {initials(name)}
     </span>
@@ -113,16 +113,16 @@ function ChangeList({
     <div className="min-w-0 rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2">
       <div className="flex items-center justify-between gap-2">
         <p
-          className={`text-[10.5px] font-medium ${
+          className={`text-[12px] font-medium ${
             tone === "positive" ? "text-positive-text" : "text-negative-text"
           }`}
         >
           {title}
         </p>
-        <span className="num text-[9px] text-muted-foreground/70">{count ?? items.length}</span>
+        <span className="num text-[11px] text-muted-foreground/70">{count ?? items.length}</span>
       </div>
       {items.length === 0 ? (
-        <p className="mt-1 text-[10px] text-muted-foreground">{empty}</p>
+        <p className="mt-1 text-[11.5px] text-muted-foreground">{empty}</p>
       ) : (
         <ul className="mt-1.5 space-y-1">
           {items.slice(0, TOP_CHANGES_LIMIT).map((item) => (
@@ -131,22 +131,22 @@ function ChangeList({
               className="flex items-baseline justify-between gap-2"
             >
               <span
-                className="min-w-0 flex-1 truncate text-[11px] text-foreground/85"
+                className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/85"
                 title={`${item.issuer} · ${item.cusip}${item.putCall ? ` · ${item.putCall}` : ""}`}
               >
                 {item.issuer}
                 {item.titleOfClass && item.titleOfClass !== "COM" ? (
-                  <span className="ml-1 rounded bg-card px-1 text-[8.5px] text-muted-foreground">
+                  <span className="ml-1 rounded bg-card px-1 text-[12px] text-muted-foreground">
                     {item.titleOfClass}
                   </span>
                 ) : null}
                 {item.putCall ? (
-                  <span className="ml-1 rounded bg-card px-1 text-[8.5px] text-muted-foreground">
+                  <span className="ml-1 rounded bg-card px-1 text-[12px] text-muted-foreground">
                     {item.putCall}
                   </span>
                 ) : null}
               </span>
-              <span className="num shrink-0 text-[10px]">
+              <span className="num shrink-0 text-[11.5px]">
                 {item.action === "new" || item.action === "exit" ? (
                   <span
                     className={
@@ -217,19 +217,19 @@ function OverviewCard({
         <div className="flex items-center gap-2">
           <Avatar name={investor.nameZh} size={30} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[12.5px] font-medium text-foreground">{investor.nameZh}</p>
-            <p className="truncate text-[9.5px] text-muted-foreground">{investor.fund}</p>
+            <p className="truncate text-[13.5px] font-medium text-foreground">{investor.nameZh}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{investor.fund}</p>
           </div>
         </div>
         {entry.status === "error" ? (
           <div className="mt-3 rounded-lg border border-negative/20 bg-negative-soft px-2.5 py-2">
-            <p className="truncate text-[10px] text-negative-text" title={entry.error}>
+            <p className="truncate text-[11.5px] text-negative-text" title={entry.error}>
               {entry.error || t("加载失败")}
             </p>
             <button
               type="button"
               onClick={onRetry}
-              className="mt-1.5 h-6 rounded border border-border px-2 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="mt-1.5 h-6 rounded border border-border px-2 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               {t("重试")}
             </button>
@@ -276,18 +276,18 @@ function OverviewCard({
       <div className="flex items-start gap-2">
         <Avatar name={investor.nameZh} size={30} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12.5px] font-medium text-foreground">{investor.nameZh}</p>
-          <p className="truncate text-[9.5px] text-muted-foreground">
+          <p className="truncate text-[13.5px] font-medium text-foreground">{investor.nameZh}</p>
+          <p className="truncate text-[11px] text-muted-foreground">
             {filing.entityName || investor.fund}
           </p>
         </div>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          <span className="num rounded bg-muted px-1.5 py-0.5 text-[9px] text-muted-foreground">
+          <span className="num rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
             {quarterLabel(quarter)}
             {!change && <span className="ml-1 text-muted-foreground/60">· {t("未披露")}</span>}
           </span>
           {isCongress && (
-            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[8.5px] font-medium text-accent">
+            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[12px] font-medium text-accent">
               {t("国会披露")}
             </span>
           )}
@@ -297,8 +297,8 @@ function OverviewCard({
       {!change ? (
         <div className="flex flex-1 flex-col justify-between gap-2 border-t border-border/60 pt-2">
           <div>
-            <p className="text-[10.5px] font-medium text-muted-foreground">{t("本期未披露")}</p>
-            <p className="mt-1 text-[9.5px] text-muted-foreground/80">
+            <p className="text-[12px] font-medium text-muted-foreground">{t("本期未披露")}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground/80">
               {t("最新一期")} <span className="num">{quarterLabel(filing.period)}</span>
               <span className="mx-1 text-muted-foreground/50">·</span>
               {t("最新净额")}{" "}
@@ -309,7 +309,7 @@ function OverviewCard({
               </span>
             </p>
           </div>
-          <div className="flex items-center justify-between text-[9px] text-muted-foreground/70">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground/70">
             <span>
               {t("提交日")} <span className="num">{filing.filedAt ?? "--"}</span>
             </span>
@@ -320,29 +320,29 @@ function OverviewCard({
         <>
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[9px] text-muted-foreground">{t("本季净额")}</p>
+              <p className="text-[11px] text-muted-foreground">{t("本季净额")}</p>
               <p
-                className={`num text-[18px] font-medium leading-tight ${
+                className={`num text-[19px] font-medium leading-tight ${
                   net >= 0 ? "text-positive-text" : "text-negative-text"
                 }`}
               >
                 {signedMoney(net)}
               </p>
-              <p className="truncate text-[9px] text-muted-foreground">
+              <p className="truncate text-[11px] text-muted-foreground">
                 {net >= 0 ? t("净买入") : t("净卖出")} · {isCongress ? t("交易") : t("持仓")}{" "}
                 {filing.totalPositions}
               </p>
             </div>
             <div className="shrink-0">
               <MiniTrend quarters={trendQuarters} />
-              <p className="mt-0.5 text-right text-[8.5px] text-muted-foreground/70">
+              <p className="mt-0.5 text-right text-[12px] text-muted-foreground/70">
                 {t("近 3 季")}
               </p>
             </div>
           </div>
 
           <div className="space-y-1 border-t border-border/60 pt-2">
-            <div className="flex items-baseline gap-1.5 text-[10px]">
+            <div className="flex items-baseline gap-1.5 text-[11.5px]">
               <span className="w-7 shrink-0 text-positive-text">
                 {isCongress ? t("买入") : t("加仓")}
               </span>
@@ -353,7 +353,7 @@ function OverviewCard({
                 {topBuy ? changeLabel(topBuy) : "--"}
               </span>
             </div>
-            <div className="flex items-baseline gap-1.5 text-[10px]">
+            <div className="flex items-baseline gap-1.5 text-[11.5px]">
               <span className="w-7 shrink-0 text-negative-text">
                 {isCongress ? t("卖出") : t("减仓")}
               </span>
@@ -366,7 +366,7 @@ function OverviewCard({
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-[9px] text-muted-foreground/70">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground/70">
             <span className="num">
               {isCongress ? t("买入") : t("加仓")} {change.buysCount} ·{" "}
               {isCongress ? t("卖出") : t("减仓")} {change.sellsCount}
@@ -432,14 +432,14 @@ function CorrelationRankList({
   return (
     <div className="rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2">
       <p
-        className={`text-[10.5px] font-medium ${
+        className={`text-[12px] font-medium ${
           tone === "positive" ? "text-positive-text" : "text-negative-text"
         }`}
       >
         {title}
       </p>
       {items.length === 0 ? (
-        <p className="mt-1 text-[10px] text-muted-foreground">{t("暂无足够数据")}</p>
+        <p className="mt-1 text-[11.5px] text-muted-foreground">{t("暂无足够数据")}</p>
       ) : (
         <ul className="mt-1.5 space-y-1">
           {items.map((item) => (
@@ -449,14 +449,14 @@ function CorrelationRankList({
                 onClick={() => onSelect(item.investor.id)}
                 className="flex w-full items-baseline justify-between gap-2 rounded px-1 py-0.5 text-left transition-colors hover:bg-hover"
               >
-                <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground/85">
+                <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/85">
                   {item.investor.nameZh}
                 </span>
-                <span className="num shrink-0 text-[8.5px] text-muted-foreground/70">
+                <span className="num shrink-0 text-[12px] text-muted-foreground/70">
                   {t("共同季度")} {item.n}
                 </span>
                 <span
-                  className={`num w-[38px] shrink-0 text-right text-[10.5px] ${
+                  className={`num w-[38px] shrink-0 text-right text-[12px] ${
                     item.r >= 0 ? "text-positive-text" : "text-negative-text"
                   }`}
                 >
@@ -488,13 +488,13 @@ function AggregatedChangeList({
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
         <h2
-          className={`text-[11.5px] font-medium ${
+          className={`text-[13px] font-medium ${
             tone === "positive" ? "text-positive-text" : "text-negative-text"
           }`}
         >
           {title}
         </h2>
-        <span className="text-[9px] text-muted-foreground">{t("按合计金额排序")}</span>
+        <span className="text-[11px] text-muted-foreground">{t("按合计金额排序")}</span>
       </div>
       {loading ? (
         <div className="space-y-1.5 p-3">
@@ -503,7 +503,7 @@ function AggregatedChangeList({
           ))}
         </div>
       ) : items.length === 0 ? (
-        <p className="px-3 py-4 text-[11px] text-muted-foreground">{t("暂无数据")}</p>
+        <p className="px-3 py-4 text-[12.5px] text-muted-foreground">{t("暂无数据")}</p>
       ) : (
         <ol className="divide-y divide-border/60">
           {items.map((item, index) => (
@@ -512,7 +512,7 @@ function AggregatedChangeList({
               className="flex items-center gap-2 px-3 py-1.5"
             >
               <span
-                className={`num flex h-4 w-4 shrink-0 items-center justify-center rounded text-[9px] ${
+                className={`num flex h-4 w-4 shrink-0 items-center justify-center rounded text-[11px] ${
                   index < 3
                     ? tone === "positive"
                       ? "bg-positive/15 font-medium text-positive-text"
@@ -523,26 +523,26 @@ function AggregatedChangeList({
                 {index + 1}
               </span>
               <span
-                className="min-w-0 flex-1 truncate text-[11px] text-foreground/90"
+                className="min-w-0 flex-1 truncate text-[12.5px] text-foreground/90"
                 title={`${item.issuer} · ${item.cusip}`}
               >
                 {item.issuer}
                 {item.titleOfClass && item.titleOfClass !== "COM" ? (
-                  <span className="ml-1 rounded bg-muted px-1 text-[8.5px] text-muted-foreground">
+                  <span className="ml-1 rounded bg-muted px-1 text-[12px] text-muted-foreground">
                     {item.titleOfClass}
                   </span>
                 ) : null}
                 {item.putCall ? (
-                  <span className="ml-1 rounded bg-muted px-1 text-[8.5px] text-muted-foreground">
+                  <span className="ml-1 rounded bg-muted px-1 text-[12px] text-muted-foreground">
                     {item.putCall}
                   </span>
                 ) : null}
               </span>
-              <span className="num shrink-0 text-[9px] text-muted-foreground">
+              <span className="num shrink-0 text-[11px] text-muted-foreground">
                 {item.institutions} {t("家机构")}
               </span>
               <span
-                className={`num w-[72px] shrink-0 text-right text-[10.5px] ${
+                className={`num w-[72px] shrink-0 text-right text-[12px] ${
                   tone === "positive" ? "text-positive-text" : "text-negative-text"
                 }`}
               >
@@ -552,7 +552,7 @@ function AggregatedChangeList({
           ))}
         </ol>
       )}
-      <p className="border-t border-border/60 px-3 py-1.5 text-[9px] text-muted-foreground/70">
+      <p className="border-t border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground/70">
         {t("按本季股数变动 × 季末价估算；聚合每位名人该季加仓 / 减仓前 10 名（不含期权）")}
       </p>
     </div>
@@ -1155,7 +1155,7 @@ export default function InstitutionsDashboard() {
               type="button"
               onClick={() => setTab(item.key)}
               aria-pressed={tab === item.key}
-              className={`h-7 rounded-md px-2.5 text-[12px] transition-colors ${
+              className={`h-7 rounded-md px-2.5 text-[13px] transition-colors ${
                 tab === item.key
                   ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                   : "text-muted-foreground hover:text-foreground"
@@ -1172,8 +1172,8 @@ export default function InstitutionsDashboard() {
           <section className="rounded-xl border border-border bg-card px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <div className="min-w-[84px]">
-                <p className="text-[10px] text-muted-foreground">{t("数据季度")}</p>
-                <p className="num mt-0.5 text-[13px] font-medium text-foreground">
+                <p className="text-[11.5px] text-muted-foreground">{t("数据季度")}</p>
+                <p className="num mt-0.5 text-[14px] font-medium text-foreground">
                   {quarterLabel(overviewStats.period)}
                 </p>
               </div>
@@ -1201,18 +1201,18 @@ export default function InstitutionsDashboard() {
                   type="button"
                   onClick={refreshOverview}
                   title={t("绕过缓存，重新拉取 SEC 最新申报")}
-                  className="inline-flex h-7 items-center rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
+                  className="inline-flex h-7 items-center rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
                 >
                   {t("刷新全部")}
                 </button>
               </div>
               {overviewStats.loaded < overviewStats.total && (
-                <p className="w-full text-[9px] text-muted-foreground/70">
+                <p className="w-full text-[11px] text-muted-foreground/70">
                   {t("首次加载受 SEC 限流影响，约需 20-30 秒，之后缓存 6 小时")}
                 </p>
               )}
               {overviewStats.loaded > overviewStats.filed && (
-                <p className="w-full text-[9px] text-muted-foreground/70">
+                <p className="w-full text-[11px] text-muted-foreground/70">
                   {t(
                     "部分名人尚未提交本期 13F：未披露的卡片会标注最新一期，且不计入上面的净额与人数",
                   )}
@@ -1220,27 +1220,27 @@ export default function InstitutionsDashboard() {
               )}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
-              <span className="text-[10px] text-muted-foreground">{t("报告季度")}</span>
+              <span className="text-[11.5px] text-muted-foreground">{t("报告季度")}</span>
               {overviewQuarters.slice(0, 4).map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setOverviewQuarter(item)}
                   aria-pressed={overviewQuarter === item}
-                  className={`inline-flex h-6 items-center rounded-md border px-2 text-[10.5px] transition-colors ${
+                  className={`inline-flex h-6 items-center rounded-md border px-2 text-[12px] transition-colors ${
                     overviewQuarter === item
                       ? "border-accent/50 bg-accent-soft font-medium text-accent"
                       : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
                   }`}
                 >
                   <span className="num">{quarterLabel(item)}</span>
-                  <span className="num ml-1 text-[9px] opacity-70">
+                  <span className="num ml-1 text-[11px] opacity-70">
                     {quarterCoverage.get(item) ?? 0}/{FUND_INVESTORS.length}
                   </span>
                 </button>
               ))}
               {overviewQuarters.length === 0 && (
-                <span className="text-[10px] text-muted-foreground/70">--</span>
+                <span className="text-[11.5px] text-muted-foreground/70">--</span>
               )}
             </div>
           </section>
@@ -1261,7 +1261,7 @@ export default function InstitutionsDashboard() {
           </section>
 
           <section className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
-            <span className="text-[10px] text-muted-foreground">{t("筛选")}</span>
+            <span className="text-[11.5px] text-muted-foreground">{t("筛选")}</span>
             {([
               { key: "all", label: t("全部名人") },
               { key: "buy", label: t("净买入") },
@@ -1272,7 +1272,7 @@ export default function InstitutionsDashboard() {
                 type="button"
                 onClick={() => setOverviewFilter(item.key)}
                 aria-pressed={overviewFilter === item.key}
-                className={`h-6 rounded-md border px-2 text-[10.5px] transition-colors ${
+                className={`h-6 rounded-md border px-2 text-[12px] transition-colors ${
                   overviewFilter === item.key
                     ? "border-accent/50 bg-accent-soft font-medium text-accent"
                     : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -1281,7 +1281,7 @@ export default function InstitutionsDashboard() {
                 {item.label}
               </button>
             ))}
-            <span className="ml-auto text-[10px] text-muted-foreground">{t("排序")}</span>
+            <span className="ml-auto text-[11.5px] text-muted-foreground">{t("排序")}</span>
             {([
               { key: "netDesc", label: `${t("净额")} ↓` },
               { key: "netAsc", label: `${t("净额")} ↑` },
@@ -1292,7 +1292,7 @@ export default function InstitutionsDashboard() {
                 type="button"
                 onClick={() => setOverviewSort(item.key)}
                 aria-pressed={overviewSort === item.key}
-                className={`h-6 rounded-md border px-2 text-[10.5px] transition-colors ${
+                className={`h-6 rounded-md border px-2 text-[12px] transition-colors ${
                   overviewSort === item.key
                     ? "border-accent/50 bg-accent-soft font-medium text-accent"
                     : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -1304,7 +1304,7 @@ export default function InstitutionsDashboard() {
           </section>
 
           {overviewRows.length === 0 ? (
-            <p className="rounded-xl border border-border bg-card px-4 py-6 text-[11.5px] text-muted-foreground">
+            <p className="rounded-xl border border-border bg-card px-4 py-6 text-[13px] text-muted-foreground">
               {t("暂无数据")}
             </p>
           ) : (
@@ -1325,7 +1325,7 @@ export default function InstitutionsDashboard() {
               ))}
             </div>
           )}
-          <p className="text-[9px] text-muted-foreground/70">
+          <p className="text-[11px] text-muted-foreground/70">
             {t("净额 = 加仓市值 − 减仓市值，含股价波动")}
           </p>
         </div>
@@ -1352,8 +1352,8 @@ export default function InstitutionsDashboard() {
                 value={correlationModel.average === null ? "--" : corrLabel(correlationModel.average)}
               />
               <div className="min-w-[150px]">
-                <p className="text-[10px] text-muted-foreground">{t("最高相关")}</p>
-                <p className="num mt-0.5 truncate text-[11px] text-foreground">
+                <p className="text-[11.5px] text-muted-foreground">{t("最高相关")}</p>
+                <p className="num mt-0.5 truncate text-[12.5px] text-foreground">
                   {correlationModel.highest
                     ? `${shortInvestorName(correlationModel.highest.a.nameZh)} ↔ ${shortInvestorName(
                         correlationModel.highest.b.nameZh,
@@ -1367,8 +1367,8 @@ export default function InstitutionsDashboard() {
                 </p>
               </div>
               <div className="min-w-[150px]">
-                <p className="text-[10px] text-muted-foreground">{t("最低相关")}</p>
-                <p className="num mt-0.5 truncate text-[11px] text-foreground">
+                <p className="text-[11.5px] text-muted-foreground">{t("最低相关")}</p>
+                <p className="num mt-0.5 truncate text-[12.5px] text-foreground">
                   {correlationModel.lowest
                     ? `${shortInvestorName(correlationModel.lowest.a.nameZh)} ↔ ${shortInvestorName(
                         correlationModel.lowest.b.nameZh,
@@ -1386,13 +1386,13 @@ export default function InstitutionsDashboard() {
                   type="button"
                   onClick={refreshCorrelation}
                   title={t("绕过缓存，重新拉取 SEC 最新申报")}
-                  className="inline-flex h-7 items-center rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
+                  className="inline-flex h-7 items-center rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
                 >
                   {t("刷新全部")}
                 </button>
               </div>
               {correlationModel.loaded < FUND_INVESTORS.length && (
-                <p className="w-full text-[9px] text-muted-foreground/70">
+                <p className="w-full text-[11px] text-muted-foreground/70">
                   {t("首次加载约需 60-90 秒（SEC 限流），之后缓存 6 小时")}
                 </p>
               )}
@@ -1400,48 +1400,48 @@ export default function InstitutionsDashboard() {
           </section>
 
           <details open className="rounded-xl border border-border bg-card px-4 py-3">
-            <summary className="cursor-pointer text-[12.5px] font-medium text-foreground">
+            <summary className="cursor-pointer text-[13.5px] font-medium text-foreground">
               {t("相关性系数怎么用")}
             </summary>
-            <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
               {t(
                 "用最近 8 个季度 13F 反推的组合收益计算两两 Pearson 相关系数（−1 ~ +1），衡量涨跌是否同步，不是持仓重叠度。",
               )}
             </p>
             <div className="mt-2 grid gap-2 md:grid-cols-3">
               <div className="rounded-lg border border-positive/20 bg-positive-soft px-2.5 py-2">
-                <p className="text-[10.5px] font-medium text-positive-text">
+                <p className="text-[12px] font-medium text-positive-text">
                   {t("+0.6 以上 · 高度同步")}
                 </p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                   {t("风格接近，合并配置的分散效果有限")}
                 </p>
               </div>
               <div className="rounded-lg border border-border bg-muted/20 px-2.5 py-2">
-                <p className="text-[10.5px] font-medium text-foreground">
+                <p className="text-[12px] font-medium text-foreground">
                   {t("−0.2 ~ +0.2 · 基本无关")}
                 </p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                   {t("组合在一起能明显降低波动")}
                 </p>
               </div>
               <div className="rounded-lg border border-negative/20 bg-negative-soft px-2.5 py-2">
-                <p className="text-[10.5px] font-medium text-negative-text">
+                <p className="text-[12px] font-medium text-negative-text">
                   {t("< −0.2 · 反向")}
                 </p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                   {t("分散价值最高，但需确认不是数据异常")}
                 </p>
               </div>
             </div>
-            <ul className="mt-2 space-y-1 text-[10px] text-muted-foreground">
+            <ul className="mt-2 space-y-1 text-[11.5px] text-muted-foreground">
               <li>• {t("用法一：挑低相关的 2-3 位名人组合，降低单一风格风险。")}</li>
               <li>• {t("用法二：高相关名人避免重复配置；选风格差异大的组合。")}</li>
               <li>• {t("用法三：结合调仓趋势看——高相关且同向加仓是共识，反向操作是分歧。")}</li>
               <li>• {t("多数名人都是美股多头，相关性整体偏正；重点比较相对高低，而不是把 0 当基准。")}</li>
               <li>• {t("样本只有 8 个季度，|r| 低于约 0.7 时统计意义有限，别过度解读。")}</li>
             </ul>
-            <p className="mt-2 text-[9px] leading-relaxed text-muted-foreground/80">
+            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground/80">
               {t(
                 "局限：13F 只含美股多头且季度滞后；现金/债券/做空/非美持仓未体现；8 个季度样本有限；拆股与期权可能造成偏差。相关性不代表因果，历史不代表未来。",
               )}
@@ -1450,8 +1450,8 @@ export default function InstitutionsDashboard() {
 
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-              <h2 className="text-[13px] font-medium">{t("相关性矩阵")}</h2>
-              <div className="flex items-center gap-1 text-[9px] text-muted-foreground">
+              <h2 className="text-[14px] font-medium">{t("相关性矩阵")}</h2>
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <span>−1</span>
                 <span className="h-2.5 w-5 rounded-sm bg-negative/80" />
                 <span className="h-2.5 w-5 rounded-sm bg-muted/40" />
@@ -1470,10 +1470,10 @@ export default function InstitutionsDashboard() {
               </div>
             ) : (
               <div className="max-h-[70vh] overflow-auto scroll-thin p-2">
-                <table className="border-separate border-spacing-0 text-[9px]">
+                <table className="border-separate border-spacing-0 text-[11px]">
                   <thead>
                     <tr>
-                      <th className="sticky left-0 top-0 z-30 w-[92px] bg-card px-1.5 py-1 text-left text-[9px] font-medium text-muted-foreground">
+                      <th className="sticky left-0 top-0 z-30 w-[92px] bg-card px-1.5 py-1 text-left text-[11px] font-medium text-muted-foreground">
                         {t("名人")}
                       </th>
                       {FUND_INVESTORS.map((item) => (
@@ -1488,7 +1488,7 @@ export default function InstitutionsDashboard() {
                             className="flex h-full w-full items-end justify-center pb-1"
                           >
                             <span
-                              className={`text-[9px] [writing-mode:vertical-rl] ${
+                              className={`text-[11px] [writing-mode:vertical-rl] ${
                                 item.id === corrFocus.id
                                   ? "font-medium text-accent"
                                   : "text-muted-foreground"
@@ -1507,7 +1507,7 @@ export default function InstitutionsDashboard() {
                       return (
                         <tr key={row.id}>
                           <th
-                            className={`sticky left-0 z-10 w-[92px] border-t border-border/40 bg-card px-1.5 py-0.5 text-left text-[9px] ${
+                            className={`sticky left-0 z-10 w-[92px] border-t border-border/40 bg-card px-1.5 py-0.5 text-left text-[11px] ${
                               row.id === corrFocus.id
                                 ? "font-medium text-accent"
                                 : "font-normal text-foreground/85"
@@ -1538,7 +1538,7 @@ export default function InstitutionsDashboard() {
                                     : correlationCellClass(cell?.r ?? null)
                                 }`}
                               >
-                                <span className="num text-[7.5px]">
+                                <span className="num text-[11.5px]">
                                   {isSelf ? "—" : corrLabel(cell?.r ?? null)}
                                 </span>
                               </td>
@@ -1554,12 +1554,12 @@ export default function InstitutionsDashboard() {
           </section>
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
-              <h2 className="text-[13px] font-medium">{t("相关性排行")}</h2>
+              <h2 className="text-[14px] font-medium">{t("相关性排行")}</h2>
               <select
                 value={corrFocusId}
                 onChange={(event) => setCorrFocusId(event.target.value)}
                 aria-label={t("选择名人")}
-                className="ml-auto h-7 max-w-[220px] rounded-md border border-border bg-card px-2 text-[11px] text-foreground outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+                className="ml-auto h-7 max-w-[220px] rounded-md border border-border bg-card px-2 text-[12.5px] text-foreground outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
               >
                 {FUND_INVESTORS.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -1588,10 +1588,10 @@ export default function InstitutionsDashboard() {
         <div className="grid gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="min-w-0 self-start overflow-hidden rounded-xl border border-border bg-card xl:sticky xl:top-3">
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <p className="text-[11px] font-medium text-muted-foreground">
+              <p className="text-[12.5px] font-medium text-muted-foreground">
                 {t("超级投资者")}
               </p>
-              <span className="num rounded bg-muted px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
+              <span className="num rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                 {investors.length === SUPER_INVESTORS.length
                   ? SUPER_INVESTORS.length
                   : `${investors.length}/${SUPER_INVESTORS.length}`}
@@ -1604,7 +1604,7 @@ export default function InstitutionsDashboard() {
                   onChange={(event) => setInvestorQuery(event.target.value)}
                   placeholder={t("搜索投资人")}
                   aria-label={t("搜索投资人")}
-                  className="h-7 w-full rounded-md border border-border bg-card pl-2 pr-6 text-[11px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+                  className="h-7 w-full rounded-md border border-border bg-card pl-2 pr-6 text-[12.5px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
                 />
                 {investorQuery.length > 0 && (
                   <button
@@ -1628,7 +1628,7 @@ export default function InstitutionsDashboard() {
             </div>
             <div className="flex gap-1.5 overflow-x-auto p-1.5 scroll-thin xl:block xl:max-h-[560px] xl:space-y-0.5 xl:overflow-y-auto">
               {investors.length === 0 ? (
-                <p className="px-2 py-3 text-[10.5px] text-muted-foreground">
+                <p className="px-2 py-3 text-[12px] text-muted-foreground">
                   {t("没有匹配的投资人")}
                 </p>
               ) : null}
@@ -1650,13 +1650,13 @@ export default function InstitutionsDashboard() {
                     <Avatar name={item.nameZh} size={28} />
                     <span className="min-w-0 flex-1">
                       <span
-                        className={`block truncate text-[12px] ${
+                        className={`block truncate text-[13px] ${
                           active ? "font-medium text-accent" : "text-foreground/85"
                         }`}
                       >
                         {item.nameZh}
                       </span>
-                      <span className="block truncate text-[9.5px] text-muted-foreground">
+                      <span className="block truncate text-[11px] text-muted-foreground">
                         {item.fund}
                       </span>
                     </span>
@@ -1674,10 +1674,10 @@ export default function InstitutionsDashboard() {
               <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar name={investor.nameZh} size={40} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium tracking-tight">
+                  <p className="truncate text-[15px] font-medium tracking-tight">
                     {investor.nameZh}
                   </p>
-                  <p className="truncate text-[10.5px] text-muted-foreground">
+                  <p className="truncate text-[12px] text-muted-foreground">
                     {filing?.entityName || investor.fund}
                   </p>
                 </div>
@@ -1726,13 +1726,13 @@ export default function InstitutionsDashboard() {
                     type="button"
                     onClick={() => void loadFiling(investorId, true)}
                     title={t("绕过缓存，重新拉取 SEC 最新申报")}
-                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
                   >
                     {t("刷新")}
                   </button>
                 </div>
               </div>
-              <p className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-4 py-1.5 text-[10px] text-muted-foreground">
+              <p className="flex flex-wrap items-center gap-2 border-t border-border bg-muted/30 px-4 py-1.5 text-[11.5px] text-muted-foreground">
                 <span className="rounded bg-card px-1.5 py-0.5 font-medium text-foreground/70">
                   {isCongress ? t("国会披露 · PTR") : "SEC 13F"}
                 </span>
@@ -1781,8 +1781,8 @@ export default function InstitutionsDashboard() {
                 ) : (
                 <section className="overflow-hidden rounded-xl border border-border bg-card">
                   <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                    <h2 className="text-[13px] font-medium">{t("前十大持仓")}</h2>
-                    <span className="num text-[10px] text-muted-foreground">
+                    <h2 className="text-[14px] font-medium">{t("前十大持仓")}</h2>
+                    <span className="num text-[11.5px] text-muted-foreground">
                       {t("市值")} ↓
                     </span>
                   </div>
@@ -1793,13 +1793,13 @@ export default function InstitutionsDashboard() {
                       ))}
                     </div>
                   ) : topHoldings.length === 0 ? (
-                    <p className="px-4 py-5 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+                    <p className="px-4 py-5 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
                   ) : (
                     <ol className="grid gap-x-6 gap-y-2.5 px-4 py-3 md:grid-cols-2">
                       {topHoldings.map((item) => (
                         <li key={`${item.cusip}-${item.rank}`} className="flex items-center gap-2">
                           <span
-                            className={`num flex h-4 w-4 shrink-0 items-center justify-center rounded text-[9px] ${
+                            className={`num flex h-4 w-4 shrink-0 items-center justify-center rounded text-[11px] ${
                               item.rank <= 3
                                 ? "bg-accent-soft font-medium text-accent"
                                 : "text-muted-foreground/70"
@@ -1810,17 +1810,17 @@ export default function InstitutionsDashboard() {
                           <span className="min-w-0 flex-1">
                             <span className="flex items-baseline justify-between gap-2">
                               <span
-                                className="min-w-0 flex-1 truncate text-[11.5px] text-foreground/90"
+                                className="min-w-0 flex-1 truncate text-[13px] text-foreground/90"
                                 title={`${item.issuer} · ${item.cusip}`}
                               >
                                 {item.issuer}
                                 {item.titleOfClass && item.titleOfClass !== "COM" ? (
-                                  <span className="ml-1 text-[8.5px] text-muted-foreground">
+                                  <span className="ml-1 text-[12px] text-muted-foreground">
                                     {item.titleOfClass}
                                   </span>
                                 ) : null}
                               </span>
-                              <span className="num shrink-0 text-[10.5px] text-muted-foreground">
+                              <span className="num shrink-0 text-[12px] text-muted-foreground">
                                 {formatPercent(item.weight, 1).replace("+", "")}
                               </span>
                             </span>
@@ -1841,8 +1841,8 @@ export default function InstitutionsDashboard() {
 
                 <section className="overflow-hidden rounded-xl border border-border bg-card">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-                    <h2 className="text-[13px] font-medium">{t("近期调仓")}</h2>
-                    <span className="text-[10px] text-muted-foreground">
+                    <h2 className="text-[14px] font-medium">{t("近期调仓")}</h2>
+                    <span className="text-[11.5px] text-muted-foreground">
                       {isCongress
                         ? t("按交易日期所在季度汇总 · 金额取区间中值")
                         : t("最近 3 个季度 · 对比上季 13F · 按市值变动排序")}
@@ -1855,17 +1855,17 @@ export default function InstitutionsDashboard() {
                       ))}
                     </div>
                   ) : (filing?.quarters?.length ?? 0) === 0 ? (
-                    <p className="px-4 py-5 text-[11.5px] text-muted-foreground">
+                    <p className="px-4 py-5 text-[13px] text-muted-foreground">
                       {t("暂无调仓数据")}
                     </p>
                   ) : (
                     <>
                       <div className="border-b border-border/60 bg-muted/10 px-4 py-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-1">
-                          <p className="text-[10px] font-medium text-muted-foreground">
+                          <p className="text-[11.5px] font-medium text-muted-foreground">
                             {t("近 3 季净买入 / 净卖出")}
                           </p>
-                          <p className="text-[9px] text-muted-foreground/70">
+                          <p className="text-[11px] text-muted-foreground/70">
                             {t("绿=净买入 · 红=净卖出 · 由旧到新")}
                           </p>
                         </div>
@@ -1884,11 +1884,11 @@ export default function InstitutionsDashboard() {
                                   />
                                 </div>
                                 <div className="mt-1 flex items-baseline justify-between gap-1">
-                                  <span className="num text-[9px] text-muted-foreground">
+                                  <span className="num text-[11px] text-muted-foreground">
                                     {quarterLabel(quarter.quarter)}
                                   </span>
                                   <span
-                                    className={`num text-[9.5px] ${
+                                    className={`num text-[11px] ${
                                       net >= 0 ? "text-positive-text" : "text-negative-text"
                                     }`}
                                   >
@@ -1904,16 +1904,16 @@ export default function InstitutionsDashboard() {
                         {filing!.quarters.map((quarter) => (
                         <div key={quarter.quarter} className="px-4 py-3">
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="num text-[12px] font-medium text-foreground">
+                            <span className="num text-[13px] font-medium text-foreground">
                               {quarterLabel(quarter.quarter)}
                             </span>
-                            <span className="num text-[9.5px] text-muted-foreground">
+                            <span className="num text-[11px] text-muted-foreground">
                               {t("报告期")} {quarter.quarter}
                             </span>
-                            <span className="num text-[9.5px] text-muted-foreground/70">
+                            <span className="num text-[11px] text-muted-foreground/70">
                               {t("对比")} {quarterLabel(quarter.previousQuarter)}
                             </span>
-                            <span className="num ml-auto text-[9.5px] text-muted-foreground">
+                            <span className="num ml-auto text-[11px] text-muted-foreground">
                               {t("加仓市值")}{" "}
                               <span className="text-positive-text">
                                 {signedMoney(quarter.buysValue)}
@@ -1953,8 +1953,8 @@ export default function InstitutionsDashboard() {
                 {!isCongress && (
                 <section className="overflow-hidden rounded-xl border border-border bg-card">
                   <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
-                    <h2 className="text-[13px] font-medium">{t("持仓明细")}</h2>
-                    <span className="num rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <h2 className="text-[14px] font-medium">{t("持仓明细")}</h2>
+                    <span className="num rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
                       {rows.length}
                     </span>
                     <div className="ml-auto flex items-center gap-1.5">
@@ -1964,7 +1964,7 @@ export default function InstitutionsDashboard() {
                           onChange={(event) => setFilter(event.target.value)}
                           placeholder={t("搜索持仓（名称或代码）")}
                           aria-label={t("搜索持仓（名称或代码）")}
-                          className="h-7 w-[180px] rounded-md border border-border bg-card pl-2 pr-6 text-[11px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+                          className="h-7 w-[180px] rounded-md border border-border bg-card pl-2 pr-6 text-[12.5px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
                         />
                         {filter.length > 0 && (
                           <button
@@ -1989,7 +1989,7 @@ export default function InstitutionsDashboard() {
                         type="button"
                         onClick={() => setAscending((prev) => !prev)}
                         aria-pressed={ascending}
-                        className="num inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                        className="num inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                       >
                         {t("市值")}
                         <span aria-hidden="true">{ascending ? "↑" : "↓"}</span>
@@ -2004,14 +2004,14 @@ export default function InstitutionsDashboard() {
                       ))}
                     </div>
                   ) : rows.length === 0 ? (
-                    <p className="px-4 py-5 text-[11.5px] text-muted-foreground">
+                    <p className="px-4 py-5 text-[13px] text-muted-foreground">
                       {filter.trim() ? t("没有匹配的持仓") : t("暂无数据")}
                     </p>
                   ) : (
                     <div className="max-h-[560px] overflow-auto scroll-thin">
-                      <table className="w-full min-w-[700px] text-[11.5px]">
+                      <table className="w-full min-w-[700px] text-[13px]">
                         <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-                          <tr className="text-[10px] text-muted-foreground">
+                          <tr className="text-[11.5px] text-muted-foreground">
                             <th className="w-8 px-2 py-1.5 text-right font-medium">#</th>
                             <th className="px-3 py-1.5 text-left font-medium">{t("标的")}</th>
                             <th className="px-3 py-1.5 text-left font-medium">{t("类别")}</th>
@@ -2027,19 +2027,19 @@ export default function InstitutionsDashboard() {
                               key={`${holding.cusip}-${holding.rank}`}
                               className="border-t border-border/60 transition-colors hover:bg-muted/40"
                             >
-                              <td className="num px-2 py-1.5 text-right text-[10px] text-muted-foreground/70">
+                              <td className="num px-2 py-1.5 text-right text-[11.5px] text-muted-foreground/70">
                                 {holding.rank}
                               </td>
                               <td className="max-w-[240px] px-3 py-1.5">
                                 <span className="block truncate text-foreground/90">
                                   {holding.issuer}
                                   {holding.putCall ? (
-                                    <span className="ml-1 rounded bg-muted px-1 text-[8.5px] text-muted-foreground">
+                                    <span className="ml-1 rounded bg-muted px-1 text-[12px] text-muted-foreground">
                                       {holding.putCall}
                                     </span>
                                   ) : null}
                                 </span>
-                                <span className="num block truncate text-[9px] text-muted-foreground/70">
+                                <span className="num block truncate text-[11px] text-muted-foreground/70">
                                   {holding.cusip}
                                 </span>
                               </td>
@@ -2060,7 +2060,7 @@ export default function InstitutionsDashboard() {
                                   </span>
                                 </span>
                               </td>
-                              <td className="num px-3 py-1.5 text-right text-[10.5px]">
+                              <td className="num px-3 py-1.5 text-right text-[12px]">
                                 <ChangeBadge change={holding.change} />
                               </td>
                             </tr>
@@ -2098,7 +2098,7 @@ export default function InstitutionsDashboard() {
                   maxLength={12}
                   placeholder="AAPL"
                   spellCheck={false}
-                  className="num w-[96px] bg-transparent text-[12.5px] uppercase outline-none placeholder:text-muted-foreground/60"
+                  className="num w-[96px] bg-transparent text-[13.5px] uppercase outline-none placeholder:text-muted-foreground/60"
                 />
                 {ownershipLoading && (
                   <span className="h-3 w-3 shrink-0 animate-spin rounded-full border border-accent border-t-transparent" />
@@ -2107,19 +2107,19 @@ export default function InstitutionsDashboard() {
               <button
                 type="button"
                 onClick={() => void loadOwnership(draft.trim().toUpperCase())}
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-[11px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2.5 text-[12.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground"
               >
                 {t("刷新")}
               </button>
               <div className="ml-auto flex flex-wrap items-center gap-1">
-                <span className="text-[10px] text-muted-foreground">{t("常用标的")}</span>
+                <span className="text-[11.5px] text-muted-foreground">{t("常用标的")}</span>
                 {DEFAULT_WATCHLIST.slice(0, 5).map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setDraft(item)}
                     aria-pressed={draft.trim().toUpperCase() === item}
-                    className={`num rounded-md border px-1.5 py-0.5 text-[10.5px] transition-colors ${
+                    className={`num rounded-md border px-1.5 py-0.5 text-[12px] transition-colors ${
                       draft.trim().toUpperCase() === item
                         ? "border-accent/50 bg-accent-soft font-medium text-accent"
                         : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
@@ -2167,20 +2167,20 @@ export default function InstitutionsDashboard() {
                   },
                 ].map((item) => (
                   <div key={item.label} className="bg-card px-4 py-3 transition-colors hover:bg-muted/40">
-                    <p className="text-[10.5px] text-muted-foreground">{item.label}</p>
-                    <p className="num mt-0.5 text-[16px] font-medium text-foreground">{item.value}</p>
+                    <p className="text-[12px] text-muted-foreground">{item.label}</p>
+                    <p className="num mt-0.5 text-[17px] font-medium text-foreground">{item.value}</p>
                   </div>
                 ))}
               </section>
 
               <div className="grid gap-3 xl:grid-cols-2">
                 <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[13px] font-medium">
+                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
                     {t("持仓变动统计")}
                   </h2>
-                  <table className="w-full text-[11.5px]">
+                  <table className="w-full text-[13px]">
                     <thead className="bg-muted/30">
-                      <tr className="text-[10px] text-muted-foreground">
+                      <tr className="text-[11.5px] text-muted-foreground">
                         <th className="px-3 py-1.5 text-left font-medium">{t("项目")}</th>
                         <th className="px-3 py-1.5 text-right font-medium">{t("机构数")}</th>
                         <th className="px-3 py-1.5 text-right font-medium">{t("股数")}</th>
@@ -2204,15 +2204,15 @@ export default function InstitutionsDashboard() {
                 </section>
 
                 <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[13px] font-medium">
+                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
                     {t("内部人交易")}
                   </h2>
                   {ownership.insider.length === 0 ? (
-                    <p className="px-4 py-4 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
                   ) : (
-                    <table className="w-full text-[11.5px]">
+                    <table className="w-full text-[13px]">
                       <thead className="bg-muted/30">
-                        <tr className="text-[10px] text-muted-foreground">
+                        <tr className="text-[11.5px] text-muted-foreground">
                           <th className="px-3 py-1.5 text-left font-medium">{t("项目")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("近 3 个月")}</th>
                           <th className="px-3 py-1.5 text-right font-medium">{t("近 12 个月")}</th>
@@ -2245,8 +2245,8 @@ export default function InstitutionsDashboard() {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-[64px]" title={hint}>
-      <p className="text-[10px] text-muted-foreground">{label}</p>
-      <p className="num mt-0.5 text-[13px] font-medium text-foreground">{value}</p>
+      <p className="text-[11.5px] text-muted-foreground">{label}</p>
+      <p className="num mt-0.5 text-[14px] font-medium text-foreground">{value}</p>
     </div>
   );
 }
@@ -2262,11 +2262,11 @@ function ErrorCard({
 }) {
   return (
     <div className="rounded-xl border border-border bg-card px-4 py-5">
-      <p className="text-[12px] text-negative-text">{message}</p>
+      <p className="text-[13px] text-negative-text">{message}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 h-7 rounded-md border border-border px-2.5 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+        className="mt-2 h-7 rounded-md border border-border px-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
       >
         {retry}
       </button>

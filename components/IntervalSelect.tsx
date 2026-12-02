@@ -55,7 +55,7 @@ export default function IntervalSelect({
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         title={t("选择 K 线间隔")}
       >
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -83,8 +83,8 @@ export default function IntervalSelect({
           className="absolute right-0 top-full z-50 mt-1.5 w-[252px] rounded-lg border border-border bg-popover p-1 shadow-[var(--shadow-pop)] rise"
         >
           <div className="flex items-center justify-between px-2 pb-1 pt-1.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("时间间隔")}</p>
-            <span className="text-[10px] text-muted-foreground/70">{range}</span>
+            <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">{t("时间间隔")}</p>
+            <span className="text-[11.5px] text-muted-foreground/70">{range}</span>
           </div>
 
           {options.map((option) => {
@@ -119,11 +119,11 @@ export default function IntervalSelect({
                     />
                   </svg>
                 </span>
-                <span className="flex-1 text-[12px]">{config.label}</span>
-                <span className="num text-[10px] text-muted-foreground">{config.short}</span>
+                <span className="flex-1 text-[13px]">{config.label}</span>
+                <span className="num text-[11.5px] text-muted-foreground">{config.short}</span>
                 {!config.nasdaq && (
                   <span
-                    className="rounded border border-border px-1 text-[9px] leading-4 text-muted-foreground"
+                    className="rounded border border-border px-1 text-[11px] leading-4 text-muted-foreground"
                     title={t("该间隔仅 Yahoo Finance 提供，无法使用 Nasdaq 兜底")}
                   >
                     Yahoo
@@ -133,7 +133,7 @@ export default function IntervalSelect({
             );
           })}
 
-          <p className="border-t border-border px-2 py-1.5 text-[10px] leading-4 text-muted-foreground/70">
+          <p className="border-t border-border px-2 py-1.5 text-[11.5px] leading-4 text-muted-foreground/70">
             {t("可选间隔随周期变化：1 分钟最多 8 天、2–90 分钟最多 60 天、1 小时最多 2 年；带 Yahoo 标记的间隔无 Nasdaq 兜底")}
           </p>
         </div>

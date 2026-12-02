@@ -37,9 +37,9 @@ export default function MomentumHeatmap({ rows, labels }: MomentumHeatmapProps) 
 
   return (
     <div className="overflow-x-auto scroll-thin">
-      <table className="w-full min-w-[420px] text-[11px]">
+      <table className="w-full min-w-[420px] text-[12.5px]">
         <thead>
-          <tr className="text-[10px] text-muted-foreground">
+          <tr className="text-[11.5px] text-muted-foreground">
             <th className="px-2.5 py-1.5 text-left font-medium">{labels.symbol}</th>
             <th className="px-2.5 py-1.5 text-right font-medium">{labels.m1}</th>
             <th className="px-2.5 py-1.5 text-right font-medium">{labels.m3}</th>

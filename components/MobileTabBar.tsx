@@ -177,7 +177,7 @@ function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label }: N
                   if (event.key === "Enter" || event.key === " ") onPress(tab.key);
                 }}
                 onKeyUp={onRelease}
-                className={`group relative flex flex-1 select-none flex-col items-center gap-1 overflow-hidden rounded-lg px-1 pb-2.5 pt-2 text-[12px] leading-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                className={`group relative flex flex-1 select-none flex-col items-center gap-1 overflow-hidden rounded-lg px-1 pb-2.5 pt-2 text-[13px] leading-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                   current ? "font-medium text-accent" : "text-muted-foreground hover:text-foreground"
                 }`}
                 style={{ WebkitTapHighlightColor: "transparent" }}
@@ -242,7 +242,7 @@ function CapsuleNav({ pathname, pressed, ripples, onPress, onRelease, label }: N
                 >
                   <TabIcon tab={tab.key} size={17} />
                 </span>
-                <span className="relative w-full truncate text-center text-[11.5px] leading-none whitespace-nowrap">
+                <span className="relative w-full truncate text-center text-[13px] leading-none whitespace-nowrap">
                   {label(tab.label)}
                 </span>
               </Link>

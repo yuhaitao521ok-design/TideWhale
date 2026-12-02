@@ -65,7 +65,7 @@ export default function DrawdownChart({ drawdown, label, empty }: DrawdownChartP
   return (
     <div ref={wrapRef} className="relative w-full">
       {!geometry ? (
-        <div className="flex h-[96px] items-center justify-center text-[11px] text-muted-foreground">
+        <div className="flex h-[96px] items-center justify-center text-[12.5px] text-muted-foreground">
           {empty}
         </div>
       ) : (
@@ -120,7 +120,7 @@ export default function DrawdownChart({ drawdown, label, empty }: DrawdownChartP
               vectorEffect="non-scaling-stroke"
             />
           </svg>
-          <p className="px-4 pb-1.5 text-[10px] text-muted-foreground">
+          <p className="px-4 pb-1.5 text-[11.5px] text-muted-foreground">
             {label} · <span className="num">{geometry.worst.toFixed(2)}%</span>
           </p>
         </>

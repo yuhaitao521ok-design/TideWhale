@@ -21,9 +21,9 @@ export default function PageShell({
       <main className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 lg:px-6 lg:pb-6 xl:max-w-[1640px] 2xl:max-w-[2200px]">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[19px] font-medium leading-tight tracking-tight">{title}</h1>
+            <h1 className="text-[20px] font-medium leading-tight tracking-tight">{title}</h1>
             {description && (
-              <p className="mt-1 text-[12px] text-muted-foreground">{description}</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>
             )}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

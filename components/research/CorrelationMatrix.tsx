@@ -152,8 +152,8 @@ export default function CorrelationMatrix({
     <section id="correlation" className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <div>
-          <h2 className="text-[13px] font-medium">{t("相关性矩阵")}</h2>
-          <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+          <h2 className="text-[14px] font-medium">{t("相关性矩阵")}</h2>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
             {t("日收益 · 按共同交易日对齐 · 标的可自由增删（最多 100 只）")} · {rangeLabel}
           </p>
         </div>
@@ -170,7 +170,7 @@ export default function CorrelationMatrix({
                 type="button"
                 onClick={() => setOrderBy(item.key)}
                 aria-pressed={orderBy === item.key}
-                className={`h-6 rounded-md px-2 text-[10.5px] transition-colors ${
+                className={`h-6 rounded-md px-2 text-[12px] transition-colors ${
                   orderBy === item.key
                     ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                     : "text-muted-foreground hover:text-foreground"
@@ -184,7 +184,7 @@ export default function CorrelationMatrix({
             type="button"
             onClick={exportCsv}
             disabled={rows.length === 0}
-            className="h-7 rounded-md border border-border px-2 text-[10.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+            className="h-7 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
           >
             {t("导出 CSV")}
           </button>
@@ -207,7 +207,7 @@ export default function CorrelationMatrix({
       </div>
 
       {rows.length < 2 ? (
-        <p className="px-4 py-6 text-[11.5px] text-muted-foreground">
+        <p className="px-4 py-6 text-[13px] text-muted-foreground">
           {loading ? t("计算中…") : t("至少需要 2 只已加载的标的才能计算相关性")}
         </p>
       ) : (
@@ -253,7 +253,7 @@ function MatrixBody({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-border px-4 py-2 text-[10.5px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">
         <span title={t("平均相关性用 Fisher z 计算，只统计样本达标的配对")}>
           {t("平均相关性")}{" "}
           <b
@@ -308,7 +308,7 @@ function MatrixBody({
       </div>
 
       <div className="max-h-[70vh] overflow-auto scroll-thin">
-        <table className="border-separate border-spacing-0 text-[10px]">
+        <table className="border-separate border-spacing-0 text-[11.5px]">
           <thead>
             <tr>
               <th className="sticky left-0 top-0 z-30 bg-card px-2 py-1.5 text-left font-medium text-muted-foreground">
@@ -386,10 +386,10 @@ function MatrixBody({
         </table>
       </div>
 
-      <p className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground">
+      <p className="border-t border-border px-4 py-2 text-[11.5px] text-muted-foreground">
         {t("绿=同涨同跌，红=反向，颜色越深相关越强；平均相关性越低、分散度越高。相关性会随行情变化，建议切换区间对比。")}
       </p>
-      <p className="px-4 pb-2 text-[10px] leading-4 text-muted-foreground">
+      <p className="px-4 pb-2 text-[11.5px] leading-4 text-muted-foreground">
         {t("样本 ≥ 20 个交易日的配对才计入；平均相关性用 Fisher z；悬停单元格可看共同交易日数。")}
       </p>
     </>
