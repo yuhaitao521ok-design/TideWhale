@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo, useState } from "react";
+
 import type { ResearchRow } from "@/components/research/types";
 import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
@@ -10,20 +12,69 @@ interface RiskReturnScatterProps {
   onFocus: (symbol: string) => void;
 }
 
-/** 收益-风险象限：横轴年化波动，纵轴年化收益，越靠左上性价比越高 */
+type ScatterPoint = {
+  symbol: string;
+  /** 年化波动（%） */
+  x: number;
+  /** 年化收益（%） */
+  y: number;
+  sharpe: number | null;
+  maxDrawdown: number | null;
+};
+
+/** 让刻度落在 1 / 2 / 2.5 / 5 × 10^k 上，读数才是整数 */
+function niceStep(span: number, target = 4): number {
+  if (!Number.isFinite(span) || span <= 0) return 1;
+  const raw = span / target;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const normalized = raw / magnitude;
+  const factor =
+    normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10;
+  return factor * magnitude;
+}
+
+function ticksFor(min: number, max: number, step: number): number[] {
+  const start = Math.ceil(min / step) * step;
+  const out: number[] = [];
+  for (let value = start; value <= max + step * 1e-6; value += step) {
+    out.push(Number(value.toFixed(6)));
+  }
+  return out;
+}
+
+function tickLabel(value: number, step: number): string {
+  const decimals = step < 0.5 ? 1 : 0;
+  return `${value.toFixed(decimals)}%`;
+}
+
+/**
+ * 收益-风险象限：横轴年化波动，纵轴年化收益，越靠左上性价比越高。
+ *
+ * 这次的升级点：
+ *  1. 两轴都有刻度 + 网格线，能读出具体数值（原来只有轴标题）；
+ *  2. 四个象限写了名字，「最优 / 最差」一眼可辨；
+ *  3. 画出池内**有效边界**（没有被别人「更低波动还更高收益」压住的点连成的线）；
+ *  4. 点的颜色深浅随 |夏普| 变化，差距大小能看出来；
+ *  5. 悬停 / 键盘聚焦给出真实 tooltip（收益 / 波动 / 夏普 / 最大回撤），点可 Tab 聚焦 + Enter 选中；
+ *  6. 标签按点位自动换边，减少叠字与出界。
+ */
 export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskReturnScatterProps) {
   const { t } = useI18n();
+  const [hovered, setHovered] = useState<string | null>(null);
 
-  const points = rows
-    .map((row) => ({
-      symbol: row.symbol,
-      x: row.metrics.volatility,
-      y: row.metrics.annualReturn ?? row.metrics.totalReturn,
-      sharpe: row.metrics.sharpe,
-    }))
-    .filter((point): point is { symbol: string; x: number; y: number; sharpe: number | null } =>
-      point.x !== null && point.y !== null,
-    );
+  const points = useMemo<ScatterPoint[]>(
+    () =>
+      rows
+        .map((row) => ({
+          symbol: row.symbol,
+          x: row.metrics.volatility,
+          y: row.metrics.annualReturn ?? row.metrics.totalReturn,
+          sharpe: row.metrics.sharpe,
+          maxDrawdown: row.metrics.maxDrawdown,
+        }))
+        .filter((point): point is ScatterPoint => point.x !== null && point.y !== null),
+    [rows],
+  );
 
   if (points.length < 2) {
     return (
@@ -33,16 +84,25 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
     );
   }
 
-  const width = 520;
-  const height = 280;
-  const pad = { top: 16, right: 14, bottom: 26, left: 38 };
+  const width = 560;
+  const height = 300;
+  const pad = { top: 18, right: 16, bottom: 30, left: 44 };
 
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
-  const xMin = Math.min(0, ...xs);
-  const xMax = Math.max(...xs) * 1.08 || 1;
-  const yMin = Math.min(0, ...ys);
-  const yMax = Math.max(...ys) * 1.08 || 1;
+
+  // 波动不会为负，横轴仍从 0 起，避免「低波动」被裁到轴上
+  const xStep = niceStep(Math.max(...xs) * 1.12 || 1);
+  const xMin = 0;
+  const xMax = Math.max(xStep, Math.ceil((Math.max(...xs) * 1.08) / xStep) * xStep);
+
+  const yRawMin = Math.min(0, ...ys);
+  const yRawMax = Math.max(0, ...ys);
+  const ySpanRaw = (yRawMax - yRawMin) * 1.15 || 1;
+  const yStep = niceStep(ySpanRaw);
+  const yMin = Math.min(0, Math.floor((yRawMin - ySpanRaw * 0.06) / yStep) * yStep);
+  const yMax = Math.max(yStep, Math.ceil((yRawMax + ySpanRaw * 0.06) / yStep) * yStep);
+
   const xSpan = xMax - xMin || 1;
   const ySpan = yMax - yMin || 1;
 
@@ -58,82 +118,203 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
 
   const px = (value: number) => pad.left + ((value - xMin) / xSpan) * (width - pad.left - pad.right);
   const py = (value: number) => height - pad.bottom - ((value - yMin) / ySpan) * (height - pad.top - pad.bottom);
+  /** 象限文字夹在画布内，避免中位数贴近边缘时跑出去 */
+  const clampY = (value: number) => Math.min(height - pad.bottom - 4, Math.max(pad.top + 11, value));
 
-  const labelled = [...points].sort((a, b) => (b.sharpe ?? -99) - (a.sharpe ?? -99)).slice(0, 5);
+  // 有效边界：按波动升序保留「收益创出新高」的点（没有被别人同时压住）
+  const frontier: ScatterPoint[] = [];
+  {
+    let bestY = Number.NEGATIVE_INFINITY;
+    for (const point of [...points].sort((a, b) => a.x - b.x || b.y - a.y)) {
+      if (point.y > bestY) {
+        frontier.push(point);
+        bestY = point.y;
+      }
+    }
+  }
+
+  const labelled = [...points].sort((a, b) => (b.sharpe ?? -99) - (a.sharpe ?? -99)).slice(0, 6);
   const labelledSet = new Set(labelled.map((point) => point.symbol));
   if (focusSymbol) labelledSet.add(focusSymbol);
+  const activeSymbol = hovered ?? focusSymbol;
+  const activePoint = points.find((point) => point.symbol === activeSymbol) ?? null;
 
   return (
     <div className="p-3">
-      <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img">
-        <rect
-          x={pad.left}
-          y={pad.top}
-          width={width - pad.left - pad.right}
-          height={height - pad.top - pad.bottom}
-          fill="var(--muted)"
-          fillOpacity="0.25"
-          rx="6"
-        />
+      <div className="relative">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="block w-full"
+          role="img"
+          aria-label={t("收益-风险象限：横轴年化波动，纵轴年化收益，越靠左上性价比越高")}
+        >
+          <rect
+            x={pad.left}
+            y={pad.top}
+            width={width - pad.left - pad.right}
+            height={height - pad.top - pad.bottom}
+            fill="var(--muted)"
+            fillOpacity="0.22"
+            rx="6"
+          />
+
+          {/* 刻度 + 网格线：能读出具体数值 */}
+          {ticksFor(xMin, xMax, xStep).map((value) => (
+            <g key={`x-${value}`}>
+              <line
+                x1={px(value)}
+                x2={px(value)}
+                y1={pad.top}
+                y2={height - pad.bottom}
+                stroke="var(--border)"
+                strokeOpacity="0.55"
+              />
+              <text
+                x={px(value)}
+                y={height - pad.bottom + 13}
+                fontSize="10.5"
+                fill="var(--muted-foreground)"
+                textAnchor="middle"
+              >
+                {tickLabel(value, xStep)}
+              </text>
+            </g>
+          ))}
+          {ticksFor(yMin, yMax, yStep).map((value) => (
+            <g key={`y-${value}`}>
+              <line
+                x1={pad.left}
+                x2={width - pad.right}
+                y1={py(value)}
+                y2={py(value)}
+                stroke="var(--border)"
+                strokeOpacity="0.55"
+              />
+              <text
+                x={pad.left - 6}
+                y={py(value) + 3.5}
+                fontSize="10.5"
+                fill="var(--muted-foreground)"
+                textAnchor="end"
+              >
+                {tickLabel(value, yStep)}
+              </text>
+            </g>
+          ))}
+
+        {/* 中位数十字线 */}
         <line
           x1={px(xMid)}
           x2={px(xMid)}
           y1={pad.top}
           y2={height - pad.bottom}
-          stroke="var(--border)"
+          stroke="var(--border-strong)"
           strokeDasharray="4 4"
+          strokeOpacity="0.8"
         />
         <line
           x1={pad.left}
           x2={width - pad.right}
           y1={py(yMid)}
           y2={py(yMid)}
-          stroke="var(--border)"
+          stroke="var(--border-strong)"
           strokeDasharray="4 4"
+          strokeOpacity="0.8"
         />
+        {/* 零轴：收益的正负分界 */}
         <line
           x1={pad.left}
           x2={width - pad.right}
-          y1={py(0)}
-          y2={py(0)}
+          y1={py(Math.min(Math.max(0, yMin), yMax))}
+          y2={py(Math.min(Math.max(0, yMin), yMax))}
           stroke="var(--border-strong)"
-          strokeWidth="1"
-        />
-        <line
-          x1={px(0)}
-          x2={px(0)}
-          y1={pad.top}
-          y2={height - pad.bottom}
-          stroke="var(--border-strong)"
-          strokeWidth="1"
+          strokeWidth="1.2"
         />
 
+        {/* 四象限命名：贴着中位数十字线放，保证永远落在自己的格子里 */}
+        <text x={pad.left + 8} y={clampY(py(yMid) - 8)} fontSize="11" fill="var(--positive-text)" fillOpacity="0.85">
+          {t("低波高收 · 最优")}
+        </text>
+        <text
+          x={width - pad.right - 8}
+          y={clampY(py(yMid) - 8)}
+          fontSize="11"
+          fill="var(--muted-foreground)"
+          textAnchor="end"
+        >
+          {t("高波高收")}
+        </text>
+        <text x={pad.left + 8} y={clampY(py(yMid) + 15)} fontSize="11" fill="var(--muted-foreground)">
+          {t("低波低收")}
+        </text>
+        <text
+          x={width - pad.right - 8}
+          y={clampY(py(yMid) + 15)}
+          fontSize="11"
+          fill="var(--negative-text)"
+          fillOpacity="0.85"
+          textAnchor="end"
+        >
+          {t("高波低收 · 最差")}
+        </text>
+
+        {/* 有效边界：没有被别人「更低波动还更高收益」压住的点 */}
+        {frontier.length >= 2 && (
+          <polyline
+            points={frontier.map((point) => `${px(point.x)},${py(point.y)}`).join(" ")}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="1.6"
+            strokeDasharray="5 3"
+            strokeOpacity="0.9"
+          />
+        )}
+
         {points.map((point) => {
-          const active = focusSymbol === point.symbol;
+          const isActive = activeSymbol === point.symbol;
           const positive = (point.sharpe ?? 0) >= 0;
+          // 颜色深浅跟着 |夏普| 走：0 → 0.45，1.5 以上 → 0.85
+          const strength = Math.min(1, Math.abs(point.sharpe ?? 0) / 1.5);
+          // 靠右的点把标签放左边，减少叠字与出界
+          const labelRight = px(point.x) < pad.left + (width - pad.left - pad.right) * 0.72;
           return (
-            <g key={point.symbol} onClick={() => onFocus(point.symbol)} className="cursor-pointer">
+            <g
+              key={point.symbol}
+              role="button"
+              tabIndex={0}
+              aria-label={`${point.symbol} ${t("年化收益")} ${formatPercent(point.y, 1)} ${t(
+                "年化波动",
+              )} ${formatPercent(point.x, 1).replace("+", "")}`}
+              onClick={() => onFocus(point.symbol)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onFocus(point.symbol);
+                }
+              }}
+              onPointerEnter={() => setHovered(point.symbol)}
+              onPointerLeave={() => setHovered((prev) => (prev === point.symbol ? null : prev))}
+              onFocus={() => setHovered(point.symbol)}
+              onBlur={() => setHovered((prev) => (prev === point.symbol ? null : prev))}
+              className="cursor-pointer outline-none [&:focus-visible>circle]:stroke-foreground [&:focus-visible>circle]:stroke-[1.6]"
+            >
               <circle
                 cx={px(point.x)}
                 cy={py(point.y)}
-                r={active ? 5 : 3.4}
+                r={isActive ? 6 : 4}
                 fill={positive ? "var(--positive)" : "var(--negative)"}
-                fillOpacity={active ? 0.95 : 0.6}
-                stroke={active ? "var(--foreground)" : "transparent"}
-                strokeWidth="1"
-              >
-                <title>{`${point.symbol} · ${t("年化波动")} ${formatPercent(point.x, 1).replace(
-                  "+",
-                  "",
-                )} · ${t("年化收益")} ${formatPercent(point.y, 1)}`}</title>
-              </circle>
-              {(active || labelledSet.has(point.symbol)) && (
+                fillOpacity={isActive ? 0.95 : 0.45 + strength * 0.4}
+                stroke={isActive ? "var(--foreground)" : "transparent"}
+                strokeWidth="1.4"
+              />
+              {(isActive || labelledSet.has(point.symbol)) && (
                 <text
-                  x={px(point.x) + 6}
-                  y={py(point.y) + 3}
-                  fontSize="8.5"
+                  x={labelRight ? px(point.x) + 8 : px(point.x) - 8}
+                  y={py(point.y) + 4}
+                  fontSize="11"
                   fill="var(--foreground)"
-                  opacity={active ? 1 : 0.7}
+                  textAnchor={labelRight ? "start" : "end"}
+                  opacity={isActive ? 1 : 0.75}
                 >
                   {point.symbol}
                 </text>
@@ -142,22 +323,86 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
           );
         })}
 
-        <text x={pad.left} y={height - 8} fontSize="8.5" fill="var(--muted-foreground)">
-          {t("年化波动 →")}
-        </text>
-        <text
-          x={10}
-          y={pad.top + 4}
-          fontSize="8.5"
-          fill="var(--muted-foreground)"
-          transform={`rotate(-90 10 ${pad.top + 4})`}
-          textAnchor="end"
-        >
-          {t("年化收益 →")}
-        </text>
-      </svg>
-      <p className="mt-1 text-[11.5px] text-muted-foreground">
-        {t("左上=高收益低波动（最优），右下=高波动低收益；虚线为池内中位数，绿点夏普为正。")}
+          <text
+            x={width - pad.right}
+            y={height - 6}
+            fontSize="11.5"
+            fill="var(--muted-foreground)"
+            textAnchor="end"
+          >
+            {t("年化波动 →")}
+          </text>
+          <text
+            x={12}
+            y={pad.top + 4}
+            fontSize="11.5"
+            fill="var(--muted-foreground)"
+            transform={`rotate(-90 12 ${pad.top + 4})`}
+            textAnchor="end"
+          >
+            {t("年化收益 →")}
+          </text>
+        </svg>
+
+        {activePoint && (
+          <div
+            className="pointer-events-none absolute z-10 min-w-[160px] rounded-lg border border-border bg-popover px-2.5 py-2 shadow-[var(--shadow-pop)]"
+            style={{
+              left: `${Math.min(74, Math.max(0, (px(activePoint.x) / width) * 100))}%`,
+              top: `${Math.min(70, Math.max(0, (py(activePoint.y) / height) * 100))}%`,
+            }}
+          >
+            <p className="num text-[13px] font-medium text-foreground">{activePoint.symbol}</p>
+            <dl className="mt-1 space-y-0.5 text-[11.5px] leading-4 text-muted-foreground">
+              <div className="flex justify-between gap-3">
+                <dt>{t("年化收益")}</dt>
+                <dd className="num text-foreground">{formatPercent(activePoint.y, 1)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt>{t("年化波动")}</dt>
+                <dd className="num text-foreground">
+                  {formatPercent(activePoint.x, 1).replace("+", "")}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt>{t("夏普")}</dt>
+                <dd className="num text-foreground">
+                  {activePoint.sharpe === null ? "--" : activePoint.sharpe.toFixed(2)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt>{t("最大回撤")}</dt>
+                <dd className="num text-foreground">
+                  {activePoint.maxDrawdown === null
+                    ? "--"
+                    : formatPercent(activePoint.maxDrawdown, 1)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-positive" />
+          {t("夏普为正")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-negative" />
+          {t("夏普为负")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-[2px] w-4 rounded bg-accent" />
+          {t("有效边界")}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-[2px] w-4 rounded bg-border-strong" />
+          {t("池内中位数")}
+        </span>
+      </div>
+      <p className="mt-1 text-[11.5px] leading-4 text-muted-foreground">
+        {t("左上=高收益低波动（最优），右下=高波动低收益；颜色越实=夏普绝对值越大，虚线串起的是没有被别人「更低波动还更高收益」压住的标的。")}
       </p>
     </div>
   );
