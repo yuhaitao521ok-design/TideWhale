@@ -44,7 +44,7 @@ export default function StrategyPicker({ params, onChange, duties }: StrategyPic
               key={meta.key}
               onMouseEnter={() => setPeek(meta.key)}
               onFocus={() => setPeek(meta.key)}
-              className={`flex h-6 cursor-pointer items-center gap-2 rounded-md px-1.5 text-[11.5px] transition-colors ${
+              className={`flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors ${
                 active
                   ? "bg-accent-soft text-accent"
                   : "text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -60,13 +60,13 @@ export default function StrategyPicker({ params, onChange, duties }: StrategyPic
               <span className="min-w-0 flex-1 truncate leading-6">{t(meta.label)}</span>
               {duties && duties[meta.key] !== undefined && (
                 <span
-                  className="num shrink-0 text-[9px] text-muted-foreground/80"
+                  className="num shrink-0 text-[11px] text-muted-foreground/80"
                   title={t("该策略在当前数据上看多的时间占比")}
                 >
                   {Math.round(duties[meta.key] * 100)}%
                 </span>
               )}
-              <span className="shrink-0 text-[9px] text-muted-foreground/50" aria-hidden="true">
+              <span className="shrink-0 text-[11px] text-muted-foreground/50" aria-hidden="true">
                 ⓘ
               </span>
             </label>
@@ -75,36 +75,36 @@ export default function StrategyPicker({ params, onChange, duties }: StrategyPic
       </div>
 
       {/* 固定高度：悬停内容长短不会推动下方列表 */}
-      <div className="mt-2 h-[104px] overflow-y-auto rounded-lg border border-border bg-muted/40 p-2 scroll-thin">
+      <div className="mt-2 h-[150px] overflow-y-auto rounded-lg border border-border bg-muted/40 p-2 scroll-thin">
         {peeked ? (
           <div key={peeked.key} className="rise">
-            <p className="text-[11px] font-medium text-foreground">{t(peeked.label)}</p>
-            <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">
+            <p className="text-[12.5px] font-medium text-foreground">{t(peeked.label)}</p>
+            <p className="mt-0.5 text-[12.5px] leading-4 text-muted-foreground">
               {t(peeked.summary)}
             </p>
-            <p className="mt-1 text-[10.5px] leading-4 text-positive-text">
+            <p className="mt-1 text-[12.5px] leading-4 text-positive-text">
               <span className="font-medium">{t("优点")}：</span>
               {t(peeked.pros)}
             </p>
-            <p className="mt-0.5 text-[10.5px] leading-4 text-negative-text">
+            <p className="mt-0.5 text-[12.5px] leading-4 text-negative-text">
               <span className="font-medium">{t("缺点")}：</span>
               {t(peeked.cons)}
             </p>
           </div>
         ) : (
-          <p className="flex h-full items-center justify-center text-center text-[10.5px] leading-4 text-muted-foreground/70">
+          <p className="flex h-full items-center justify-center text-center text-[12.5px] leading-4 text-muted-foreground/70">
             {t("悬停策略查看说明")}
           </p>
         )}
       </div>
 
-      <p className="mt-1.5 px-1 text-[9.5px] leading-3.5 text-muted-foreground/80">
+      <p className="mt-1.5 px-1 text-[11px] leading-4 text-muted-foreground/80">
         {t("行末百分比 = 该策略看多占比；联动：任一信号 = 任一策略看多即持有，全部共振 = 所有策略同时看多才持有")}
       </p>
 
       {/* 同样常驻占位：策略数量变化时不会把下面的参数区顶来顶去 */}
       <div className="mt-2 flex h-8 items-center gap-1.5 rounded-md border border-border px-2">
-        <span className="text-[10.5px] text-muted-foreground">{t("联动")}</span>
+        <span className="text-[12.5px] text-muted-foreground">{t("联动")}</span>
         <div
           className={`inline-flex items-center gap-0.5 rounded bg-muted p-0.5 transition-opacity ${
             multi ? "opacity-100" : "pointer-events-none opacity-40"
@@ -120,7 +120,7 @@ export default function StrategyPicker({ params, onChange, duties }: StrategyPic
               disabled={!multi}
               onClick={() => onChange({ combineMode: item.key })}
               aria-pressed={params.combineMode === item.key}
-              className={`h-5 rounded px-1.5 text-[10px] transition-colors ${
+              className={`h-5 rounded px-1.5 text-[11.5px] transition-colors ${
                 params.combineMode === item.key
                   ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                   : "text-muted-foreground hover:bg-hover hover:text-foreground"

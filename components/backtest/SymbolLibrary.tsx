@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { StepHeading } from "@/components/backtest/BacktestGuide";
 import { useI18n } from "@/lib/i18n";
 import {
   ALL_SYMBOLS_ID,
@@ -41,6 +42,14 @@ interface SymbolLibraryProps {
   /** 整组回测（只在真实分组上可用） */
   onBatchBacktest: (groupId: string) => void;
   batch: { running: boolean; done: number; total: number } | null;
+  /** 嵌进左侧栏的大卡片里（不再自带卡片边框与内边距） */
+  embedded?: boolean;
+  /** 步骤编号（与顶部使用教程对齐） */
+  step?: number;
+  /** 从「行情」页的自选股导入 */
+  onImportWatchlist?: () => void;
+  importingWatchlist?: boolean;
+  importMessage?: string | null;
 }
 
 const DRAG_THRESHOLD = 6;
@@ -85,11 +94,11 @@ function WeightInput({
           onCommit(Number.isFinite(parsed) ? parsed : 0);
         }}
         onBlur={() => setDraft(null)}
-        className={`num h-5 w-[46px] rounded border bg-card pl-1 pr-3 text-right text-[10.5px] text-foreground outline-none transition-colors focus:ring-1 focus:ring-accent/15 ${
+        className={`num h-6 w-[54px] rounded border bg-card pl-1 pr-3 text-right text-[12.5px] text-foreground outline-none transition-colors focus:ring-1 focus:ring-accent/15 ${
           overLimit ? "border-negative/60 focus:border-negative/70" : "border-border focus:border-accent/60"
         }`}
       />
-      <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground/70">
+      <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground/70">
         %
       </span>
     </label>
@@ -118,6 +127,11 @@ export default function SymbolLibrary({
   onClear,
   onBatchBacktest,
   batch,
+  embedded = false,
+  step = 2,
+  onImportWatchlist,
+  importingWatchlist = false,
+  importMessage = null,
 }: SymbolLibraryProps) {
   const { t } = useI18n();
   const [creating, setCreating] = useState(false);
@@ -235,17 +249,23 @@ export default function SymbolLibrary({
   }
 
   const tabClass = (active: boolean) =>
-    `inline-flex max-w-[120px] items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] transition-colors ${
+    `inline-flex max-w-[136px] items-center gap-1 rounded-md border px-1.5 py-0.5 text-[12.5px] transition-colors ${
       active
         ? "border-accent/50 bg-accent-soft font-medium text-accent"
         : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
     }`;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-3">
-      <p className="mb-2 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-        {t("标的库")}
-        <span className="num flex items-center gap-1.5 rounded bg-muted px-1.5 py-0.5 text-[9.5px] font-normal text-muted-foreground/80">
+    <section className={embedded ? "min-w-0" : "rounded-xl border border-border bg-card p-3"}>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        {embedded ? (
+          <StepHeading step={step} title={t("标的库")} />
+        ) : (
+          <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+            {t("标的库")}
+          </p>
+        )}
+        <span className="num flex shrink-0 items-center gap-1.5 rounded bg-muted px-1.5 py-0.5 text-[12.5px] text-muted-foreground">
           {library.symbols.length}
           {library.symbols.length > 0 && (
             <button
@@ -257,7 +277,35 @@ export default function SymbolLibrary({
             </button>
           )}
         </span>
-      </p>
+      </div>
+
+      {onImportWatchlist && (
+        <div className="mb-2">
+          <button
+            type="button"
+            onClick={onImportWatchlist}
+            disabled={importingWatchlist}
+            title={t("导入行情页的自选股，已在库中的会跳过")}
+            className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 3v10m0 0 3.5-3.5M12 13 8.5 9.5M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {importingWatchlist ? t("导入中…") : t("导入自选")}
+          </button>
+          {importMessage && (
+            <p role="status" className="mt-1 text-[13px] leading-4 text-accent">
+              {importMessage}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-1">
         <button
@@ -320,14 +368,14 @@ export default function SymbolLibrary({
           }}
           aria-label={t("新建分组")}
           title={t("新建分组")}
-          className="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[10.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[12.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
         >
           ＋
         </button>
       </div>
 
       {library.groups.length > 1 && (
-        <p className="mt-1 text-[9.5px] leading-3 text-muted-foreground/60">
+        <p className="mt-1 text-[11px] leading-4 text-muted-foreground/60">
           {t("拖动分组标签可调整顺序")}
         </p>
       )}
@@ -351,12 +399,12 @@ export default function SymbolLibrary({
             }}
             placeholder={t("分组名称，如 科技 / 指数")}
             aria-label={t("新分组名称")}
-            className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+            className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[12.5px] outline-none focus:border-accent/60"
           />
           <button
             type="button"
             onClick={submitCreate}
-            className="h-6 shrink-0 rounded-md bg-foreground px-2 text-[10.5px] text-background"
+            className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[12.5px] text-background"
           >
             {t("创建")}
           </button>
@@ -383,7 +431,7 @@ export default function SymbolLibrary({
                 if (event.key === "Escape") setRenaming(false);
               }}
               onBlur={() => setRenaming(false)}
-              className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+              className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[12.5px] outline-none focus:border-accent/60"
             />
           ) : (
             <>
@@ -395,14 +443,14 @@ export default function SymbolLibrary({
                       setRenaming(true);
                       setError(null);
                     }}
-                    className="rounded px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                    className="rounded px-1 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   >
                     {t("重命名")}
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteGroup(activeGroup.id)}
-                    className="rounded px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-negative-soft hover:text-negative-text"
+                    className="rounded px-1 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-negative-soft hover:text-negative-text"
                   >
                     {t("删除分组")}
                   </button>
@@ -413,7 +461,7 @@ export default function SymbolLibrary({
                   type="button"
                   onClick={onClearWeights}
                   title={t("清空仓位")}
-                  className="rounded px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                  className="rounded px-1 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                 >
                   {t("清空仓位")}
                 </button>
@@ -422,7 +470,7 @@ export default function SymbolLibrary({
                 type="button"
                 disabled={members.length === 0 || Boolean(batch?.running)}
                 onClick={() => onBatchBacktest(activeGroupId)}
-                className="ml-auto inline-flex h-6 items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-2 text-[10.5px] font-medium text-accent transition-colors hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ml-auto inline-flex h-7 items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-2 text-[12.5px] font-medium text-accent transition-colors hover:border-accent/60 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {t("回测本组")}
               </button>
@@ -431,9 +479,9 @@ export default function SymbolLibrary({
         </div>
       )}
 
-      {error && <p className="mt-1 text-[10px] leading-4 text-negative-text">{t(error)}</p>}
+      {error && <p className="mt-1 text-[11.5px] leading-4 text-negative-text">{t(error)}</p>}
       {batch?.running && (
-        <p className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
           <span className="h-2 w-2 animate-spin rounded-full border border-accent border-t-transparent" />
           {t("回测中")} {batch.done}/{batch.total}
         </p>
@@ -450,7 +498,7 @@ export default function SymbolLibrary({
               style={{ width: `${allocation.invested}%` }}
             />
           </div>
-          <span className="num shrink-0 text-[9.5px] text-muted-foreground">
+          <span className="num shrink-0 text-[11px] text-muted-foreground">
             {t("仓位")} {allocation.invested}% · {t("现金")} {allocation.cash}%
           </span>
         </div>
@@ -458,7 +506,7 @@ export default function SymbolLibrary({
 
       <div className="mt-2 max-h-[248px] space-y-1 overflow-y-auto pr-0.5 scroll-thin">
         {members.length === 0 ? (
-          <p className="py-1 text-[10px] leading-4 text-muted-foreground/70">
+          <p className="py-1 text-[11.5px] leading-4 text-muted-foreground/70">
             {activeGroup ? t("该分组还没有标的") : t("搜索并选择一个标的后会记录在这里")}
           </p>
         ) : (
@@ -485,7 +533,7 @@ export default function SymbolLibrary({
                     onClick={() => onSelect(symbol)}
                     aria-pressed={active}
                     title={t("点击切换回测标的")}
-                    className={`num w-[62px] shrink-0 truncate text-left text-[11.5px] ${
+                    className={`num w-[70px] shrink-0 truncate text-left text-[13px] ${
                       active ? "font-medium text-accent" : "text-foreground/85"
                     }`}
                   >
@@ -503,7 +551,7 @@ export default function SymbolLibrary({
                     aria-expanded={editing}
                     aria-label={`${symbol} ${t("设置分组")}`}
                     title={t("设置分组")}
-                    className={`min-w-0 flex-1 truncate rounded px-1 py-0.5 text-left text-[10px] transition-colors ${
+                    className={`min-w-0 flex-1 truncate rounded px-1 py-0.5 text-left text-[11.5px] transition-colors ${
                       editing
                         ? "bg-hover text-foreground"
                         : "text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -521,7 +569,7 @@ export default function SymbolLibrary({
                     onClick={() => onRemove(symbol)}
                     aria-label={`${symbol} ${t("移除")}`}
                     title={t("移除")}
-                    className="shrink-0 rounded px-0.5 text-[12px] leading-none text-muted-foreground/70 transition-colors hover:bg-hover hover:text-negative-text"
+                    className="shrink-0 rounded px-0.5 text-[13px] leading-none text-muted-foreground/70 transition-colors hover:bg-hover hover:text-negative-text"
                   >
                     ×
                   </button>
@@ -530,7 +578,7 @@ export default function SymbolLibrary({
                 {editing && (
                   <div className="border-t border-border/60 px-1.5 py-1">
                     {library.groups.length === 0 ? (
-                      <p className="text-[10px] leading-4 text-muted-foreground/70">
+                      <p className="text-[11.5px] leading-4 text-muted-foreground/70">
                         {t("先新建分组")}
                       </p>
                     ) : (
@@ -538,7 +586,7 @@ export default function SymbolLibrary({
                         {library.groups.map((group) => (
                           <label
                             key={group.id}
-                            className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-[10.5px] text-foreground transition-colors hover:bg-hover"
+                            className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-[12.5px] text-foreground transition-colors hover:bg-hover"
                           >
                             <input
                               type="checkbox"
@@ -555,7 +603,7 @@ export default function SymbolLibrary({
                       <button
                         type="button"
                         onClick={() => onClearGroups(symbol)}
-                        className="mt-1 rounded px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-negative-soft hover:text-negative-text"
+                        className="mt-1 rounded px-1 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-negative-soft hover:text-negative-text"
                       >
                         {t("移出全部分组")}
                       </button>
@@ -571,11 +619,11 @@ export default function SymbolLibrary({
             className="mt-1 flex items-center gap-1 rounded-md border border-dashed border-border bg-muted/40 px-1.5 py-1"
             title={t("未分配资金按现金处理，收益记 0%")}
           >
-            <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[9px] font-medium text-muted-foreground">
+            <span className="shrink-0 rounded bg-muted px-1 py-0.5 text-[11px] font-medium text-muted-foreground">
               {t("现金")}
             </span>
-            <span className="text-[9.5px] text-muted-foreground/70">{t("收益记 0%")}</span>
-            <span className="num ml-auto text-[11px] text-muted-foreground">
+            <span className="text-[11px] text-muted-foreground/70">{t("收益记 0%")}</span>
+            <span className="num ml-auto text-[12.5px] text-muted-foreground">
               {allocation.cash}%
             </span>
           </div>

@@ -134,6 +134,33 @@ test("自选股导入：本地优先，本地为空才走云端；游客不打�
   assert.equal(calls, 1);
 });
 
+test("自选股导入：可按调用方规则放宽（回测库允许 ^GSPC / =F）", async () => {
+  // 与 components/backtest/BacktestDashboard.tsx 的 normalizeLibrarySymbol 同规则
+  const permissive = (value: unknown) => {
+    if (typeof value !== "string") return "";
+    const cleaned = value.trim().toUpperCase();
+    return /^[A-Z0-9.^=-]{1,12}$/.test(cleaned) ? cleaned : "";
+  };
+
+  const { storage } = createStorage({
+    [WATCHLIST_STORAGE_KEY]: JSON.stringify(["^gspc", "=f", "aapl"]),
+  });
+
+  assert.deepEqual(await loadWatchlistSymbols("u1", { storage, normalize: permissive }), {
+    symbols: ["^GSPC", "=F", "AAPL"],
+    source: "local",
+  });
+
+  // 默认规则（研究页）会把指数 / 期货代码丢掉
+  assert.deepEqual((await loadWatchlistSymbols("u1", { storage })).symbols, ["AAPL"]);
+
+  assert.deepEqual(mergeSymbols(["SPY"], ["^VIX"], 10, permissive), {
+    next: ["SPY", "^VIX"],
+    added: 1,
+  });
+  assert.deepEqual(mergeSymbols(["SPY"], ["^VIX"], 10), { next: ["SPY"], added: 0 });
+});
+
 test("自选股导入：合并进标的池时去重、保序、遵守上限", () => {
   const merged = mergeSymbols(["AAPL", "MSFT"], ["msft", "tsla", "^vix"], 10);
   assert.deepEqual(merged, { next: ["AAPL", "MSFT", "TSLA"], added: 1 });
