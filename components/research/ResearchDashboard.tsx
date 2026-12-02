@@ -519,6 +519,21 @@ export default function ResearchDashboard() {
   }
 
   /**
+   * 因子表表头的「因子说明」快捷按钮。
+   * 说明块现在在表格**上方**，展开后若不在视野内，顺手滚过去 —— 否则点了像没反应。
+   */
+  function toggleGuideFromTable() {
+    if (guideOpen) {
+      setGuideOpen(false);
+      return;
+    }
+    setGuideOpen(true);
+    window.setTimeout(() => {
+      document.getElementById("factor-guide")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }
+
+  /**
    * 把「行情」页的自选股导入标的池（相关性矩阵与标的池共用这一份状态）。
    * 本地优先（就是行情页当前看到的那一份），本地为空才问云端；已在池中的跳过。
    */
@@ -688,6 +703,12 @@ export default function ResearchDashboard() {
             </div>
           </section>
 
+          <FactorGuide
+            highlight={guideHighlight}
+            open={guideOpen}
+            onToggle={() => setGuideOpen((prev) => !prev)}
+          />
+
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div>
@@ -703,7 +724,7 @@ export default function ResearchDashboard() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setGuideOpen((prev) => !prev)}
+                  onClick={toggleGuideFromTable}
                   className="h-7 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                 >
                   {guideOpen ? t("收起因子说明") : t("因子说明")}
@@ -723,12 +744,6 @@ export default function ResearchDashboard() {
               loading={loading && rows.length === 0}
             />
           </section>
-
-          <FactorGuide
-            highlight={guideHighlight}
-            open={guideOpen}
-            onToggle={() => setGuideOpen((prev) => !prev)}
-          />
 
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-border bg-card">
