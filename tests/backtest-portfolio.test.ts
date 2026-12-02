@@ -126,6 +126,36 @@ test("组合合成：没有仓位 / 没有曲线 / 失败的标的都不参与",
   assert.equal(portfolio.contributions.length, 1);
 });
 
+test("时间戳单位：秒级输入换算成毫秒，年化不会被 1/年数 放爆", () => {
+  // 真实接口给的是秒级时间戳；曲线上必须转成毫秒，否则 spanDays 小 1000 倍
+  const values = compound(0.0002, 401);
+  const seconds: BatchBacktestRow = {
+    ...makeRow("A", 100, values),
+    curve: values.map((value, index) => ({
+      t: (START + index * DAY) / 1000, // 秒级
+      s: value,
+      b: value,
+    })),
+  };
+
+  const portfolio = buildBatchPortfolio([seconds]);
+  assert.ok(portfolio);
+  // 转成毫秒后：起点应是 2026 年，而不是 1970 年
+  assert.ok(portfolio.points[0].t > 1e11);
+  assert.equal(new Date(portfolio.points[0].t).getUTCFullYear(), 2026);
+  // 约 400 天、总收益 ~8%，年化应在个位数百分比，不可能出现 1e30 那种数
+  assert.ok(portfolio.metrics.cagr !== null);
+  assert.ok(Math.abs(portfolio.metrics.cagr) < 50, `cagr=${portfolio.metrics.cagr}`);
+});
+
+test("年化护栏：区间极短时宁可不给年化，也不显示天文数字", () => {
+  // 3 天翻倍 → 年化在数学上是天文数字，应被护栏拦成 null
+  const portfolio = buildBatchPortfolio([makeRow("A", 100, [1, 1.5, 2])]);
+  assert.ok(portfolio);
+  assert.equal(portfolio.metrics.totalReturn, 100);
+  assert.equal(portfolio.metrics.cagr, null);
+});
+
 test("皮尔逊相关系数：完全正/负相关与样本不足", () => {
   assert.equal(pearson([1, 2, 3], [2, 4, 6]), 1);
   assert.equal(pearson([1, 2, 3], [3, 2, 1]), -1);

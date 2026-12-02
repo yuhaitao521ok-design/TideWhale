@@ -48,6 +48,17 @@ export const BATCH_SORT_KEYS = [
 export type BatchSortKey = (typeof BATCH_SORT_KEYS)[number];
 export type SortDirection = "asc" | "desc";
 
+/**
+ * 行情接口给的是**秒级** Unix 时间戳（见 `ChartPoint.t`），
+ * 但 `new Date()` 和「跨日天数」都要毫秒 —— 统一在这里换算。
+ *
+ * 阈值取 1e11：秒级时间戳要到公元 5138 年才会超过它，
+ * 而毫秒级时间戳从 1973 年起就已经超过，判断不会误伤。
+ */
+export function toMillis(t: number): number {
+  return t < 1e11 ? t * 1000 : t;
+}
+
 /** 把单只回测结果压成归一化净值曲线（起点 = 1），时间对齐用 */
 export function buildBatchCurve(result: BacktestResult): BatchCurvePoint[] {
   const equity = result.equity;
@@ -59,14 +70,15 @@ export function buildBatchCurve(result: BacktestResult): BatchCurvePoint[] {
   if (!(baseEquity > 0) || !(baseBenchmark > 0)) return [];
 
   const benchmarkByTime = new Map<number, number>();
-  for (const point of benchmark) benchmarkByTime.set(point.t, point.value);
+  for (const point of benchmark) benchmarkByTime.set(toMillis(point.t), point.value);
 
   const curve: BatchCurvePoint[] = [];
   for (const point of equity) {
-    const benchValue = benchmarkByTime.get(point.t);
+    const t = toMillis(point.t);
+    const benchValue = benchmarkByTime.get(t);
     if (benchValue === undefined) continue;
     curve.push({
-      t: point.t,
+      t,
       s: Math.round((point.value / baseEquity) * 1e6) / 1e6,
       b: Math.round((benchValue / baseBenchmark) * 1e6) / 1e6,
     });

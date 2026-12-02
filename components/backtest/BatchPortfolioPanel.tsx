@@ -72,35 +72,49 @@ export default function BatchPortfolioPanel({ portfolio, intervalLabel }: BatchP
   const { metrics, points, contributions, diversification } = portfolio;
   const geometry = useGeometry(points);
 
-  const dateLabel = (t: number) =>
-    new Date(t).toLocaleDateString(locale === "en" ? "en-US" : "zh-CN", {
-      month: "short",
-      day: "numeric",
-    });
+  const dateLabel = (t: number) => {
+    const date = new Date(t);
+    const spanDays = (points[points.length - 1].t - points[0].t) / 86_400_000;
+    // 跨年区间显示「年 月」，短区间才显示「月 日」，否则三个刻度看着像同一天
+    return date.toLocaleDateString(locale === "en" ? "en-US" : "zh-CN",
+      spanDays > 200
+        ? { year: "2-digit", month: "short" }
+        : { month: "short", day: "numeric" },
+    );
+  };
+
+  /** 数值兜底：异常巨大的数字不往界面上放（宁可 -- 也不要一串 0） */
+  const safePercent = (value: number | null): string => {
+    if (value === null || !Number.isFinite(value) || Math.abs(value) > 100_000) return "--";
+    return formatPercent(value);
+  };
 
   const maxContribution = Math.max(1, ...contributions.map((item) => Math.abs(item.contribution ?? 0)));
 
   const tiles = [
-    { label: t("组合收益"), value: formatPercent(metrics.totalReturn), tone: toneClass(metrics.totalReturn) },
+    { label: t("组合收益"), value: safePercent(metrics.totalReturn), tone: toneClass(metrics.totalReturn) },
     {
       label: t("相比买入持有"),
-      value: formatPercent(metrics.excessReturn),
+      value: safePercent(metrics.excessReturn),
       tone: toneClass(metrics.excessReturn),
     },
     {
       label: t("年化"),
-      value: metrics.cagr === null ? "--" : formatPercent(metrics.cagr),
+      value: metrics.cagr === null ? "--" : safePercent(metrics.cagr),
       tone: "text-foreground",
     },
-    { label: t("最大回撤"), value: formatPercent(metrics.maxDrawdown), tone: "text-negative-text" },
+    { label: t("最大回撤"), value: safePercent(metrics.maxDrawdown), tone: "text-negative-text" },
     {
       label: t("夏普"),
-      value: metrics.sharpe === null ? "--" : formatNumber(metrics.sharpe, 2),
+      value:
+        metrics.sharpe === null || !Number.isFinite(metrics.sharpe)
+          ? "--"
+          : formatNumber(metrics.sharpe, 2),
       tone: "text-foreground",
     },
     {
       label: t("波动 / 日胜率"),
-      value: `${formatPercent(metrics.volatility).replace("+", "")} · ${
+      value: `${safePercent(metrics.volatility).replace("+", "")} · ${
         metrics.winRate === null ? "--" : `${formatNumber(metrics.winRate, 0)}%`
       }`,
       tone: "text-foreground",
@@ -120,9 +134,14 @@ export default function BatchPortfolioPanel({ portfolio, intervalLabel }: BatchP
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 lg:grid-cols-6">
         {tiles.map((item) => (
-          <div key={item.label}>
+          <div key={item.label} className="min-w-0">
             <p className="text-[11.5px] text-muted-foreground">{item.label}</p>
-            <p className={`num text-[14px] font-medium leading-5 ${item.tone}`}>{item.value}</p>
+            <p
+              className={`num truncate text-[14px] font-medium leading-5 ${item.tone}`}
+              title={item.value}
+            >
+              {item.value}
+            </p>
           </div>
         ))}
       </div>
