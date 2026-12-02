@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import PageShell from "@/components/PageShell";
 import DrawdownChart from "@/components/backtest/DrawdownChart";
 import EquityChart from "@/components/backtest/EquityChart";
 import BatchResults from "@/components/backtest/BatchResults";
 import BacktestGuide, { StepHeading } from "@/components/backtest/BacktestGuide";
 import StrategyPicker from "@/components/backtest/StrategyPicker";
+import StrategyCorrelationMatrix from "@/components/backtest/StrategyCorrelationMatrix";
 import SymbolLibrary from "@/components/backtest/SymbolLibrary";
 import SymbolPicker from "@/components/backtest/SymbolPicker";
 import { useI18n } from "@/lib/i18n";
@@ -21,6 +22,7 @@ import {
   type BacktestParams,
 } from "@/lib/backtest";
 import { STRATEGY_MAP } from "@/lib/backtest-catalog";
+import { buildStrategyCorrelation } from "@/lib/backtest-corr";
 import {
   addSnapshot,
   buildSnapshot,
@@ -530,6 +532,19 @@ export default function BacktestDashboard() {
     for (const item of computeSignalDuties(points, params)) map[item.key] = item.duty;
     return map;
   }, [points, params]);
+
+  /**
+   * 该股「各策略两两相关性」：同一份行情点跑 21 次单策略回测（+买入持有），
+   * 纯本地计算，点批量结果换标的时会跟着重算。
+   *
+   * `useDeferredValue` 让矩阵跟着参数「稍后」重算：拖参数 / 改周期时输入框不会卡，
+   * 矩阵慢一帧更新完全可以接受（5 年日线单次约 60ms）。
+   */
+  const deferredParams = useDeferredValue(params);
+  const strategyCorr = useMemo(
+    () => buildStrategyCorrelation(points, deferredParams, interval),
+    [points, deferredParams, interval],
+  );
 
   // —— 快照：读取本地保存的对比记录 ——
   useEffect(() => {
@@ -1457,6 +1472,12 @@ export default function BacktestDashboard() {
                   </p>
                 </div>
               </section>
+
+              <StrategyCorrelationMatrix
+                data={strategyCorr}
+                symbol={symbol}
+                frameLabel={frameLabel}
+              />
 
               <section className="overflow-hidden rounded-xl border border-border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
