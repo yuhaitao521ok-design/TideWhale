@@ -22,13 +22,13 @@ export default function ShareUnavailable({
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:py-16">
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-        <p className="text-[10.5px] uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-[12px] uppercase tracking-[0.08em] text-muted-foreground">
           {t("只读分享")}
         </p>
-        <h1 className="mt-1 text-[18px] font-semibold text-foreground">{message}</h1>
+        <h1 className="mt-1 text-[19px] font-semibold text-foreground">{message}</h1>
         <Link
           href="/"
-          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90"
+          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
         >
           {t("返回首页")}
         </Link>

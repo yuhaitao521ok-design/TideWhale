@@ -28,8 +28,8 @@ export default function CrossAssetPanel({
       aria-label={t("跨资产行情")}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <h2 className="text-[12px] font-medium">{t("跨资产")}</h2>
-        <span className="text-[9.5px] text-muted-foreground">{t("风险偏好速览")} · {t("点击看走势")}</span>
+        <h2 className="text-[13px] font-medium">{t("跨资产")}</h2>
+        <span className="text-[11px] text-muted-foreground">{t("风险偏好速览")} · {t("点击看走势")}</span>
       </div>
 
       <div className="divide-y divide-border">
@@ -64,7 +64,7 @@ export default function CrossAssetPanel({
               }`}
             >
               <span
-                className={`min-w-0 flex-1 truncate text-[11px] ${
+                className={`min-w-0 flex-1 truncate text-[12.5px] ${
                   active ? "font-medium text-foreground" : "text-foreground/85"
                 }`}
               >
@@ -75,10 +75,10 @@ export default function CrossAssetPanel({
                 positive={up}
                 className="h-3.5 w-8 shrink-0 opacity-70"
               />
-              <span className="num w-[58px] shrink-0 text-right text-[11.5px] text-foreground">
+              <span className="num w-[58px] shrink-0 text-right text-[13px] text-foreground">
                 {value}
               </span>
-              <span className={`num w-[52px] shrink-0 text-right text-[10.5px] ${toneClass}`}>
+              <span className={`num w-[52px] shrink-0 text-right text-[12px] ${toneClass}`}>
                 {quote ? formatPercent(percent) : loading ? "…" : "--"}
               </span>
             </button>

@@ -34,13 +34,13 @@ export default function GroupSummary({ sections, quotes }: GroupSummaryProps) {
 
   return (
     <div className="border-t border-border px-3 py-2">
-      <p className="mb-1 text-[10px] font-medium text-muted-foreground">{t("分组表现")}</p>
+      <p className="mb-1 text-[11.5px] font-medium text-muted-foreground">{t("分组表现")}</p>
       <div className="space-y-1">
         {rows.map((row) => {
           const up = row.average >= 0;
           const width = Math.min(100, Math.abs(row.average) * 22);
           return (
-            <div key={row.id} className="flex items-center gap-1.5 text-[10px]">
+            <div key={row.id} className="flex items-center gap-1.5 text-[11.5px]">
               <span className="w-[72px] shrink-0 truncate text-foreground/80">{t(row.name)}</span>
               <span className="num w-[34px] shrink-0 text-right text-muted-foreground">
                 {row.total} {t("只")}

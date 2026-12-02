@@ -66,8 +66,8 @@ export default function CongressTradesCard({
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
-        <h2 className="text-[13px] font-medium">{t("国会交易明细")}</h2>
-        <span className="num rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+        <h2 className="text-[14px] font-medium">{t("国会交易明细")}</h2>
+        <span className="num rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
           {rows.length}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -83,7 +83,7 @@ export default function CongressTradesCard({
               type="button"
               onClick={() => setSide(item.key)}
               aria-pressed={side === item.key}
-              className={`h-6 rounded-md border px-2 text-[10.5px] transition-colors ${
+              className={`h-6 rounded-md border px-2 text-[12px] transition-colors ${
                 side === item.key
                   ? "border-accent/50 bg-accent-soft font-medium text-accent"
                   : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -97,24 +97,24 @@ export default function CongressTradesCard({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("搜索标的或资产")}
             aria-label={t("搜索标的或资产")}
-            className="h-7 w-[150px] rounded-md border border-border bg-card px-2 text-[11px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+            className="h-7 w-[150px] rounded-md border border-border bg-card px-2 text-[12.5px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
           />
         </div>
       </div>
 
-      <p className="border-b border-border/60 bg-muted/30 px-4 py-1.5 text-[9.5px] leading-relaxed text-muted-foreground">
+      <p className="border-b border-border/60 bg-muted/30 px-4 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
         {t(
           "国会成员不提交 13F：数据来自众议院 Clerk 的 STOCK Act 定期交易报告（PTR），金额为披露区间，不代表完整持仓",
         )}
       </p>
 
       {rows.length === 0 ? (
-        <p className="px-4 py-5 text-[11.5px] text-muted-foreground">{t("暂无交易")}</p>
+        <p className="px-4 py-5 text-[13px] text-muted-foreground">{t("暂无交易")}</p>
       ) : (
         <div className="max-h-[520px] overflow-auto scroll-thin">
-          <table className="w-full min-w-[680px] text-[11.5px]">
+          <table className="w-full min-w-[680px] text-[13px]">
             <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur">
-              <tr className="text-[10px] text-muted-foreground">
+              <tr className="text-[11.5px] text-muted-foreground">
                 <th className="px-3 py-1.5 text-left font-medium">{t("交易日期")}</th>
                 <th className="px-3 py-1.5 text-left font-medium">{t("类型")}</th>
                 <th className="px-3 py-1.5 text-left font-medium">{t("标的")}</th>
@@ -143,7 +143,7 @@ export default function CongressTradesCard({
                   >
                     {t(SIDE_LABEL[trade.side])}
                     {trade.partial ? (
-                      <span className="ml-1 text-[8.5px] text-muted-foreground">
+                      <span className="ml-1 text-[12px] text-muted-foreground">
                         {t("部分卖出")}
                       </span>
                     ) : null}
@@ -156,7 +156,7 @@ export default function CongressTradesCard({
                       {trade.asset}
                     </span>
                     {trade.assetType ? (
-                      <span className="block text-[9px] text-muted-foreground/70">
+                      <span className="block text-[11px] text-muted-foreground/70">
                         {trade.assetType}
                       </span>
                     ) : null}
@@ -174,7 +174,7 @@ export default function CongressTradesCard({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 px-4 py-2 text-[9.5px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
         <span>
           {t("披露文件")} {(parsedFilings ?? 0) + (failedFilings ?? 0)}
           {(failedFilings ?? 0) > 0 ? (

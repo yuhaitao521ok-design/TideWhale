@@ -38,14 +38,14 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
         >
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-1.5">
-              <span className="text-[13px] font-medium text-foreground">{t("因子说明")}</span>
+              <span className="text-[14px] font-medium text-foreground">{t("因子说明")}</span>
               {!open && (
-                <span className="text-[10px] font-normal text-muted-foreground">
+                <span className="text-[11.5px] font-normal text-muted-foreground">
                   {t("（点击展开说明）")}
                 </span>
               )}
             </span>
-            <span className="mt-0.5 block truncate text-[10.5px] font-normal text-muted-foreground">
+            <span className="mt-0.5 block truncate text-[12px] font-normal text-muted-foreground">
               {t("每个因子在算什么、怎么读、参考区间，以及整张表的阅读顺序")}
             </span>
           </span>
@@ -73,11 +73,11 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
       {open && (
         <div id="factor-guide-body" className="space-y-4 p-4">
           <div className="rounded-lg border border-border bg-muted/40 p-3">
-            <p className="mb-2 text-[11.5px] font-medium text-foreground">{t("怎么看这张表")}</p>
+            <p className="mb-2 text-[13px] font-medium text-foreground">{t("怎么看这张表")}</p>
             <ol className="space-y-1.5">
               {READING_STEPS.map((step, index) => (
-                <li key={index} className="flex gap-2 text-[11.5px] leading-relaxed text-foreground/80">
-                  <span className="num mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-accent/15 text-[9.5px] text-accent">
+                <li key={index} className="flex gap-2 text-[13px] leading-relaxed text-foreground/80">
+                  <span className="num mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-accent/15 text-[11px] text-accent">
                     {index + 1}
                   </span>
                   <span>{localize(step, locale)}</span>
@@ -91,7 +91,7 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
             if (docs.length === 0) return null;
             return (
               <div key={group}>
-                <p className="mb-2 flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
+                <p className="mb-2 flex items-center gap-2 text-[12.5px] font-medium text-muted-foreground">
                   <span className="h-2.5 w-0.5 rounded-full bg-accent/70" />
                   {localize(FACTOR_GROUPS[group], locale)}
                 </p>
@@ -107,20 +107,20 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
                       }`}
                     >
                       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
-                        <h3 className="text-[11.5px] font-semibold text-foreground">
+                        <h3 className="text-[13px] font-semibold text-foreground">
                           {localize(doc.label, locale)}
                         </h3>
                         {doc.formula && (
-                          <code className="num text-[9.5px] text-muted-foreground/80">
+                          <code className="num text-[11px] text-muted-foreground/80">
                             {localize(doc.formula, locale)}
                           </code>
                         )}
                       </div>
-                      <p className="text-[11px] leading-relaxed text-foreground/80">
+                      <p className="text-[12.5px] leading-relaxed text-foreground/80">
                         <span className="mr-1 text-muted-foreground">{t("是什么")}</span>
                         {localize(doc.what, locale)}
                       </p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-foreground/70">
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/70">
                         <span className="mr-1 text-muted-foreground">{t("怎么读")}</span>
                         {localize(doc.how, locale)}
                       </p>
@@ -132,14 +132,14 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
           })}
 
           <div className="rounded-lg border border-border/70 bg-muted/30 p-3">
-            <p className="mb-1.5 text-[11.5px] font-medium text-foreground">
+            <p className="mb-1.5 text-[13px] font-medium text-foreground">
               {t("相关性矩阵怎么读")}
             </p>
             <ul className="space-y-1">
               {CORRELATION_NOTES.map((note, index) => (
                 <li
                   key={index}
-                  className="flex gap-2 text-[11px] leading-relaxed text-foreground/75"
+                  className="flex gap-2 text-[12.5px] leading-relaxed text-foreground/75"
                 >
                   <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-accent" />
                   <span>{localize(note, locale)}</span>
@@ -148,7 +148,7 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
             </ul>
           </div>
 
-          <p className="text-[10.5px] text-muted-foreground">
+          <p className="text-[12px] text-muted-foreground">
             {t(
               "计算口径：日线收盘价、区间内全部交易日；夏普 / 索提诺 / 下行波动按 252 交易日年化，无风险利率与目标收益取 0；Alpha / Beta 以 SPY 为基准。",
             )}

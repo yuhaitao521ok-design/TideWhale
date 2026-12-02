@@ -79,7 +79,7 @@ export default function NavStyleSwitcher() {
                 setStyle(option.key);
                 setOpen(false);
               }}
-              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors ${
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors ${
                 style === option.key
                   ? "bg-accent-soft text-accent"
                   : "text-muted-foreground hover:bg-hover hover:text-foreground"

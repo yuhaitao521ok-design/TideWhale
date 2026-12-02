@@ -2564,19 +2564,19 @@ export default function Dashboard() {
       <main id="top" className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 lg:px-6 lg:pb-5 xl:max-w-[1640px] 2xl:max-w-[2200px]">
         <div id="market" className="mb-4 flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               {t("多周期报价与走势")} · Yahoo Finance / Nasdaq
               {aiEnabled ? ` · AI ${aiModel ?? ""}` : ""}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground">
             <SessionBadge
               session={quote?.session}
               marketTime={quote?.marketTime}
               volume={quote?.extended?.volume}
               detailed
             />
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-[10.5px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-[12px]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   quote?.estimated ? "bg-amber-500" : "bg-positive"
@@ -2610,7 +2610,7 @@ export default function Dashboard() {
         </div>
 
         {breadth && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-[12.5px] text-muted-foreground">
             <span className="font-medium text-foreground">{t("自选股概览")}</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-positive" />
@@ -2671,10 +2671,10 @@ export default function Dashboard() {
           >
             <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
               <div className="flex items-center gap-2">
-                <h2 className="text-[13px] font-medium">{t("自选股")}</h2>
+                <h2 className="text-[14px] font-medium">{t("自选股")}</h2>
                 <span
                   title={`自选股 ${watchlist.length} / ${MAX_WATCHLIST}`}
-                  className={`num rounded-full px-1.5 text-[10px] leading-4 ${
+                  className={`num rounded-full px-1.5 text-[11.5px] leading-4 ${
                     watchlist.length >= MAX_WATCHLIST
                       ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                       : "bg-muted text-muted-foreground"
@@ -2687,7 +2687,7 @@ export default function Dashboard() {
                 {cloudError && (
                   <span
                     title={cloudError}
-                    className="rounded-full bg-negative-soft px-1.5 text-[9.5px] leading-4 text-negative-text"
+                    className="rounded-full bg-negative-soft px-1.5 text-[11px] leading-4 text-negative-text"
                   >
                     {t("同步失败")}
                   </span>
@@ -2701,7 +2701,7 @@ export default function Dashboard() {
                     aria-expanded={shareOpen}
                     aria-label={t("分享")}
                     title={t("创建分享链接")}
-                    className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] transition-colors ${
+                    className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors ${
                       shareOpen
                         ? "bg-accent-soft text-accent"
                         : "text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -2730,7 +2730,7 @@ export default function Dashboard() {
                   data-group-create-toggle
                   aria-label={t("新建分组")}
                   title={t("新建分组（把标的分类）")}
-                  className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] transition-colors ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors ${
                     creatingGroup
                       ? "bg-accent-soft text-accent"
                       : "text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -2752,7 +2752,7 @@ export default function Dashboard() {
                   aria-pressed={sortMode !== "manual"}
                   aria-label={`按涨跌幅排序（当前：${sortWatchlistLabel(sortMode)}）`}
                   title={`按涨跌幅排序 · 当前：${sortWatchlistLabel(sortMode)}（点击切换）`}
-                  className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] transition-colors ${
+                  className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] transition-colors ${
                     sortMode === "manual"
                       ? "text-muted-foreground hover:bg-hover hover:text-foreground"
                       : "bg-accent-soft text-accent"
@@ -2814,7 +2814,7 @@ export default function Dashboard() {
 
             {storageMode === "cloud" && cloudWorkspaces.length > 1 && (
               <div className="flex items-center gap-1.5 border-b border-border px-2 py-1">
-                <span className="shrink-0 text-[10px] text-muted-foreground">{t("工作区")}</span>
+                <span className="shrink-0 text-[11.5px] text-muted-foreground">{t("工作区")}</span>
                 <select
                   value={activeWorkspaceId}
                   onChange={(event) => {
@@ -2823,7 +2823,7 @@ export default function Dashboard() {
                     window.location.reload();
                   }}
                   aria-label={t("工作区")}
-                  className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[11px] text-foreground outline-none"
+                  className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1 text-[12.5px] text-foreground outline-none"
                 >
                   <option value="">{t("个人工作区")}</option>
                   {cloudWorkspaces
@@ -2842,7 +2842,7 @@ export default function Dashboard() {
                     ))}
                 </select>
                 {workspaceReadOnly && (
-                  <span className="shrink-0 rounded bg-muted px-1 text-[9.5px] text-muted-foreground">
+                  <span className="shrink-0 rounded bg-muted px-1 text-[11px] text-muted-foreground">
                     {t("只读")}
                   </span>
                 )}
@@ -2872,7 +2872,7 @@ export default function Dashboard() {
                             setRenameListName("");
                           }}
                           aria-label={t("列表名称")}
-                          className="h-6 w-24 rounded-md border border-accent/60 bg-card px-1.5 text-[11px] outline-none"
+                          className="h-6 w-24 rounded-md border border-accent/60 bg-card px-1.5 text-[12.5px] outline-none"
                         />
                       ) : (
                         <button
@@ -2885,14 +2885,14 @@ export default function Dashboard() {
                           disabled={listBusy}
                           aria-pressed={list.id === cloudListId}
                           title={`${list.name} · ${list.itemCount}`}
-                          className={`inline-flex h-6 max-w-[110px] items-center gap-1 rounded-md px-1.5 text-[11px] transition-colors ${
+                          className={`inline-flex h-6 max-w-[110px] items-center gap-1 rounded-md px-1.5 text-[12.5px] transition-colors ${
                             list.id === cloudListId
                               ? "bg-accent-soft text-accent"
                               : "text-muted-foreground hover:bg-hover hover:text-foreground"
                           } ${listBusy ? "opacity-60" : ""}`}
                         >
                           <span className="truncate">{list.name}</span>
-                          <span className="num text-[9.5px] opacity-60">{list.itemCount}</span>
+                          <span className="num text-[11px] opacity-60">{list.itemCount}</span>
                         </button>
                       )}
                     </div>
@@ -2917,7 +2917,7 @@ export default function Dashboard() {
                       }}
                       placeholder={t("新建列表")}
                       aria-label={t("新建列表")}
-                      className="h-6 w-24 shrink-0 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+                      className="h-6 w-24 shrink-0 rounded-md border border-border bg-card px-1.5 text-[12.5px] outline-none focus:border-accent/60"
                     />
                   ) : (
                     !workspaceReadOnly &&
@@ -2994,15 +2994,15 @@ export default function Dashboard() {
             {shareOpen && storageMode === "cloud" && (
               <div className="border-b border-border bg-muted/30 px-2 py-1.5">
                 {shareLoading ? (
-                  <p className="text-[10.5px] text-muted-foreground">{t("创建分享链接")}…</p>
+                  <p className="text-[12px] text-muted-foreground">{t("创建分享链接")}…</p>
                 ) : shareError ? (
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[10.5px] text-negative-text">{shareError}</p>
+                    <p className="text-[12px] text-negative-text">{shareError}</p>
                     <button
                       type="button"
                       onClick={() => setShareOpen(false)}
                       aria-label={t("收起")}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-[13px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                     >
                       ×
                     </button>
@@ -3015,12 +3015,12 @@ export default function Dashboard() {
                         value={shareUrl}
                         aria-label={t("创建分享链接")}
                         onFocus={(event) => event.currentTarget.select()}
-                        className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[10.5px] text-foreground outline-none"
+                        className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[12px] text-foreground outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => void copyShareUrl()}
-                        className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[10.5px] font-medium text-background transition-opacity hover:opacity-90"
+                        className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[12px] font-medium text-background transition-opacity hover:opacity-90"
                       >
                         {shareCopied ? t("已复制") : t("复制链接")}
                       </button>
@@ -3028,24 +3028,24 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => setShareOpen(false)}
                         aria-label={t("收起")}
-                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                        className="grid h-6 w-6 shrink-0 place-items-center rounded text-[13px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                       >
                         ×
                       </button>
                     </div>
-                    <p className="mt-1 text-[9.5px] leading-4 text-muted-foreground">
+                    <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
                       {t("链接 30 天内有效")} · {t("快照内容不会随原列表变化")}
                     </p>
 
                     <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border pt-1.5">
-                      <span className="text-[9.5px] leading-4 text-muted-foreground">
+                      <span className="text-[11px] leading-4 text-muted-foreground">
                         {t("或生成一份市场简报（指数 + 自选概览）")}
                       </span>
                       <button
                         type="button"
                         onClick={() => void createReportShare()}
                         disabled={shareLoading}
-                        className="h-6 shrink-0 rounded-md border border-border px-2 text-[10px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent disabled:opacity-50"
+                        className="h-6 shrink-0 rounded-md border border-border px-2 text-[11.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent disabled:opacity-50"
                       >
                         {t("生成简报")}
                       </button>
@@ -3055,17 +3055,17 @@ export default function Dashboard() {
 
                 <div className="mt-1.5 border-t border-border pt-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-medium text-foreground/80">
+                    <span className="text-[11.5px] font-medium text-foreground/80">
                       {t("我创建的链接")}
                     </span>
                     {shareLinksLoading && (
-                      <span className="text-[9.5px] text-muted-foreground">{t("加载中")}</span>
+                      <span className="text-[11px] text-muted-foreground">{t("加载中")}</span>
                     )}
                   </div>
                   {shareLinksError ? (
-                    <p className="mt-1 text-[9.5px] text-negative-text">{shareLinksError}</p>
+                    <p className="mt-1 text-[11px] text-negative-text">{shareLinksError}</p>
                   ) : shareLinks.length === 0 ? (
-                    <p className="mt-1 text-[9.5px] text-muted-foreground">{t("还没有分享链接")}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">{t("还没有分享链接")}</p>
                   ) : (
                     <div className="mt-1 space-y-1">
                       {shareLinks.map((link) => {
@@ -3075,11 +3075,11 @@ export default function Dashboard() {
                             key={link.id}
                             className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1"
                           >
-                            <span className="min-w-0 flex-1 truncate text-[10.5px] text-foreground/85">
+                            <span className="min-w-0 flex-1 truncate text-[12px] text-foreground/85">
                               {link.title || link.resourceType}
                             </span>
                             <span
-                              className={`shrink-0 text-[9.5px] ${
+                              className={`shrink-0 text-[11px] ${
                                 status === "active" ? "text-positive-text" : "text-muted-foreground"
                               }`}
                             >
@@ -3095,7 +3095,7 @@ export default function Dashboard() {
                                   type="button"
                                   onClick={() => void regenerateShareLink(link)}
                                   disabled={shareBusyId === link.id}
-                                  className="shrink-0 rounded px-1 text-[9.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-50"
+                                  className="shrink-0 rounded px-1 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-50"
                                 >
                                   {t("重新生成")}
                                 </button>
@@ -3103,7 +3103,7 @@ export default function Dashboard() {
                                   type="button"
                                   onClick={() => void revokeShareLink(link.id)}
                                   disabled={shareBusyId === link.id}
-                                  className="shrink-0 rounded px-1 text-[9.5px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
+                                  className="shrink-0 rounded px-1 text-[11px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
                                 >
                                   {t("撤销")}
                                 </button>
@@ -3114,7 +3114,7 @@ export default function Dashboard() {
                       })}
                     </div>
                   )}
-                  <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
+                  <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
                     {t("出于安全，旧链接无法再次显示；重新生成会得到新链接")}
                   </p>
                 </div>
@@ -3155,14 +3155,14 @@ export default function Dashboard() {
                   autoComplete="off"
                   placeholder={t("股票代码，如 AAPL")}
                   aria-label={t("输入股票代码")}
-                  className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[11px] uppercase tracking-wide outline-none placeholder:normal-case placeholder:tracking-normal focus:border-accent/60"
+                  className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[12.5px] uppercase tracking-wide outline-none placeholder:normal-case placeholder:tracking-normal focus:border-accent/60"
                 />
                 <select
                   value={addSymbolGroup ?? ""}
                   onChange={(event) => setAddSymbolGroup(event.target.value || null)}
                   aria-label={t("选择分组")}
                   title={t("加入哪个分组")}
-                  className="h-7 max-w-[104px] shrink-0 rounded-md border border-border bg-card px-1 text-[11px] text-foreground outline-none focus:border-accent/60"
+                  className="h-7 max-w-[104px] shrink-0 rounded-md border border-border bg-card px-1 text-[12.5px] text-foreground outline-none focus:border-accent/60"
                 >
                   <option value="">{t("未分组")}</option>
                   {groups.map((group) => (
@@ -3174,14 +3174,14 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => submitAdd()}
-                  className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[11px] font-medium text-background transition-opacity hover:opacity-90"
+                  className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[12.5px] font-medium text-background transition-opacity hover:opacity-90"
                 >
                   {t("添加")}
                 </button>
                 </div>
 
                 {addSymbolError && (
-                  <p className="px-2 pb-1 text-[10.5px] leading-4 text-negative-text">
+                  <p className="px-2 pb-1 text-[12px] leading-4 text-negative-text">
                     {addSymbolError}
                   </p>
                 )}
@@ -3206,19 +3206,19 @@ export default function Dashboard() {
                               addActiveIndex === index ? "bg-muted" : "hover:bg-hover"
                             }`}
                           >
-                            <span className="w-[50px] shrink-0 truncate text-[11px] font-medium text-foreground">
+                            <span className="w-[50px] shrink-0 truncate text-[12.5px] font-medium text-foreground">
                               {item.symbol}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[10.5px] leading-4 text-foreground/85">
+                              <span className="block truncate text-[12px] leading-4 text-foreground/85">
                                 {item.name}
                               </span>
-                              <span className="block truncate text-[9px] leading-3 text-muted-foreground">
+                              <span className="block truncate text-[11px] leading-4 text-muted-foreground">
                                 {item.exchange} · {item.type}
                               </span>
                             </span>
                             <span
-                              className={`max-w-[92px] shrink-0 truncate rounded border px-1 text-[9px] leading-4 ${
+                              className={`max-w-[92px] shrink-0 truncate rounded border px-1 text-[11px] leading-4 ${
                                 inList
                                   ? "border-positive/40 bg-positive-soft text-positive-text"
                                   : "border-border text-muted-foreground"
@@ -3231,9 +3231,9 @@ export default function Dashboard() {
                         );
                       })
                     ) : addSearchLoading ? (
-                      <p className="px-2 py-1.5 text-[10.5px] text-muted-foreground">{t("搜索中")}…</p>
+                      <p className="px-2 py-1.5 text-[12px] text-muted-foreground">{t("搜索中")}…</p>
                     ) : (
-                      <p className="px-2 py-1.5 text-[10.5px] leading-4 text-muted-foreground">
+                      <p className="px-2 py-1.5 text-[12px] leading-4 text-muted-foreground">
                         {addSearchError ?? "没有搜到匹配的公司，可检查代码拼写后按回车直接添加"}
                       </p>
                     )}
@@ -3261,7 +3261,7 @@ export default function Dashboard() {
                   }}
                   placeholder={t("分组名称，如 科技 / 指数")}
                   aria-label={t("新分组名称")}
-                  className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+                  className="h-6 min-w-0 flex-1 rounded-md border border-border bg-card px-1.5 text-[12.5px] outline-none focus:border-accent/60"
                 />
                 <button
                   type="button"
@@ -3269,7 +3269,7 @@ export default function Dashboard() {
                     const message = createGroupAndAssign(newGroupName);
                     if (message) notify(t("分组"), message);
                   }}
-                  className="h-6 shrink-0 rounded-md bg-foreground px-2 text-[10.5px] font-medium text-background"
+                  className="h-6 shrink-0 rounded-md bg-foreground px-2 text-[12px] font-medium text-background"
                 >
                   {t("创建")}
                 </button>
@@ -3324,10 +3324,10 @@ export default function Dashboard() {
                               strokeLinejoin="round"
                             />
                           </svg>
-                          <span className="truncate text-[10.5px] font-medium text-foreground/80">
+                          <span className="truncate text-[12px] font-medium text-foreground/80">
                             {section.name}
                           </span>
-                          <span className="num shrink-0 rounded-full bg-muted px-1 text-[9px] leading-4 text-muted-foreground">
+                          <span className="num shrink-0 rounded-full bg-muted px-1 text-[11px] leading-4 text-muted-foreground">
                             {section.symbols.length}
                           </span>
                         </button>
@@ -3353,7 +3353,7 @@ export default function Dashboard() {
                               disabled={Boolean(drag?.symbol)}
                               aria-label={`${section.name} 分组操作`}
                               title={t("分组操作")}
-                              className="flex h-5 w-5 items-center justify-center rounded text-[12px] leading-none text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
+                              className="flex h-5 w-5 items-center justify-center rounded text-[13px] leading-none text-muted-foreground transition-colors hover:bg-hover hover:text-foreground disabled:opacity-40"
                             >
                               ⋯
                             </button>
@@ -3399,21 +3399,21 @@ export default function Dashboard() {
                                       if (event.key === "Escape") setRenamingGroup(null);
                                     }}
                                     onBlur={() => setRenamingGroup(null)}
-                                    className="h-6 w-full rounded-md border border-border bg-card px-1.5 text-[11px] outline-none focus:border-accent/60"
+                                    className="h-6 w-full rounded-md border border-border bg-card px-1.5 text-[12.5px] outline-none focus:border-accent/60"
                                   />
                                 ) : (
                                   <>
                                     <button
                                       type="button"
                                       onClick={() => setRenamingGroup(section.id)}
-                                      className="flex w-full items-center rounded-md px-1.5 py-1 text-left text-[11px] text-foreground/85 transition-colors hover:bg-hover"
+                                      className="flex w-full items-center rounded-md px-1.5 py-1 text-left text-[12.5px] text-foreground/85 transition-colors hover:bg-hover"
                                     >
                                       {t("重命名")}
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => deleteGroup(section.id)}
-                                      className="flex w-full items-center rounded-md px-1.5 py-1 text-left text-[11px] text-negative-text transition-colors hover:bg-negative-soft"
+                                      className="flex w-full items-center rounded-md px-1.5 py-1 text-left text-[12.5px] text-negative-text transition-colors hover:bg-negative-soft"
                                     >
                                       {t("删除分组")}
                                     </button>
@@ -3492,7 +3492,7 @@ export default function Dashboard() {
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-[13px] font-medium leading-4">{symbol}</span>
+                                  <span className="text-[14px] font-medium leading-4">{symbol}</span>
                                   {item?.session && isExtendedSession(item.session) && (
                                     <SessionBadge session={item.session} size="xs" />
                                   )}
@@ -3515,7 +3515,7 @@ export default function Dashboard() {
                                     className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground"
                                   >
                                     {groupName ? (
-                                      <span className="block max-w-[56px] truncate rounded-sm bg-muted px-1 text-[9px] leading-4 transition-colors hover:bg-accent-soft hover:text-accent">
+                                      <span className="block max-w-[56px] truncate rounded-sm bg-muted px-1 text-[11px] leading-4 transition-colors hover:bg-accent-soft hover:text-accent">
                                         {groupName}
                                       </span>
                                     ) : (
@@ -3544,7 +3544,7 @@ export default function Dashboard() {
                                     />
                                   )}
                                 </div>
-                                <p className="mt-0.5 truncate text-[11px] leading-4 text-muted-foreground">
+                                <p className="mt-0.5 truncate text-[12.5px] leading-4 text-muted-foreground">
                                   {item?.name ?? (quotesLoading ? t("加载中") : t("暂无数据"))}
                                 </p>
                               </div>
@@ -3556,11 +3556,11 @@ export default function Dashboard() {
                               />
 
                               <div className="w-[68px] shrink-0 text-right">
-                                <p className="num text-[12.5px] leading-4">
+                                <p className="num text-[13.5px] leading-4">
                                   {item ? formatPrice(item.price, item.currency) : "--"}
                                 </p>
                                 <p
-                                  className={`num mt-0.5 text-[11px] leading-4 ${
+                                  className={`num mt-0.5 text-[12.5px] leading-4 ${
                                     up ? "text-positive-text" : "text-negative-text"
                                   }`}
                                 >
@@ -3586,7 +3586,7 @@ export default function Dashboard() {
                                 type="button"
                                 onPointerDown={(event) => event.stopPropagation()}
                                 onClick={() => removeSymbol(symbol)}
-                                className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-[10px] leading-none text-muted-foreground shadow-sm transition-colors hover:border-negative/40 hover:text-negative-text group-hover:flex"
+                                className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full border border-border bg-card text-[11.5px] leading-none text-muted-foreground shadow-sm transition-colors hover:border-negative/40 hover:text-negative-text group-hover:flex"
                                 title={`从自选股移除 ${symbol}`}
                                 aria-label={`移除 ${symbol}`}
                               >
@@ -3603,7 +3603,7 @@ export default function Dashboard() {
 
             {hasGroups && <GroupSummary sections={watchlistSections} quotes={quotes} />}
 
-            <div className="mt-auto hidden items-center justify-between border-t border-border px-4 py-2 text-[10.5px] text-muted-foreground lg:flex">
+            <div className="mt-auto hidden items-center justify-between border-t border-border px-4 py-2 text-[12px] text-muted-foreground lg:flex">
               <span className="truncate">
                 {sortMode === "manual" ? "Yahoo / Nasdaq" : t(`按${sortWatchlistLabel(sortMode)}`)}
               </span>
@@ -3613,12 +3613,12 @@ export default function Dashboard() {
 
           <section className="min-w-0 space-y-4">
             {quotesError && (
-              <div className="flex items-center gap-3 rounded-xl border border-negative/25 bg-negative-soft px-3 py-2 text-[12px] text-negative-text">
+              <div className="flex items-center gap-3 rounded-xl border border-negative/25 bg-negative-soft px-3 py-2 text-[13px] text-negative-text">
                 <span className="flex-1">{t("行情加载失败")}：{quotesError}</span>
                 <button
                   type="button"
                   onClick={() => void loadQuotes()}
-                  className="rounded-md border border-negative/30 px-2 py-1 text-[11px] transition-colors hover:bg-negative/10"
+                  className="rounded-md border border-negative/30 px-2 py-1 text-[12.5px] transition-colors hover:bg-negative/10"
                 >
                   {t("重试")}
                 </button>
@@ -3633,13 +3633,13 @@ export default function Dashboard() {
             >
               {focusMode && (
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-medium">
+                  <span className="text-[14px] font-medium">
                     {selected} · {t(RANGE_CONFIG[range].label)}
                   </span>
                   <button
                     type="button"
                     onClick={() => setFocusMode(false)}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-border bg-card px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                   >
                     {t("退出专注")}
                   </button>
@@ -3650,11 +3650,11 @@ export default function Dashboard() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[19px] font-medium leading-6 tracking-tight">
+                      <h2 className="text-[20px] font-medium leading-6 tracking-tight">
                         {selected}
                       </h2>
                       {quote?.exchange && (
-                        <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground">
+                        <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[11.5px] leading-4 text-muted-foreground">
                           {quote.exchange}
                         </span>
                       )}
@@ -3667,7 +3667,7 @@ export default function Dashboard() {
                       />
                       {quote?.estimated && (
                         <span
-                          className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] leading-4 text-amber-600 dark:text-amber-400"
+                          className="rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[11.5px] leading-4 text-amber-600 dark:text-amber-400"
                           title={t("Yahoo / Nasdaq 暂不可用，此报价由 AI 估算，仅供参考")}
                         >
                           {t("AI 估算")}
@@ -3678,7 +3678,7 @@ export default function Dashboard() {
                         onClick={() =>
                           inWatchlist ? removeSymbol(selected) : addSymbol(selected)
                         }
-                        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] leading-4 transition-colors ${
+                        className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] leading-4 transition-colors ${
                           inWatchlist
                             ? "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
                             : "border-accent/30 bg-accent-soft text-accent hover:border-accent/50"
@@ -3702,7 +3702,7 @@ export default function Dashboard() {
                         {inWatchlist ? t("已自选") : t("加自选")}
                       </button>
                     </div>
-                    <p className="mt-1 max-w-[320px] truncate text-[12px] text-muted-foreground sm:max-w-md">
+                    <p className="mt-1 max-w-[320px] truncate text-[13px] text-muted-foreground sm:max-w-md">
                       {quote?.name ?? "—"}
                     </p>
                   </div>
@@ -3712,7 +3712,7 @@ export default function Dashboard() {
                       {quote ? formatPrice(quote.price, quote.currency) : "--"}
                     </div>
                     <div
-                      className={`num mt-2 inline-flex items-center gap-1 text-[13px] ${
+                      className={`num mt-2 inline-flex items-center gap-1 text-[14px] ${
                         positive ? "text-positive-text" : "text-negative-text"
                       }`}
                     >
@@ -3729,7 +3729,7 @@ export default function Dashboard() {
                       {formatPrice(quote?.change, quote?.currency)}
                       <span className="opacity-75">（{formatPercent(quote?.changePercent)}）</span>
                     </div>
-                    <p className="mt-1.5 text-[10.5px] text-muted-foreground">
+                    <p className="mt-1.5 text-[12px] text-muted-foreground">
                       美东{" "}
                       {quote?.marketTime
                         ? formatTimeInZone(quote.marketTime, "America/New_York", {
@@ -3753,7 +3753,7 @@ export default function Dashboard() {
                         type="button"
                         onClick={() => setRange(key)}
                         aria-pressed={range === key}
-                        className={`h-7 rounded-md px-2.5 text-[12px] transition-colors ${
+                        className={`h-7 rounded-md px-2.5 text-[13px] transition-colors ${
                           range === key
                             ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                             : "text-muted-foreground hover:text-foreground"
@@ -3776,7 +3776,7 @@ export default function Dashboard() {
                           onClick={() => setChartMode(option.key)}
                           aria-pressed={chartMode === option.key}
                           title={t(option.title)}
-                          className={`h-6 rounded-md px-1.5 text-[11px] transition-colors ${
+                          className={`h-6 rounded-md px-1.5 text-[12.5px] transition-colors ${
                             chartMode === option.key
                               ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                               : "text-muted-foreground hover:text-foreground"
@@ -3803,7 +3803,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => chartZoomRef.current?.zoomOut()}
-                        className="flex h-6 w-6 items-center justify-center rounded-md text-[13px] leading-none text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-[14px] leading-none text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
                         aria-label={t("缩小")}
                         title={t("缩小")}
                         disabled={!chart}
@@ -3813,7 +3813,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => chartZoomRef.current?.zoomIn()}
-                        className="flex h-6 w-6 items-center justify-center rounded-md text-[13px] leading-none text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-[14px] leading-none text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
                         aria-label={t("放大")}
                         title={t("放大")}
                         disabled={!chart}
@@ -3858,7 +3858,7 @@ export default function Dashboard() {
                 </div>
 
                 {indicatorWarning && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.07] px-2.5 py-1.5 text-[10.5px] leading-4 text-amber-700 dark:text-amber-300">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.07] px-2.5 py-1.5 text-[12px] leading-4 text-amber-700 dark:text-amber-300">
                     <span className="flex-1">
                       {t(`当前周期仅 ${indicatorWarning.available} 个数据点，${indicatorWarning.label}数据点才能完整计算。`)}
                     </span>
@@ -3866,7 +3866,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => setRange(indicatorWarning.suggest as RangeKey)}
-                        className="rounded border border-amber-500/30 px-1.5 py-0.5 text-[10px] transition-colors hover:bg-amber-500/10"
+                        className="rounded border border-amber-500/30 px-1.5 py-0.5 text-[11.5px] transition-colors hover:bg-amber-500/10"
                       >
                         {t("切换到")} {t(RANGE_CONFIG[indicatorWarning.suggest].label)}
                       </button>
@@ -3874,18 +3874,18 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                <p className="mt-2 text-[10px] leading-4 text-muted-foreground md:hidden">
+                <p className="mt-2 text-[11.5px] leading-4 text-muted-foreground md:hidden">
                   {t("手势：双指捏合缩放/左右平移 · 单指长按后左右滑查看单根 K 线 · 双击复位")}
                 </p>
 
                 <div className="mt-3">
                   {chartError ? (
                     <div className="flex h-[260px] flex-col items-center justify-center gap-2.5 sm:h-[340px] lg:h-[440px] 2xl:h-[480px]">
-                      <p className="max-w-md px-4 text-center text-[12px] leading-5 text-muted-foreground">
+                      <p className="max-w-md px-4 text-center text-[13px] leading-5 text-muted-foreground">
                         {chartError}
                       </p>
                       {selectedIsCrossAsset && (
-                        <p className="max-w-md px-4 text-center text-[10.5px] leading-4 text-muted-foreground/80">
+                        <p className="max-w-md px-4 text-center text-[12px] leading-4 text-muted-foreground/80">
                           {t("跨资产（指数 / 期货 / 加密）的走势仅 Yahoo Finance 提供，遇到限流稍后重试即可")}
                         </p>
                       )}
@@ -3893,7 +3893,7 @@ export default function Dashboard() {
                         <button
                           type="button"
                           onClick={() => void loadChart(selected, range, interval)}
-                          className="h-8 rounded-lg bg-foreground px-3 text-[12px] font-medium text-background transition-opacity hover:opacity-90"
+                          className="h-8 rounded-lg bg-foreground px-3 text-[13px] font-medium text-background transition-opacity hover:opacity-90"
                         >
                           {t("重新加载")}
                         </button>
@@ -3901,7 +3901,7 @@ export default function Dashboard() {
                           <button
                             type="button"
                             onClick={() => setRange("1M")}
-                            className="h-8 rounded-lg border border-border px-3 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                            className="h-8 rounded-lg border border-border px-3 text-[13px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                           >
                             {t("切换到 1 个月")}
                           </button>
@@ -3937,9 +3937,9 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-4">
                 {stats.map((stat) => (
                   <div key={stat.label} className="bg-card px-4 py-3">
-                    <p className="text-[10.5px] text-muted-foreground">{t(stat.label)}</p>
+                    <p className="text-[12px] text-muted-foreground">{t(stat.label)}</p>
                     <p
-                      className={`num mt-1 truncate text-[12.5px] ${
+                      className={`num mt-1 truncate text-[13.5px] ${
                         stat.tone === "up"
                           ? "text-positive-text"
                           : stat.tone === "down"
@@ -4008,7 +4008,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => void loadMarkets()}
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-left text-[10.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-left text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               >
                 市场面板加载失败：{marketsError}（点击重试）
               </button>

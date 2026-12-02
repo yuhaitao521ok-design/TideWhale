@@ -27,7 +27,7 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
 
   if (points.length < 2) {
     return (
-      <p className="px-4 py-6 text-[11.5px] text-muted-foreground">
+      <p className="px-4 py-6 text-[13px] text-muted-foreground">
         {rows.length === 0 ? t("暂无数据") : t("样本不足，至少 2 只标的才有象限图")}
       </p>
     );
@@ -156,7 +156,7 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
           {t("年化收益 →")}
         </text>
       </svg>
-      <p className="mt-1 text-[10px] text-muted-foreground">
+      <p className="mt-1 text-[11.5px] text-muted-foreground">
         {t("左上=高收益低波动（最优），右下=高波动低收益；虚线为池内中位数，绿点夏普为正。")}
       </p>
     </div>

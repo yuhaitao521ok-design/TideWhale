@@ -80,16 +80,16 @@ export default function FundamentalsCard({
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <h3 className="text-[13px] font-medium">{t("基本面")}</h3>
-          <span className="text-[11px] text-muted-foreground">{symbol}</span>
+          <h3 className="text-[14px] font-medium">{t("基本面")}</h3>
+          <span className="text-[12.5px] text-muted-foreground">{symbol}</span>
           {data && (
-            <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground">
+            <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[11.5px] leading-4 text-muted-foreground">
               {SOURCE_LABEL[data.source]}
             </span>
           )}
-          {loading && <span className="text-[10.5px] text-muted-foreground">{t("加载中")}…</span>}
+          {loading && <span className="text-[12px] text-muted-foreground">{t("加载中")}…</span>}
         </div>
-        <div className="flex items-center gap-2 text-[10.5px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
           {data?.sector && (
             <span className="truncate" title={data.industry ?? undefined}>
               {data.sector}
@@ -109,7 +109,7 @@ export default function FundamentalsCard({
       </div>
 
       {error ? (
-        <p className="px-4 py-3 text-[11px] leading-4 text-muted-foreground">
+        <p className="px-4 py-3 text-[12.5px] leading-4 text-muted-foreground">
           基本面加载失败：{error}
         </p>
       ) : (
@@ -117,15 +117,15 @@ export default function FundamentalsCard({
           <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
             {metrics.map((metric) => (
               <div key={t(metric.label)} className="bg-card px-4 py-2.5" title={metric.title}>
-                <p className="text-[10.5px] text-muted-foreground">{t(metric.label)}</p>
-                <p className="num mt-0.5 truncate text-[12.5px] text-foreground">{metric.value}</p>
+                <p className="text-[12px] text-muted-foreground">{t(metric.label)}</p>
+                <p className="num mt-0.5 truncate text-[13.5px] text-foreground">{metric.value}</p>
               </div>
             ))}
           </div>
 
           {hasRange && (
             <div className="border-t border-border px-4 py-2.5">
-              <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+              <div className="flex items-center justify-between text-[12px] text-muted-foreground">
                 <span className="num">{t("52 周低")} {formatPrice(low, currency)}</span>
                 {position !== null && (
                   <span className="num">

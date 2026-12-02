@@ -74,7 +74,7 @@ function SlotRow({
 
   return (
     <div className="flex items-start gap-2">
-      <span className="mt-1 w-8 shrink-0 text-[10px] leading-none text-muted-foreground">{label}</span>
+      <span className="mt-1 w-8 shrink-0 text-[11.5px] leading-none text-muted-foreground">{label}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
         {colors.map((color) => {
           const active = current === color.hex;
@@ -96,7 +96,7 @@ function SlotRow({
         {/* 取色器：任意颜色 */}
         <label
           title={t("自定义颜色")}
-          className="relative flex h-5 w-5 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed border-border text-[9px] leading-none text-muted-foreground hover:border-foreground/50 hover:text-foreground"
+          className="relative flex h-5 w-5 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-dashed border-border text-[11px] leading-none text-muted-foreground hover:border-foreground/50 hover:text-foreground"
         >
           <span aria-hidden>+</span>
           <input
@@ -201,7 +201,7 @@ export default function AdminAppearance({
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-haspopup="dialog"
-          className={`flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[11.5px] transition-colors ${
+          className={`flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[13px] transition-colors ${
             open
               ? "border-accent/60 text-foreground"
               : "border-border text-muted-foreground hover:border-accent/40 hover:text-foreground"
@@ -220,7 +220,7 @@ export default function AdminAppearance({
           className="absolute right-0 top-full z-50 mt-2 w-[340px] rounded-xl border border-border bg-popover p-3 shadow-[var(--shadow-pop)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+            <p className="text-[11.5px] uppercase tracking-[0.08em] text-muted-foreground">
               {t("配色方案")}
             </p>
             <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
@@ -232,7 +232,7 @@ export default function AdminAppearance({
                     type="button"
                     onClick={() => setScope(key)}
                     aria-pressed={selected}
-                    className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] transition-colors ${
+                    className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[12px] transition-colors ${
                       selected
                         ? "bg-accent text-accent-foreground"
                         : "text-muted-foreground hover:text-foreground"
@@ -250,7 +250,7 @@ export default function AdminAppearance({
               })}
             </div>
           </div>
-          <p className="mt-1 text-[10px] leading-4 text-muted-foreground">{scopeHint}</p>
+          <p className="mt-1 text-[11.5px] leading-4 text-muted-foreground">{scopeHint}</p>
           <div className="mt-1.5 grid grid-cols-2 gap-1">
             {ADMIN_PRESETS.map((preset) => {
               const selected = presetActive(preset);
@@ -260,7 +260,7 @@ export default function AdminAppearance({
                   type="button"
                   onClick={() => commit({ page: preset.page, card: preset.card, accent: preset.accent })}
                   aria-pressed={selected}
-                  className={`flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-left text-[11px] transition-colors ${
+                  className={`flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-left text-[12.5px] transition-colors ${
                     selected
                       ? "border-accent text-foreground"
                       : "border-border text-muted-foreground hover:border-accent/40 hover:text-foreground"
@@ -288,7 +288,7 @@ export default function AdminAppearance({
             <button
               type="button"
               onClick={() => commit(randomPalette())}
-              className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-accent px-2 text-[11.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
+              className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-accent px-2 text-[13px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <rect x="3.5" y="3.5" width="17" height="17" rx="4" stroke="currentColor" strokeWidth="1.8" />
@@ -302,16 +302,16 @@ export default function AdminAppearance({
               type="button"
               onClick={() => commit(null)}
               disabled={ownPalette === null}
-              className="h-7 rounded-md border border-border px-2 text-[11.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground disabled:opacity-40"
+              className="h-7 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-foreground disabled:opacity-40"
             >
               {t("跟随站点")}
             </button>
           </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-[11.5px] leading-relaxed text-muted-foreground">
             {t("文字与分隔线会按对比度自动适配，任意配色都能看清。")}
           </p>
           {syncLabel && (
-            <p className="mt-0.5 flex items-center gap-1 text-[10px] leading-relaxed text-muted-foreground">
+            <p className="mt-0.5 flex items-center gap-1 text-[11.5px] leading-relaxed text-muted-foreground">
               <span
                 aria-hidden
                 className={`h-1.5 w-1.5 rounded-full ${

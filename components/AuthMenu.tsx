@@ -69,7 +69,7 @@ export default function AuthMenu() {
     return (
       <Link
         href="/login"
-        className="flex h-8 items-center rounded-lg px-2 text-[12px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+        className="flex h-8 items-center rounded-lg px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
       >
         {t("登录")}
       </Link>
@@ -99,7 +99,7 @@ export default function AuthMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         title={user.email}
-        className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-accent-soft text-[11px] font-semibold text-accent transition-colors hover:border-accent"
+        className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-accent-soft text-[12.5px] font-semibold text-accent transition-colors hover:border-accent"
       >
         {initial}
       </button>
@@ -110,8 +110,8 @@ export default function AuthMenu() {
           className="absolute right-0 top-full z-50 mt-1.5 w-[220px] rounded-xl border border-border bg-popover p-1 shadow-[var(--shadow-pop)] rise"
         >
           <div className="px-2.5 py-2">
-            <p className="truncate text-[12px] font-medium text-foreground">{user.displayName}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{user.email}</p>
+            <p className="truncate text-[13px] font-medium text-foreground">{user.displayName}</p>
+            <p className="truncate text-[12.5px] text-muted-foreground">{user.email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
           {canViewConsole && (
@@ -119,7 +119,7 @@ export default function AuthMenu() {
               href="/admin"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center rounded-lg bg-accent-soft px-2.5 py-1.5 text-left text-[12px] font-medium text-accent transition-colors hover:bg-hover"
+              className="flex w-full items-center rounded-lg bg-accent-soft px-2.5 py-1.5 text-left text-[13px] font-medium text-accent transition-colors hover:bg-hover"
             >
               {t("后台管理")}
             </Link>
@@ -128,7 +128,7 @@ export default function AuthMenu() {
             href="/team"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[12px] text-foreground/85 transition-colors hover:bg-hover hover:text-foreground"
+            className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[13px] text-foreground/85 transition-colors hover:bg-hover hover:text-foreground"
           >
             {t("团队")}
           </Link>
@@ -136,7 +136,7 @@ export default function AuthMenu() {
             type="button"
             role="menuitem"
             onClick={signOut}
-            className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[12px] text-foreground/85 transition-colors hover:bg-hover hover:text-foreground"
+            className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-left text-[13px] text-foreground/85 transition-colors hover:bg-hover hover:text-foreground"
           >
             {t("退出登录")}
           </button>

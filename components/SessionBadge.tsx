@@ -76,7 +76,7 @@ export default function SessionBadge({
     <span
       title={title}
       className={`inline-flex items-center gap-1 rounded-md border px-1.5 leading-4 ${
-        size === "xs" ? "text-[9.5px]" : "text-[10px]"
+        size === "xs" ? "text-[11px]" : "text-[11.5px]"
       } ${tone.wrap} ${className}`}
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone.dot}`} />

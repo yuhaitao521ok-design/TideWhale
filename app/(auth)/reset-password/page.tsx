@@ -53,7 +53,7 @@ export default function ResetPasswordPage() {
       <AuthCard>
         <form onSubmit={onSubmit} className="space-y-4">
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("新密码")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("新密码")}</span>
             <input
               type="password"
               name="password"
@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("确认密码")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("确认密码")}</span>
             <input
               type="password"
               name="confirm"
@@ -90,7 +90,7 @@ export default function ResetPasswordPage() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-[12px] text-muted-foreground">
+        <p className="mt-4 text-center text-[13px] text-muted-foreground">
           <Link href="/login" className="font-medium text-accent hover:underline">
             {t("去登录")}
           </Link>

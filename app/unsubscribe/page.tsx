@@ -44,8 +44,8 @@ export default function UnsubscribePage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:py-16">
       <AuthCard>
-        <h1 className="text-[18px] font-semibold text-foreground">{t("退订邮件提醒")}</h1>
-        <p className="mt-2 text-[12.5px] leading-6 text-muted-foreground">
+        <h1 className="text-[19px] font-semibold text-foreground">{t("退订邮件提醒")}</h1>
+        <p className="mt-2 text-[13.5px] leading-6 text-muted-foreground">
           {t("确认后，你将不再收到价格提醒邮件；站内提醒与页面通知不受影响。")}
         </p>
 
@@ -71,7 +71,7 @@ export default function UnsubscribePage() {
 
           <Link
             href="/"
-            className="block text-center text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+            className="block text-center text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {t("返回首页")}
           </Link>

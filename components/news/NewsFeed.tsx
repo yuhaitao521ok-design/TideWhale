@@ -86,10 +86,10 @@ export default function NewsFeed({ items, hues, onPickTicker }: NewsFeedProps) {
     <div className="space-y-4">
       {groups.map((group) => (
         <section key={group.key} aria-label={group.label}>
-          <h2 className="mb-1.5 flex items-center gap-2 text-[11.5px] font-medium text-muted-foreground">
+          <h2 className="mb-1.5 flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
             <span>{group.label}</span>
             <span className="h-px flex-1 bg-border" aria-hidden="true" />
-            <span className="font-mono text-[10px]">{group.items.length}</span>
+            <span className="font-mono text-[11.5px]">{group.items.length}</span>
           </h2>
           <div className="space-y-2">
             {group.items.map((item) => (
@@ -128,7 +128,7 @@ function NewsCard({
         className="absolute inset-y-0 left-0 w-[2.5px] opacity-70"
         style={{ background: `hsl(${hue} 65% 52%)` }}
       />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
         <span
           className="news-source-chip rounded-md px-1.5 py-[1px] font-medium"
           style={{ "--news-hue": hue } as React.CSSProperties}
@@ -154,7 +154,7 @@ function NewsCard({
         )}
       </div>
 
-      <h3 className="mt-1.5 text-[14.5px] font-medium leading-[1.45] tracking-[-0.01em]">
+      <h3 className="mt-1.5 text-[15.5px] font-medium leading-[1.45] tracking-[-0.01em]">
         <a
           href={item.url}
           target="_blank"
@@ -171,7 +171,7 @@ function NewsCard({
           {filing.items.slice(0, 4).map((code) => (
             <span
               key={code}
-              className="rounded border border-border bg-muted/60 px-1.5 py-[1px] text-[10.5px] text-muted-foreground"
+              className="rounded border border-border bg-muted/60 px-1.5 py-[1px] text-[12px] text-muted-foreground"
             >
               {t(EIGHT_K_ITEMS[code] ?? `Item ${code}`)}
             </span>
@@ -179,7 +179,7 @@ function NewsCard({
         </div>
       ) : (
         item.summary && (
-          <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-muted-foreground">
+          <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-muted-foreground">
             {item.summary}
           </p>
         )
@@ -191,7 +191,7 @@ function NewsCard({
             key={ticker}
             type="button"
             onClick={() => onPickTicker(ticker)}
-            className="rounded-md border border-border px-1.5 py-[1px] font-mono text-[10.5px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent"
+            className="rounded-md border border-border px-1.5 py-[1px] font-mono text-[12px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent"
             title={t("查看该标的行情")}
           >
             {ticker}
@@ -201,7 +201,7 @@ function NewsCard({
           href={item.url}
           target="_blank"
           rel="noreferrer noopener"
-          className="ml-auto inline-flex items-center gap-0.5 text-[10.5px] text-muted-foreground transition-colors hover:text-accent"
+          className="ml-auto inline-flex items-center gap-0.5 text-[12px] text-muted-foreground transition-colors hover:text-accent"
         >
           {t("原文")}
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">

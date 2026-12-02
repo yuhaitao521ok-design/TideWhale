@@ -629,7 +629,7 @@ export default function ResearchDashboard() {
                 type="button"
                 onClick={() => setRange(item)}
                 aria-pressed={range === item}
-                className={`h-7 rounded-md px-2 text-[11.5px] transition-colors ${
+                className={`h-7 rounded-md px-2 text-[13px] transition-colors ${
                   range === item
                     ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                     : "text-muted-foreground hover:text-foreground"
@@ -642,7 +642,7 @@ export default function ResearchDashboard() {
           <button
             type="button"
             onClick={() => setReloadKey((prev) => prev + 1)}
-            className="h-7 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="h-7 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             {t("刷新")}
           </button>
@@ -650,7 +650,7 @@ export default function ResearchDashboard() {
       }
     >
       {error ? (
-        <p className="rounded-xl border border-border bg-card px-4 py-6 text-[12px] text-negative-text">
+        <p className="rounded-xl border border-border bg-card px-4 py-6 text-[13px] text-negative-text">
           {error}
         </p>
       ) : (
@@ -658,12 +658,12 @@ export default function ResearchDashboard() {
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div>
-                <h2 className="text-[13px] font-medium">{t("标的池")}</h2>
-                <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("标的池")}</h2>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
                   {t("想研究谁就加谁：搜索或直接输入代码，最多 100 只，全部本地计算")}
                 </p>
               </div>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11.5px] text-muted-foreground">
                 {rows.length}/{symbols.length} {t("已加载")}
                 {loadingCount > 0 && ` · ${t("加载中")} ${loadingCount}`}
                 {" · "}
@@ -683,7 +683,7 @@ export default function ResearchDashboard() {
                 pending={pending}
               />
               {cloudError ? (
-                <p className="mt-2 text-[11px] text-negative-text">{cloudError}</p>
+                <p className="mt-2 text-[12.5px] text-negative-text">{cloudError}</p>
               ) : null}
             </div>
           </section>
@@ -691,20 +691,20 @@ export default function ResearchDashboard() {
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div>
-                <h2 className="text-[13px] font-medium">{t("因子表")}</h2>
-                <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("因子表")}</h2>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
                   {t("点表头排序、点 i 看因子解释、点行切换下方的单只分析")}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11.5px] text-muted-foreground">
                   {rows.length} {t("只")} · {rangeLabel}
                   {loadingCount > 0 && ` · ${t("加载中")}`}
                 </span>
                 <button
                   type="button"
                   onClick={() => setGuideOpen((prev) => !prev)}
-                  className="h-7 rounded-md border border-border px-2 text-[10.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                  className="h-7 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                 >
                   {guideOpen ? t("收起因子说明") : t("因子说明")}
                 </button>
@@ -733,8 +733,8 @@ export default function ResearchDashboard() {
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 className="text-[13px] font-medium">{t("动量热力图")}</h2>
-                <span className="text-[10px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("动量热力图")}</h2>
+                <span className="text-[11.5px] text-muted-foreground">
                   {t("颜色深浅代表动量强弱，绿强红弱")}
                 </span>
               </div>
@@ -760,8 +760,8 @@ export default function ResearchDashboard() {
 
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 className="text-[13px] font-medium">{t("趋势结构")}</h2>
-                <span className="text-[10px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("趋势结构")}</h2>
+                <span className="text-[11.5px] text-muted-foreground">
                   {t("共振分 = 价格与均线、短长动量的方向一致性")}
                 </span>
               </div>
@@ -791,8 +791,8 @@ export default function ResearchDashboard() {
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 className="text-[13px] font-medium">{t("收益-风险象限")}</h2>
-                <span className="text-[10px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("收益-风险象限")}</h2>
+                <span className="text-[11.5px] text-muted-foreground">
                   {t("横轴年化波动，纵轴年化收益")}
                 </span>
               </div>
@@ -805,8 +805,8 @@ export default function ResearchDashboard() {
 
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 className="text-[13px] font-medium">{t("等权组合 vs 基准")}</h2>
-                <span className="text-[10px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("等权组合 vs 基准")}</h2>
+                <span className="text-[11.5px] text-muted-foreground">
                   {t("标的池等权持有，对比 SPY")}
                 </span>
               </div>
@@ -817,46 +817,46 @@ export default function ResearchDashboard() {
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
               <div>
-                <h2 className="text-[13px] font-medium">
+                <h2 className="text-[14px] font-medium">
                   {t("单只细节")}
                   {focusRow && (
-                    <span className="ml-1.5 text-[11px] text-muted-foreground">{focusRow.symbol}</span>
+                    <span className="ml-1.5 text-[12.5px] text-muted-foreground">{focusRow.symbol}</span>
                   )}
                 </h2>
-                <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
                   {t("点因子表、趋势结构或象限图里的任意标的即可切换")}
                 </p>
               </div>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11.5px] text-muted-foreground">
                 {t("全部指标都在同一区间内计算")} · {rangeLabel}
               </span>
             </div>
 
             {!focusRow ? (
-              <p className="px-4 py-6 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>
+              <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
             ) : (
               <div className="grid divide-y divide-border xl:grid-cols-2 xl:divide-x xl:divide-y-0">
                 <div className="p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <p className="text-[11.5px] font-medium text-foreground">{t("风险统计")}</p>
+                    <p className="text-[13px] font-medium text-foreground">{t("风险统计")}</p>
                     <button
                       type="button"
                       onClick={() => explain("sharpe")}
-                      className="text-[10px] text-muted-foreground transition-colors hover:text-accent"
+                      className="text-[11.5px] text-muted-foreground transition-colors hover:text-accent"
                     >
                       {t("这些指标怎么读")}
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-5 gap-y-1 text-[11.5px] sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-x-5 gap-y-1 text-[13px] sm:grid-cols-3">
                     {detailMetrics.map((item) => (
                       <div key={item.label} className="flex items-baseline justify-between gap-2">
-                        <span className="text-[10.5px] text-muted-foreground">{item.label}</span>
+                        <span className="text-[12px] text-muted-foreground">{item.label}</span>
                         <span className="num text-foreground/85">{item.value}</span>
                       </div>
                     ))}
                   </div>
 
-                  <p className="mb-1 mt-3 text-[10.5px] text-muted-foreground">
+                  <p className="mb-1 mt-3 text-[12px] text-muted-foreground">
                     {t("日收益分布")}
                   </p>
                   <div className="flex h-16 items-end gap-1">
@@ -872,7 +872,7 @@ export default function ResearchDashboard() {
                 </div>
 
                 <div className="min-w-0">
-                  <p className="px-4 pt-3 text-[11.5px] font-medium text-foreground">
+                  <p className="px-4 pt-3 text-[13px] font-medium text-foreground">
                     {t("月度收益")}
                   </p>
                   <MonthlyReturnGrid symbol={focusRow.symbol} months={monthly} />
@@ -884,8 +884,8 @@ export default function ResearchDashboard() {
           <div className="grid gap-4 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 className="text-[13px] font-medium">{t("回撤水下图")}</h2>
-                <span className="text-[10px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("回撤水下图")}</h2>
+                <span className="text-[11.5px] text-muted-foreground">
                   {t("0% 线即历史新高，水下越深风险越大")}
                 </span>
               </div>
@@ -900,8 +900,8 @@ export default function ResearchDashboard() {
 
             <section className="overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <h2 className="text-[13px] font-medium">{t("滚动相关性（60 日）")}</h2>
-                <span className="text-[10px] text-muted-foreground">
+                <h2 className="text-[14px] font-medium">{t("滚动相关性（60 日）")}</h2>
+                <span className="text-[11.5px] text-muted-foreground">
                   {focusRow ? `${focusRow.symbol} vs SPY` : "--"}
                 </span>
               </div>
@@ -913,19 +913,19 @@ export default function ResearchDashboard() {
                   format={(value) => value.toFixed(2)}
                   empty={t("样本不足 60 个共同交易日")}
                 />
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-[11.5px] text-muted-foreground">
                   {t("滚动相关性升高＝和大盘越来越同步；下降说明走出独立行情（分散价值提升）。")}
                 </p>
               </div>
             </section>
           </div>
 
-          <p className="text-[10.5px] text-muted-foreground">
+          <p className="text-[12px] text-muted-foreground">
             {t(
               "所有指标都在浏览器本地计算：日线收盘价按所选区间取数，夏普 / 索提诺 / 下行波动按 252 交易日年化，Alpha / Beta 以 SPY 为基准；数据只在切换标的池或区间时请求，且按区间缓存。",
             )}
           </p>
-          <p className="text-[10.5px] text-muted-foreground">
+          <p className="text-[12px] text-muted-foreground">
             {t(
               "收益按复权收盘价计算（Yahoo 提供）；Nasdaq 兜底没有复权数据，遇到拆股 / 分红会与复权口径有差异。",
             )}

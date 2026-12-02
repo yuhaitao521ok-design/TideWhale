@@ -39,15 +39,15 @@ export default function MonthlyReturnGrid({ symbol, months }: MonthlyReturnGridP
   }, [months]);
 
   if (months.length === 0) {
-    return <p className="px-4 py-6 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>;
+    return <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("暂无数据")}</p>;
   }
 
   return (
     <div className="p-3">
       <div className="overflow-auto scroll-thin">
-        <table className="w-full min-w-[520px] text-[10.5px]">
+        <table className="w-full min-w-[520px] text-[12px]">
           <thead>
-            <tr className="text-[9.5px] text-muted-foreground">
+            <tr className="text-[11px] text-muted-foreground">
               <th className="px-1.5 py-1 text-left font-medium">{symbol}</th>
               {MONTHS.map((month) => (
                 <th key={month} className="px-1 py-1 text-center font-medium">
@@ -72,7 +72,7 @@ export default function MonthlyReturnGrid({ symbol, months }: MonthlyReturnGridP
                   {values.map((value, index) => (
                     <td key={index} className="px-0.5 py-0.5">
                       <div
-                        className="num flex h-5 items-center justify-center rounded text-[9.5px] text-foreground/85"
+                        className="num flex h-5 items-center justify-center rounded text-[11px] text-foreground/85"
                         style={{
                           background:
                             value === undefined ? "transparent" : cellBackground(value, scale),
@@ -93,7 +93,7 @@ export default function MonthlyReturnGrid({ symbol, months }: MonthlyReturnGridP
           </tbody>
         </table>
       </div>
-      <p className="mt-1.5 text-[10px] text-muted-foreground">
+      <p className="mt-1.5 text-[11.5px] text-muted-foreground">
         {t("月度涨跌幅（%）：找季节性，也看最大回撤集中在哪几个月。")}
         {best && worst && (
           <span>

@@ -851,7 +851,7 @@ export default function PriceChart({
     return (
       <div
         ref={wrapRef}
-        className={`relative flex w-full items-center justify-center text-[12px] text-muted-foreground ${heightClass ?? "[--chart-h:260px] sm:[--chart-h:340px] lg:[--chart-h:440px] 2xl:[--chart-h:480px]"}`}
+        className={`relative flex w-full items-center justify-center text-[13px] text-muted-foreground ${heightClass ?? "[--chart-h:260px] sm:[--chart-h:340px] lg:[--chart-h:440px] 2xl:[--chart-h:480px]"}`}
         style={{ height: `calc(var(--chart-h) + ${panes.length * (PANE_HEIGHT + PANE_GAP)}px)` }}
       >
         {t("暂无走势数据")}
@@ -1350,7 +1350,7 @@ export default function PriceChart({
       </svg>
 
       {isZoomed && (
-        <div className="absolute bottom-[26px] left-2 z-10 hidden items-center gap-1.5 sm:flex rounded-md border border-border bg-card/90 px-1.5 py-0.5 text-[10px] text-muted-foreground shadow-sm backdrop-blur">
+        <div className="absolute bottom-[26px] left-2 z-10 hidden items-center gap-1.5 sm:flex rounded-md border border-border bg-card/90 px-1.5 py-0.5 text-[11.5px] text-muted-foreground shadow-sm backdrop-blur">
           <span className="num text-foreground/80">{zoomRangeLabel}</span>
           <span className="num opacity-60">
             {points.length}/{totalPoints}
@@ -1358,7 +1358,7 @@ export default function PriceChart({
           <button
             type="button"
             onClick={() => setViewport(null)}
-            className="rounded px-1 text-[10px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="rounded px-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             aria-label={t("重置缩放")}
             title={t("重置缩放（也可以双击图表）")}
           >
@@ -1370,20 +1370,20 @@ export default function PriceChart({
       {hovered && (
         <div
           ref={tooltipRef}
-          className="pointer-events-none absolute z-10 w-[228px] overflow-hidden rounded-xl border border-border bg-popover/95 text-[10.5px] shadow-[var(--shadow-pop)] backdrop-blur-md"
+          className="pointer-events-none absolute z-10 w-[228px] overflow-hidden rounded-xl border border-border bg-popover/95 text-[12px] shadow-[var(--shadow-pop)] backdrop-blur-md"
           style={{ left: tooltipLeft, top: tooltipTop }}
         >
           <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-2.5 py-1.5">
-            <span className="flex min-w-0 items-center gap-1 text-[10px] leading-4 text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-1 text-[11.5px] leading-4 text-muted-foreground">
               {hoverSession !== "regular" && (
-                <span className="shrink-0 rounded-sm bg-muted px-1 text-[9px] leading-[14px] text-foreground/70">
+                <span className="shrink-0 rounded-sm bg-muted px-1 text-[11px] leading-[14px] text-foreground/70">
                   {hoverSession === "pre" ? t("盘前") : t("盘后")}
                 </span>
               )}
               <span className="truncate">{formatFullTime(hovered.t, timezone)}</span>
             </span>
             <span
-              className={`num inline-flex items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[10px] font-medium leading-4 ${changeToneClass}`}
+              className={`num inline-flex items-center gap-0.5 rounded-full px-1.5 py-[1px] text-[11.5px] font-medium leading-4 ${changeToneClass}`}
             >
               {hoverChange.changePercent !== null && (
                 <svg width="8" height="8" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1403,17 +1403,17 @@ export default function PriceChart({
           <div className="px-2.5 pb-2 pt-2">
             <div className="flex items-baseline justify-between gap-2">
               <span
-                className="num text-[17px] font-medium leading-none tracking-tight"
+                className="num text-[18px] font-medium leading-none tracking-tight"
                 style={{ color: stroke }}
               >
                 {formatPrice(hovered.close, currency)}
               </span>
-              <span className={`num text-[10.5px] leading-4 ${changeTextClass}`}>
+              <span className={`num text-[12px] leading-4 ${changeTextClass}`}>
                 {changeAmountLabel}
               </span>
             </div>
 
-            <div className="mt-2 grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2 gap-y-1 text-[10px] leading-4">
+            <div className="mt-2 grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2 gap-y-1 text-[11.5px] leading-4">
               <span className="text-muted-foreground">{t("开")}</span>
               <span className="num text-right text-foreground/85">
                 {formatPrice(hovered.open, currency)}
@@ -1435,7 +1435,7 @@ export default function PriceChart({
 
           {overlays.map((overlay) => (
             <div key={overlay.id} className="border-t border-border px-2.5 py-1.5">
-              <div className="mb-0.5 text-[9.5px] tracking-wide text-muted-foreground">
+              <div className="mb-0.5 text-[11px] tracking-wide text-muted-foreground">
                 {overlay.label}
               </div>
               {overlay.series.map((series) => (
@@ -1460,7 +1460,7 @@ export default function PriceChart({
 
           {panes.map((pane) => (
             <div key={pane.id} className="border-t border-border px-2.5 py-1.5">
-              <div className="mb-0.5 text-[9.5px] tracking-wide text-muted-foreground">
+              <div className="mb-0.5 text-[11px] tracking-wide text-muted-foreground">
                 {pane.label}
               </div>
               {pane.series.map((series) => (

@@ -53,7 +53,7 @@ export default function PortfolioPanel({ rows, benchmark }: PortfolioPanelProps)
 
   if (portfolio.length < 3) {
     return (
-      <p className="px-4 py-6 text-[11.5px] text-muted-foreground">
+      <p className="px-4 py-6 text-[13px] text-muted-foreground">
         {rows.length === 0 ? t("暂无数据") : t("样本不足，至少需要 3 个共同交易日")}
       </p>
     );
@@ -97,7 +97,7 @@ export default function PortfolioPanel({ rows, benchmark }: PortfolioPanelProps)
   return (
     <div className="p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-3 text-[11.5px] text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-4 rounded-full bg-accent" />
             {t("等权组合")}
@@ -109,7 +109,7 @@ export default function PortfolioPanel({ rows, benchmark }: PortfolioPanelProps)
             </span>
           )}
         </div>
-        <span className="text-[10px] text-muted-foreground">{t("起点归一化 100")}</span>
+        <span className="text-[11.5px] text-muted-foreground">{t("起点归一化 100")}</span>
       </div>
 
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full" style={{ height }} role="img">
@@ -133,15 +133,15 @@ export default function PortfolioPanel({ rows, benchmark }: PortfolioPanelProps)
         <path d={line(portfolio)} fill="none" stroke="var(--accent)" strokeWidth="1.8" />
       </svg>
 
-      <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] sm:grid-cols-5">
+      <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-[12.5px] sm:grid-cols-5">
         {stats.map((item) => (
           <div key={item.label} className="flex items-baseline justify-between gap-2">
-            <span className="text-[10px] text-muted-foreground">{item.label}</span>
+            <span className="text-[11.5px] text-muted-foreground">{item.label}</span>
             <span className="num text-foreground/85">{item.value}</span>
           </div>
         ))}
       </div>
-      <p className="mt-1.5 text-[10px] text-muted-foreground">
+      <p className="mt-1.5 text-[11.5px] text-muted-foreground">
         {t("标的池全部等权、每日再平衡；分散化收益 = 个股平均波动 − 组合实际波动，越大说明分散越有效。")}
       </p>
     </div>

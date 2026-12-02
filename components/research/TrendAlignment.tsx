@@ -30,14 +30,14 @@ export default function TrendAlignment({ rows, focusSymbol, onFocus }: TrendAlig
   });
 
   if (sorted.length === 0) {
-    return <p className="px-4 py-6 text-[11.5px] text-muted-foreground">{t("暂无数据")}</p>;
+    return <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("暂无数据")}</p>;
   }
 
   return (
     <div className="overflow-auto scroll-thin">
-      <table className="w-full min-w-[520px] text-[11px]">
+      <table className="w-full min-w-[520px] text-[12.5px]">
         <thead>
-          <tr className="border-b border-border text-[10px] text-muted-foreground">
+          <tr className="border-b border-border text-[11.5px] text-muted-foreground">
             <th className="px-3 py-2 text-left font-medium">{t("代码")}</th>
             <th className="px-2 py-2 text-center font-medium">{t("价 > MA20")}</th>
             <th className="px-2 py-2 text-center font-medium">{t("价 > MA60")}</th>
@@ -83,7 +83,7 @@ export default function TrendAlignment({ rows, focusSymbol, onFocus }: TrendAlig
                         style={{ width: `${(row.trend.score / 4) * 100}%` }}
                       />
                     </span>
-                    <span className="num text-[10px] text-muted-foreground">
+                    <span className="num text-[11.5px] text-muted-foreground">
                       {row.trend.score}/4
                     </span>
                   </span>

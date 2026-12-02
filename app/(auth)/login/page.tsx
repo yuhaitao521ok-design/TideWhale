@@ -62,7 +62,7 @@ export default function LoginPage() {
       <AuthCard>
         <form onSubmit={onSubmit} className="space-y-4">
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("邮箱")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("邮箱")}</span>
             <input
               type="email"
               name="email"
@@ -76,7 +76,7 @@ export default function LoginPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[12px] font-medium text-foreground">{t("密码")}</span>
+            <span className="text-[13px] font-medium text-foreground">{t("密码")}</span>
             <input
               type="password"
               name="password"
@@ -102,7 +102,7 @@ export default function LoginPage() {
         <AuthDivider />
         <GoogleButton label={t("使用 Google 登录")} />
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
           <Link href="/forgot-password" className="hover:text-foreground">
             {t("忘记密码？")}
           </Link>

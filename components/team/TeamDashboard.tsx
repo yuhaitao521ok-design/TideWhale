@@ -311,7 +311,7 @@ export default function TeamDashboard() {
       actions={
         <Link
           href="/"
-          className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[12px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent"
+          className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent"
         >
           {t("回到首页")}
         </Link>
@@ -319,18 +319,18 @@ export default function TeamDashboard() {
     >
       {workspacesError ? (
         <div className="rounded-xl border border-border bg-card p-4">
-          <p className="text-[12.5px] text-negative-text">{workspacesError}</p>
+          <p className="text-[13.5px] text-negative-text">{workspacesError}</p>
           <Link
             href="/login?next=/team"
-            className="mt-2 inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[12px] font-medium text-white"
+            className="mt-2 inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-white"
           >
             {t("去登录")}
           </Link>
         </div>
       ) : workspacesLoading ? (
-        <p className="text-[12px] text-muted-foreground">{t("加载中")}…</p>
+        <p className="text-[13px] text-muted-foreground">{t("加载中")}…</p>
       ) : workspaces.length === 0 ? (
-        <p className="rounded-xl border border-border bg-card p-4 text-[12.5px] text-muted-foreground">
+        <p className="rounded-xl border border-border bg-card p-4 text-[13.5px] text-muted-foreground">
           {t("还没有工作区")}
         </p>
       ) : (
@@ -341,18 +341,18 @@ export default function TeamDashboard() {
                 key={workspace.id}
                 type="button"
                 onClick={() => setActiveId(workspace.id)}
-                className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[12px] transition-colors ${
+                className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
                   workspace.id === activeId
                     ? "border-accent/50 bg-accent-soft text-foreground"
                     : "border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground"
                 }`}
               >
                 <span className="font-medium">{workspace.name}</span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11.5px] text-muted-foreground">
                   {roleLabel(workspace.role)} · {workspace.memberCount}
                 </span>
                 {workspace.personal && (
-                  <span className="rounded bg-muted px-1 text-[9.5px] text-muted-foreground">
+                  <span className="rounded bg-muted px-1 text-[11px] text-muted-foreground">
                     {t("个人")}
                   </span>
                 )}
@@ -361,29 +361,29 @@ export default function TeamDashboard() {
           </div>
 
           {actionError && (
-            <p className="rounded-lg border border-border bg-negative-soft px-3 py-2 text-[12px] text-negative-text">
+            <p className="rounded-lg border border-border bg-negative-soft px-3 py-2 text-[13px] text-negative-text">
               {actionError}
             </p>
           )}
 
 
           {teamError ? (
-            <p className="rounded-lg border border-border bg-card px-3 py-2 text-[12.5px] text-negative-text">
+            <p className="rounded-lg border border-border bg-card px-3 py-2 text-[13.5px] text-negative-text">
               {teamError}
             </p>
           ) : teamLoading && !team ? (
-            <p className="text-[12px] text-muted-foreground">{t("加载中")}…</p>
+            <p className="text-[13px] text-muted-foreground">{t("加载中")}…</p>
           ) : team ? (
             <div className="grid gap-4 lg:grid-cols-2">
               <section className="rounded-xl border border-border bg-card">
                 <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium text-foreground">
+                  <h2 className="text-[14px] font-medium text-foreground">
                     {t("成员")}{" "}
-                    <span className="num text-[11px] text-muted-foreground">
+                    <span className="num text-[12.5px] text-muted-foreground">
                       {team.members.length}
                     </span>
                   </h2>
-                  <span className="text-[10.5px] text-muted-foreground">
+                  <span className="text-[12px] text-muted-foreground">
                     {team.canManage ? t("可管理") : t("只读")}
                   </span>
                 </header>
@@ -394,20 +394,20 @@ export default function TeamDashboard() {
                       className="flex flex-wrap items-center gap-2 px-4 py-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-1.5 truncate text-[12.5px] text-foreground">
+                        <p className="flex items-center gap-1.5 truncate text-[13.5px] text-foreground">
                           {member.displayName || member.userId.slice(0, 8)}
                           {member.isSelf && (
-                            <span className="rounded bg-accent-soft px-1 text-[9.5px] text-accent">
+                            <span className="rounded bg-accent-soft px-1 text-[11px] text-accent">
                               {t("你")}
                             </span>
                           )}
                           {member.isOwner && (
-                            <span className="rounded bg-muted px-1 text-[9.5px] text-muted-foreground">
+                            <span className="rounded bg-muted px-1 text-[11px] text-muted-foreground">
                               {t("所有者")}
                             </span>
                           )}
                         </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
+                        <p className="truncate text-[12.5px] text-muted-foreground">
                           {member.email || "—"}
                         </p>
                       </div>
@@ -418,14 +418,14 @@ export default function TeamDashboard() {
                           onChange={(event) => void changeRole(member.userId, event.target.value)}
                           disabled={busyId === member.userId}
                           aria-label={t("角色")}
-                          className="h-7 rounded-md border border-border bg-background px-1.5 text-[11.5px] text-foreground outline-none"
+                          className="h-7 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground outline-none"
                         >
                           <option value="admin">{t("管理员")}</option>
                           <option value="member">{t("成员")}</option>
                           <option value="viewer">{t("只读成员")}</option>
                         </select>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[12.5px] text-muted-foreground">
                           {roleLabel(member.role)}
                         </span>
                       )}
@@ -435,7 +435,7 @@ export default function TeamDashboard() {
                           type="button"
                           onClick={() => void removeMember(member.userId, member.displayName)}
                           disabled={busyId === member.userId}
-                          className="rounded px-1.5 text-[11px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
+                          className="rounded px-1.5 text-[12.5px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
                         >
                           {t("移除")}
                         </button>
@@ -447,13 +447,13 @@ export default function TeamDashboard() {
 
               <section className="rounded-xl border border-border bg-card">
                 <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium text-foreground">
+                  <h2 className="text-[14px] font-medium text-foreground">
                     {t("待接受邀请")}{" "}
-                    <span className="num text-[11px] text-muted-foreground">
+                    <span className="num text-[12.5px] text-muted-foreground">
                       {team.invites.filter((invite) => invite.status === "pending").length}
                     </span>
                   </h2>
-                  <span className="text-[10.5px] text-muted-foreground">7 {t("天")}</span>
+                  <span className="text-[12px] text-muted-foreground">7 {t("天")}</span>
                 </header>
 
                 {team.canManage ? (
@@ -465,7 +465,7 @@ export default function TeamDashboard() {
                         onChange={(event) => setInviteEmail(event.target.value)}
                         placeholder={t("邮箱")}
                         aria-label={t("邮箱")}
-                        className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-[12px] text-foreground outline-none"
+                        className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-[13px] text-foreground outline-none"
                       />
                       <select
                         value={inviteRole}
@@ -473,7 +473,7 @@ export default function TeamDashboard() {
                           setInviteRole(event.target.value as (typeof INVITABLE_ROLES)[number])
                         }
                         aria-label={t("角色")}
-                        className="h-8 rounded-md border border-border bg-background px-1.5 text-[11.5px] text-foreground outline-none"
+                        className="h-8 rounded-md border border-border bg-background px-1.5 text-[13px] text-foreground outline-none"
                       >
                         <option value="admin">{t("管理员")}</option>
                         <option value="member">{t("成员")}</option>
@@ -483,7 +483,7 @@ export default function TeamDashboard() {
                         type="button"
                         onClick={() => void createInvite()}
                         disabled={inviteLoading || !inviteEmail.trim()}
-                        className="h-8 rounded-md bg-foreground px-2.5 text-[11.5px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                        className="h-8 rounded-md bg-foreground px-2.5 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
                       >
                         {inviteLoading ? t("邀请中…") : t("邀请")}
                       </button>
@@ -492,11 +492,11 @@ export default function TeamDashboard() {
                     {inviteUrl && (
                       <div className="border-b border-border bg-muted/30 px-4 py-2">
                         {inviteSentTo && (
-                          <p className="mb-1 text-[10.5px] text-positive-text">
+                          <p className="mb-1 text-[12px] text-positive-text">
                             {t("已发送邀请邮件到")} {inviteSentTo}
                           </p>
                         )}
-                        <p className="text-[10.5px] text-muted-foreground">
+                        <p className="text-[12px] text-muted-foreground">
                           {t("链接只显示一次，复制后发给对方")}
                         </p>
                         <div className="mt-1 flex items-center gap-1">
@@ -505,12 +505,12 @@ export default function TeamDashboard() {
                             value={inviteUrl}
                             onFocus={(event) => event.currentTarget.select()}
                             aria-label={t("邀请链接")}
-                            className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[10.5px] text-foreground outline-none"
+                            className="h-7 min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-[12px] text-foreground outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => void copyInviteUrl()}
-                            className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[10.5px] font-medium text-background"
+                            className="h-7 shrink-0 rounded-md bg-foreground px-2 text-[12px] font-medium text-background"
                           >
                             {inviteCopied ? t("已复制") : t("复制链接")}
                           </button>
@@ -520,20 +520,20 @@ export default function TeamDashboard() {
 
                     <ul className="divide-y divide-border">
                       {team.invites.length === 0 ? (
-                        <li className="px-4 py-3 text-[11.5px] text-muted-foreground">
+                        <li className="px-4 py-3 text-[13px] text-muted-foreground">
                           {t("还没有待接受的邀请")}
                         </li>
                       ) : (
                         team.invites.map((invite) => (
                           <li key={invite.id} className="flex items-center gap-2 px-4 py-2">
-                            <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground/85">
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/85">
                               {invite.email}
                             </span>
-                            <span className="shrink-0 text-[10.5px] text-muted-foreground">
+                            <span className="shrink-0 text-[12px] text-muted-foreground">
                               {roleLabel(invite.role)}
                             </span>
                             <span
-                              className={`shrink-0 text-[10.5px] ${
+                              className={`shrink-0 text-[12px] ${
                                 invite.status === "pending"
                                   ? "text-positive-text"
                                   : "text-muted-foreground"
@@ -545,7 +545,7 @@ export default function TeamDashboard() {
                                   ? t("已接受")
                                   : t("已过期")}
                             </span>
-                            <span className="num shrink-0 text-[10px] text-muted-foreground">
+                            <span className="num shrink-0 text-[11.5px] text-muted-foreground">
                               {formatDate(invite.expiresAt)}
                             </span>
                             {invite.status === "pending" && (
@@ -553,7 +553,7 @@ export default function TeamDashboard() {
                                 type="button"
                                 onClick={() => void revokeInvite(invite.id)}
                                 disabled={busyId === invite.id}
-                                className="shrink-0 rounded px-1 text-[10.5px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
+                                className="shrink-0 rounded px-1 text-[12px] text-negative-text transition-colors hover:bg-hover disabled:opacity-50"
                               >
                                 {t("撤销")}
                               </button>
@@ -564,7 +564,7 @@ export default function TeamDashboard() {
                     </ul>
                   </>
                 ) : (
-                  <p className="px-4 py-3 text-[11.5px] text-muted-foreground">
+                  <p className="px-4 py-3 text-[13px] text-muted-foreground">
                     {t("只有管理员可以管理邀请")}
                   </p>
                 )}
@@ -572,32 +572,32 @@ export default function TeamDashboard() {
 
               <section className="rounded-xl border border-border bg-card lg:col-span-2">
                 <header className="border-b border-border px-4 py-2.5">
-                  <h2 className="text-[13px] font-medium text-foreground">{t("审计日志")}</h2>
+                  <h2 className="text-[14px] font-medium text-foreground">{t("审计日志")}</h2>
                 </header>
                 {!team.canManage ? (
-                  <p className="px-4 py-3 text-[11.5px] text-muted-foreground">
+                  <p className="px-4 py-3 text-[13px] text-muted-foreground">
                     {t("只有管理员可以查看审计日志")}
                   </p>
                 ) : team.audit.length === 0 ? (
-                  <p className="px-4 py-3 text-[11.5px] text-muted-foreground">
+                  <p className="px-4 py-3 text-[13px] text-muted-foreground">
                     {t("还没有操作记录")}
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {team.audit.map((row) => (
                       <li key={row.id} className="flex flex-wrap items-center gap-2 px-4 py-1.5">
-                        <span className="text-[11.5px] text-foreground/85">
+                        <span className="text-[13px] text-foreground/85">
                           {row.actor || t("系统")}
                         </span>
-                        <span className="text-[11.5px] text-muted-foreground">
+                        <span className="text-[13px] text-muted-foreground">
                           {actionLabel(row.action)}
                         </span>
                         {metadataSummary(row.metadata) && (
-                          <span className="min-w-0 flex-1 truncate text-[10.5px] text-muted-foreground">
+                          <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
                             {metadataSummary(row.metadata)}
                           </span>
                         )}
-                        <span className="num shrink-0 text-[10px] text-muted-foreground">
+                        <span className="num shrink-0 text-[11.5px] text-muted-foreground">
                           {formatDate(row.createdAt)}
                         </span>
                       </li>

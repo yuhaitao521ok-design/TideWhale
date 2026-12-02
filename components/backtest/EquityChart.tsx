@@ -197,7 +197,7 @@ export default function EquityChart({
 
   if (!geometry) {
     return (
-      <div className="flex h-[300px] items-center justify-center text-[12px] text-muted-foreground">
+      <div className="flex h-[300px] items-center justify-center text-[13px] text-muted-foreground">
         {labels.empty}
       </div>
     );
@@ -211,7 +211,7 @@ export default function EquityChart({
 
   return (
     <div ref={wrapRef} className="relative w-full">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-1.5 text-[10.5px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-1.5 text-[12px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full" style={{ background: "var(--bt-strategy)" }} />
           {labels.strategy}
@@ -241,9 +241,9 @@ export default function EquityChart({
           {labels.price}
         </button>
         <span className="ml-auto inline-flex items-center gap-1.5">
-          <span className="text-[9px]" style={{ color: "var(--positive)" }}>▲</span>
+          <span className="text-[11px]" style={{ color: "var(--positive)" }}>▲</span>
           {labels.buy}
-          <span className="ml-1 text-[9px]" style={{ color: "var(--negative)" }}>▼</span>
+          <span className="ml-1 text-[11px]" style={{ color: "var(--negative)" }}>▼</span>
           {labels.sell}
         </span>
       </div>
@@ -428,13 +428,13 @@ export default function EquityChart({
           className="pointer-events-none absolute top-7 z-10 min-w-[150px] -translate-x-1/2 rounded-lg border border-border bg-popover/95 px-2.5 py-2 shadow-[var(--shadow-pop)] backdrop-blur"
           style={{ left: tooltipLeft }}
         >
-          <p className="num text-[10px] text-muted-foreground">
+          <p className="num text-[11.5px] text-muted-foreground">
             {new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" }).format(
               new Date(hovered.t * 1000),
             )}
           </p>
           <div className="mt-1 space-y-0.5">
-            <div className="flex items-center justify-between gap-3 text-[10.5px]">
+            <div className="flex items-center justify-between gap-3 text-[12px]">
               <span className="inline-flex items-center gap-1 text-muted-foreground">
                 <span
                   className="h-2 w-2 rounded-full"
@@ -445,7 +445,7 @@ export default function EquityChart({
               <span className="num text-foreground">{full(hovered.value)}</span>
             </div>
             {hoveredBenchmark && (
-              <div className="flex items-center justify-between gap-3 text-[10.5px]">
+              <div className="flex items-center justify-between gap-3 text-[12px]">
                 <span className="inline-flex items-center gap-1 text-muted-foreground">
                   <span className="h-0.5 w-2 rounded" style={{ background: "var(--bt-benchmark)" }} />
                   {labels.benchmark}
@@ -454,7 +454,7 @@ export default function EquityChart({
               </div>
             )}
             {showPrice && hoveredPrice && (
-              <div className="flex items-center justify-between gap-3 text-[10.5px]">
+              <div className="flex items-center justify-between gap-3 text-[12px]">
                 <span className="inline-flex items-center gap-1 text-muted-foreground">
                   <span
                     className="h-0.5 w-2 rounded border-t border-dashed"
@@ -471,7 +471,7 @@ export default function EquityChart({
         </div>
       )}
 
-      <p className="px-4 pb-2 pt-1 text-[10px] text-muted-foreground">
+      <p className="px-4 pb-2 pt-1 text-[11.5px] text-muted-foreground">
         {currency} · {labels.price}
       </p>
     </div>

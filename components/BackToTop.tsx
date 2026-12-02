@@ -104,7 +104,7 @@ export default function BackToTop() {
           />
         </svg>
       </span>
-      <span className="hidden text-[12px] leading-none sm:inline">{t("回到顶部")}</span>
+      <span className="hidden text-[13px] leading-none sm:inline">{t("回到顶部")}</span>
     </button>
   );
 }

@@ -136,7 +136,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
         aria-label={t("技术指标")}
         aria-expanded={menuOpen}
         aria-haspopup="true"
-        className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] transition-colors ${
+        className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[12.5px] transition-colors ${
           configs.length > 0
             ? "border-accent/30 bg-accent-soft text-accent hover:border-accent/50"
             : "border-border bg-card text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -147,7 +147,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
         </svg>
         {t("指标")}
         {configs.length > 0 && (
-          <span className="num rounded bg-accent/15 px-1 text-[9px] leading-4">
+          <span className="num rounded bg-accent/15 px-1 text-[11px] leading-4">
             {configs.length}
           </span>
         )}
@@ -156,8 +156,8 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
       {menuOpen && (
         <div className="absolute right-0 top-full z-50 mt-1.5 max-h-[min(72vh,560px)] w-[340px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-[var(--shadow-pop)] scroll-thin rise">
           <div className="flex items-center justify-between px-2 pb-1 pt-1.5">
-            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("技术指标")}</p>
-            <span className="num text-[10px] text-muted-foreground/70">
+            <p className="text-[11.5px] uppercase tracking-wide text-muted-foreground">{t("技术指标")}</p>
+            <span className="num text-[11.5px] text-muted-foreground/70">
               {configs.length} / {INDICATOR_TYPES.length} {t("已启用")}
             </span>
           </div>
@@ -175,7 +175,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
               >
                 <div className="flex items-start gap-2 px-2 py-2">
                   <span
-                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[9px] font-medium ${
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[11px] font-medium ${
                       active
                         ? "border-accent/30 bg-accent-soft text-accent"
                         : "border-border text-muted-foreground"
@@ -187,8 +187,8 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5">
-                        <span className="text-[12.5px] font-medium">{definition.name}</span>
-                        {active && <span className="text-[10px] text-accent">{t("已添加")}</span>}
+                        <span className="text-[13.5px] font-medium">{definition.name}</span>
+                        {active && <span className="text-[11.5px] text-accent">{t("已添加")}</span>}
                       </span>
 
                       <span className="flex shrink-0 items-center gap-1">
@@ -199,7 +199,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                               onClick={() => startEdit(type)}
                               aria-label={`${definition.name} 参数`}
                               aria-expanded={expanded}
-                              className={`inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-[10px] transition-colors ${
+                              className={`inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-[11.5px] transition-colors ${
                                 expanded
                                   ? "border-accent/40 bg-accent-soft text-accent"
                                   : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
@@ -226,7 +226,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                               type="button"
                               onClick={() => removeIndicator(type)}
                               aria-label={`移除 ${definition.name}`}
-                              className="inline-flex h-6 items-center rounded-md border border-border px-1.5 text-[10px] text-muted-foreground transition-colors hover:border-negative/40 hover:bg-negative-soft hover:text-negative-text"
+                              className="inline-flex h-6 items-center rounded-md border border-border px-1.5 text-[11.5px] text-muted-foreground transition-colors hover:border-negative/40 hover:bg-negative-soft hover:text-negative-text"
                             >
                               {t("移除")}
                             </button>
@@ -236,7 +236,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                             type="button"
                             onClick={() => addIndicator(type)}
                             aria-label={`添加 ${definition.name}`}
-                            className="inline-flex h-6 items-center rounded-md border border-accent/30 bg-accent-soft px-2 text-[10px] font-medium text-accent transition-colors hover:border-accent/50"
+                            className="inline-flex h-6 items-center rounded-md border border-accent/30 bg-accent-soft px-2 text-[11.5px] font-medium text-accent transition-colors hover:border-accent/50"
                           >
                             {t("添加")}
                           </button>
@@ -244,10 +244,10 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                       </span>
                     </div>
 
-                    <p className="mt-0.5 text-[10.5px] leading-4 text-muted-foreground">
+                    <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
                       {t(definition.description)}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground/80">
+                    <p className="mt-0.5 text-[11.5px] text-muted-foreground/80">
                       {t(definition.location === "overlay" ? "主图叠加" : "副图")} · {t("默认")}{" "}
                       {Object.values(definition.defaults).join(" / ")}
                       {config && ` · 当前 ${paramsSummary(type, config.params)}`}
@@ -268,7 +268,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                         .filter((field) => field.visibleWhen?.(editing.draft) ?? true)
                         .map((field) => (
                         <label key={field.key} className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-muted-foreground">{t(field.label)}</span>
+                          <span className="text-[12.5px] text-muted-foreground">{t(field.label)}</span>
                           <input
                             type="number"
                             inputMode="decimal"
@@ -281,7 +281,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                                 : ""
                             }
                             onChange={(event) => updateDraft(field.key, event.target.value)}
-                            className="num h-7 w-[88px] rounded-md border border-border bg-background px-2 text-right text-[12px] focus:border-border-strong focus:outline-none focus:ring-1 focus:ring-accent/20"
+                            className="num h-7 w-[88px] rounded-md border border-border bg-background px-2 text-right text-[13px] focus:border-border-strong focus:outline-none focus:ring-1 focus:ring-accent/20"
                             aria-label={`${type} ${field.label}`}
                           />
                         </label>
@@ -289,7 +289,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                     </div>
 
                     {error && (
-                      <p className="mt-1.5 text-[10.5px] leading-4 text-negative-text">{error}</p>
+                      <p className="mt-1.5 text-[12px] leading-4 text-negative-text">{error}</p>
                     )}
 
                     <div className="mt-2.5 flex items-center justify-between gap-2">
@@ -300,13 +300,13 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
                           setEditing({ ...editing, draft: defaultParams(type) });
                           setError(null);
                         }}
-                        className="h-7 rounded-md border border-border px-2 text-[11px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                        className="h-7 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
                       >
                         {t("重置默认")}
                       </button>
                       <button
                         type="submit"
-                        className="h-7 rounded-md bg-accent px-2.5 text-[11px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
+                        className="h-7 rounded-md bg-accent px-2.5 text-[12.5px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
                       >
                         {t("应用")}
                       </button>
@@ -318,7 +318,7 @@ export default function IndicatorControls({ configs, onChange }: IndicatorContro
             );
           })}
 
-          <p className="border-t border-border px-2 py-1.5 text-[10px] leading-4 text-muted-foreground/70">
+          <p className="border-t border-border px-2 py-1.5 text-[11.5px] leading-4 text-muted-foreground/70">
             {t("同一类型指标只保留一个；添加后点「参数」即可在下方调整，无需关闭菜单")}
           </p>
         </div>
