@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import BatchPortfolioPanel from "@/components/backtest/BatchPortfolioPanel";
+import { buildBatchPortfolio } from "@/lib/backtest-portfolio";
 import { useI18n } from "@/lib/i18n";
 import { formatNumber, formatPercent } from "@/lib/format";
 import {
@@ -60,6 +62,11 @@ export default function BatchResults({
   const validRows = rows.filter((row) => !row.error && row.totalReturn !== null);
   /** 按仓位加权的组合贡献（未分配部分按现金、收益 0% 计） */
   const weighted = weightedBatchSummary(rows);
+  /** 组合层面的净值 / 回撤 / 指标（有仓位且有净值曲线时才计算） */
+  const portfolio = useMemo(
+    () => (running ? null : buildBatchPortfolio(rows)),
+    [rows, running],
+  );
   const average = (pick: (row: BatchBacktestRow) => number | null): number | null => {
     const values = validRows
       .map((row) => pick(row))
@@ -108,6 +115,8 @@ export default function BatchResults({
           </button>
         </div>
       </div>
+
+      {portfolio && <BatchPortfolioPanel portfolio={portfolio} intervalLabel={intervalLabel} />}
 
       <div className="max-h-[320px] overflow-auto scroll-thin">
         <table className="w-full min-w-[720px] text-[13px]">

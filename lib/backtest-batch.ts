@@ -7,6 +7,15 @@
 
 import type { BacktestResult } from "@/lib/backtest";
 
+/** 单只标的的归一化净值曲线（起点 = 1），用于拼出组合净值 */
+export interface BatchCurvePoint {
+  t: number;
+  /** 策略净值（1 = 初始） */
+  s: number;
+  /** 买入持有净值（1 = 初始） */
+  b: number;
+}
+
 export interface BatchBacktestRow {
   symbol: string;
   /** 仓位百分比（0–100）：该标的占本组总资金的比例；未设置时为 0 */
@@ -19,6 +28,8 @@ export interface BatchBacktestRow {
   sharpe: number | null;
   winRate: number | null;
   tradeCount: number;
+  /** 归一化净值曲线（拼组合净值用；失败行为空） */
+  curve?: BatchCurvePoint[];
   /** 拉取 / 计算失败时的原因（此时其它指标为 null） */
   error?: string;
 }
@@ -36,6 +47,32 @@ export const BATCH_SORT_KEYS = [
 
 export type BatchSortKey = (typeof BATCH_SORT_KEYS)[number];
 export type SortDirection = "asc" | "desc";
+
+/** 把单只回测结果压成归一化净值曲线（起点 = 1），时间对齐用 */
+export function buildBatchCurve(result: BacktestResult): BatchCurvePoint[] {
+  const equity = result.equity;
+  const benchmark = result.benchmark;
+  if (equity.length < 2) return [];
+
+  const baseEquity = equity[0]?.value ?? 0;
+  const baseBenchmark = benchmark[0]?.value ?? 0;
+  if (!(baseEquity > 0) || !(baseBenchmark > 0)) return [];
+
+  const benchmarkByTime = new Map<number, number>();
+  for (const point of benchmark) benchmarkByTime.set(point.t, point.value);
+
+  const curve: BatchCurvePoint[] = [];
+  for (const point of equity) {
+    const benchValue = benchmarkByTime.get(point.t);
+    if (benchValue === undefined) continue;
+    curve.push({
+      t: point.t,
+      s: Math.round((point.value / baseEquity) * 1e6) / 1e6,
+      b: Math.round((benchValue / baseBenchmark) * 1e6) / 1e6,
+    });
+  }
+  return curve;
+}
 
 export function buildBatchRow(
   symbol: string,
@@ -59,6 +96,7 @@ export function buildBatchRow(
     sharpe: stats.sharpe,
     winRate: stats.winRate,
     tradeCount: stats.tradeCount,
+    curve: buildBatchCurve(result),
   };
 }
 
