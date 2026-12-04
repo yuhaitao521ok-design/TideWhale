@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { ResearchRow } from "@/components/research/types";
 import { formatPercent } from "@/lib/format";
@@ -55,12 +55,32 @@ function tickLabel(value: number, step: number): string {
  *  2. 四个象限写了名字，「最优 / 最差」一眼可辨；
  *  3. 画出池内**有效边界**（没有被别人「更低波动还更高收益」压住的点连成的线）；
  *  4. 点的颜色深浅随 |夏普| 变化，差距大小能看出来；
- *  5. 悬停 / 键盘聚焦给出真实 tooltip（收益 / 波动 / 夏普 / 最大回撤），点可 Tab 聚焦 + Enter 选中；
+ *  5. 卡片只在「指针停在点上 / 手指按住点 / 键盘聚焦」时出现，移开或抬手立刻消失（不再一直挂一张）；
  *  6. 标签按点位自动换边，减少叠字与出界。
  */
 export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskReturnScatterProps) {
   const { t } = useI18n();
   const [hovered, setHovered] = useState<string | null>(null);
+
+  /**
+   * 触屏没有 hover：手指抬起后浏览器不一定再补 pointerleave，最后按下的那只就会一直挂着。
+   * 这里在 window 上兜一层——非鼠标指针的抬起 / 取消、以及窗口失焦都清掉；
+   * 鼠标交给 onPointerEnter / onPointerLeave，避免误伤「鼠标还停在点上」的悬停态。
+   */
+  useEffect(() => {
+    const clearForTouch = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") setHovered(null);
+    };
+    const clearAll = () => setHovered(null);
+    window.addEventListener("pointerup", clearForTouch);
+    window.addEventListener("pointercancel", clearForTouch);
+    window.addEventListener("blur", clearAll);
+    return () => {
+      window.removeEventListener("pointerup", clearForTouch);
+      window.removeEventListener("pointercancel", clearForTouch);
+      window.removeEventListener("blur", clearAll);
+    };
+  }, []);
 
   const points = useMemo<ScatterPoint[]>(
     () =>
@@ -136,8 +156,9 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
   const labelled = [...points].sort((a, b) => (b.sharpe ?? -99) - (a.sharpe ?? -99)).slice(0, 6);
   const labelledSet = new Set(labelled.map((point) => point.symbol));
   if (focusSymbol) labelledSet.add(focusSymbol);
-  const activeSymbol = hovered ?? focusSymbol;
-  const activePoint = points.find((point) => point.symbol === activeSymbol) ?? null;
+  // 信息卡片只跟「当前真正停留在上面的那一只」走：没有悬停 / 没有按住就没有卡片。
+  // focusSymbol 只用来把表格选中的那只标出来（点更大、有描边、带标签），不再顺带弹出卡片。
+  const activePoint = hovered ? (points.find((point) => point.symbol === hovered) ?? null) : null;
 
   return (
     <div className="p-3">
@@ -271,7 +292,9 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
         )}
 
         {points.map((point) => {
-          const isActive = activeSymbol === point.symbol;
+          const isHovered = hovered === point.symbol;
+          const isFocused = focusSymbol === point.symbol;
+          const isActive = isHovered || isFocused;
           const positive = (point.sharpe ?? 0) >= 0;
           // 颜色深浅跟着 |夏普| 走：0 → 0.45，1.5 以上 → 0.85
           const strength = Math.min(1, Math.abs(point.sharpe ?? 0) / 1.5);
@@ -292,8 +315,19 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
                   onFocus(point.symbol);
                 }
               }}
-              onPointerEnter={() => setHovered(point.symbol)}
+              onPointerEnter={(event) => {
+                // 触屏会在按下前先来一发 pointerenter，交给 pointerdown 处理即可
+                if (event.pointerType !== "touch") setHovered(point.symbol);
+              }}
+              onPointerDown={() => setHovered(point.symbol)}
+              onPointerUp={(event) => {
+                // 手指抬起就收起卡片；鼠标抬起后仍然在点上，保持悬停态
+                if (event.pointerType !== "mouse") {
+                  setHovered((prev) => (prev === point.symbol ? null : prev));
+                }
+              }}
               onPointerLeave={() => setHovered((prev) => (prev === point.symbol ? null : prev))}
+              onPointerCancel={() => setHovered((prev) => (prev === point.symbol ? null : prev))}
               onFocus={() => setHovered(point.symbol)}
               onBlur={() => setHovered((prev) => (prev === point.symbol ? null : prev))}
               className="cursor-pointer outline-none [&:focus-visible>circle]:stroke-foreground [&:focus-visible>circle]:stroke-[1.6]"
