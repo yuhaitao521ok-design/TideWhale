@@ -82,6 +82,36 @@ export function canManagePlatform(role: EffectiveRole | null | undefined): boole
   return role === "super_admin";
 }
 
+/* -------------------------------- VIP 等级 --------------------------------- */
+
+/** 「AI 选股」这类会员功能的最低门槛 */
+export const AI_PICKS_MIN_VIP = 1;
+
+/** VIP 等级数字（普通用户 / 非 VIP 角色一律 0） */
+export function vipRank(role: EffectiveRole | null | undefined): number {
+  switch (role) {
+    case "vip1":
+      return 1;
+    case "vip2":
+      return 2;
+    case "vip3":
+      return 3;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * 是否可以使用「AI 选股」：VIP 1 及以上。
+ *
+ * 管理员（admin / super_admin）走控制台权限，一并放行 —— 运营需要能看见会员看到的内容。
+ * 纯函数，页面、API、导航角标三处共用同一口径，避免「页面能进、接口 403」这类撕裂。
+ */
+export function canUseAiPicks(role: EffectiveRole | null | undefined): boolean {
+  if (canAccessConsole(role)) return true;
+  return vipRank(role) >= AI_PICKS_MIN_VIP;
+}
+
 /** Console label key for a role (callers pass it through `t`). */
 export function roleLabelKey(role: EffectiveRole): string {
   switch (role) {

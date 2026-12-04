@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import BrandMark from "@/components/BrandMark";
+import AiPicksNavLink from "@/components/ai/AiPicksNavLink";
 import SearchBox from "@/components/SearchBox";
 import ThemeToggle from "@/components/ThemeToggle";
 import AuthMenu from "@/components/AuthMenu";
 import NavStyleSwitcher from "@/components/NavStyleSwitcher";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import { useI18n } from "@/lib/i18n";
+import { useSessionIdentity } from "@/lib/session-client";
 import { scrollToSectionWithRetry } from "@/lib/scroll";
 
 interface SiteHeaderProps {
@@ -41,6 +43,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [navMenu, setNavMenu] = useState<string | null>(null);
+  const { identity } = useSessionIdentity();
 
   const isDashboard = pathname === "/";
 
@@ -165,6 +168,9 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
               </Link>
             );
           })}
+
+          {/* 会员功能单独一个入口：有权限是渐变徽标，没权限是虚线 + 锁 + VIP 角标 */}
+          <AiPicksNavLink active={pathname === "/ai-picks"} unlocked={identity.canUseAiPicks} />
         </nav>
 
         <div className="order-4 w-full sm:order-none sm:ml-auto sm:w-[240px]">
