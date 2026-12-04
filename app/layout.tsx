@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import BackToTop from "@/components/BackToTop";
 import LocaleProvider from "@/components/LocaleProvider";
 import MobileTabBar from "@/components/MobileTabBar";
+import PaletteProvider from "@/components/theme/PaletteProvider";
 import "./globals.css";
 
 /** 站点根地址：分享卡片 / canonical / sitemap 都用它（可用 PUBLIC_APP_URL 覆盖）。 */
@@ -54,11 +55,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {/* MobileTabBar 必须在 LocaleProvider 内部，否则拿不到语言上下文（文案不随语言切换） */}
         <LocaleProvider>
-          {children}
-          {/* 全局常驻：路由切换不卸载，指示块才能平滑滑动 */}
-          <MobileTabBar />
-          {/* 全局常驻：长页面滚到下方后出现，「回到顶部」按钮手机端会自动避开 tab bar */}
-          <BackToTop />
+          {/* 配色：后台面板与头像菜单共用，写给 <html>，全站生效 */}
+          <PaletteProvider>
+            {children}
+            {/* 全局常驻：路由切换不卸载，指示块才能平滑滑动 */}
+            <MobileTabBar />
+            {/* 全局常驻：长页面滚到下方后出现，「回到顶部」按钮手机端会自动避开 tab bar */}
+            <BackToTop />
+          </PaletteProvider>
         </LocaleProvider>
       </body>
     </html>
