@@ -321,25 +321,49 @@ function hslToHex(hue: number, saturation: number, lightness: number): string {
 /**
  * 随机配色：不是三团乱色，而是先挑一个「和谐关系」（同类 / 互补 / 三分），
  * 再在这个关系里取底色与按钮色，最后按对比度兜底，保证生成出来能看。
+ *
+ * 2024-12 调参：之前的浅色只到 L≈0.92–0.98、饱和锁在 0.26 以内，
+ * 抽到浅色时页面几乎还是白的 —— 用户会觉得「点了随机但没变」。
+ * 现在浅色拉到 L 0.87–0.95 / S 0.22–0.55，深色也拉开层次，
+ * 并且强制页面与卡片之间有明显明度差（≥ 4 个百分点），一眼能看出换主题了。
  */
 export function randomPalette(random: () => number = Math.random): AdminPalette {
-  const dark = random() < 0.5;
-  const baseHue = random() * 360;
-  const rule = Math.floor(random() * 3);
-  const accentHue = baseHue + (rule === 0 ? 28 : rule === 1 ? 180 : 120);
-  const tint = 0.12 + random() * 0.32;
+  const pair = randomPalettePair(random);
+  return pair.theme === "dark" ? pair.dark : pair.light;
+}
 
+/** 一次随机得到的亮 / 暗两套配色 + 建议切到的明暗 */
+export interface RandomPalettePair {
+  theme: AdminTheme;
+  light: AdminPalette;
+  dark: AdminPalette;
+}
+
+/** 在某个明暗下，按给定的基础色相生成一套「页面 + 卡片 + 按钮」 */
+function paletteForTheme(
+  theme: AdminTheme,
+  baseHue: number,
+  accentHue: number,
+  random: () => number,
+): AdminPalette {
+  const dark = theme === "dark";
+
+  // 页面：浅色是「明显的淡彩」，深色是「有色相的暗底」
+  // 与卡片刻意留出明度差（浅色 ≥3.5 个百分点、深色 ≥3 个百分点），保证层次一眼可见
   const page = dark
-    ? hslToHex(baseHue, tint, 0.06 + random() * 0.08)
-    : hslToHex(baseHue, tint * 0.6, 0.92 + random() * 0.06);
-  const card = dark
-    ? hslToHex(baseHue, tint * 0.8, 0.11 + random() * 0.08)
-    : hslToHex(baseHue, tint * 0.35, 0.975 + random() * 0.02);
+    ? hslToHex(baseHue, 0.28 + random() * 0.34, 0.04 + random() * 0.05)
+    : hslToHex(baseHue, 0.22 + random() * 0.33, 0.87 + random() * 0.06);
 
+  // 卡片：比页面更亮/更白，饱和度更低，保证「卡片浮在页面上」的层次
+  const card = dark
+    ? hslToHex(baseHue, 0.2 + random() * 0.3, 0.12 + random() * 0.06)
+    : hslToHex(baseHue, 0.08 + random() * 0.22, 0.965 + random() * 0.025);
+
+  // 按钮：高饱和，浅色底用深一点的色阶、深色底用亮一点的色阶
   let accent = hslToHex(
     accentHue,
-    0.55 + random() * 0.35,
-    dark ? 0.58 + random() * 0.14 : 0.38 + random() * 0.14,
+    0.62 + random() * 0.33,
+    dark ? 0.58 + random() * 0.14 : 0.42 + random() * 0.12,
   );
 
   // 按钮色与卡片底色至少要有 3:1，否则按钮会「陷」进卡片里
@@ -349,6 +373,27 @@ export function randomPalette(random: () => number = Math.random): AdminPalette 
 
   return { page, card, accent };
 }
+
+/**
+ * 一次生成「同一色系的亮 + 暗两套」配色，并随机决定切到哪一边。
+ *
+ * 为什么成对生成：界面只留一个「换一套配色」按钮，但如果只存一套，
+ * 用户之后再点右上角明暗切换，配色就会配错背景。成对生成后，
+ * 手动切明暗也始终有对应对的一版。
+ */
+export function randomPalettePair(random: () => number = Math.random): RandomPalettePair {
+  const baseHue = random() * 360;
+  const rule = Math.floor(random() * 3);
+  // 0 = 同类色（色相接近，稳）；1 = 互补；2 = 三分（对比最强）
+  const accentHue = baseHue + (rule === 0 ? 26 : rule === 1 ? 180 : 120);
+
+  return {
+    theme: random() < 0.5 ? "dark" : "light",
+    light: paletteForTheme("light", baseHue, accentHue, random),
+    dark: paletteForTheme("dark", baseHue, accentHue, random),
+  };
+}
+
 
 /* -------------------------------------------------------------------------- */
 /*  亮 / 暗两套配色                                                              */
