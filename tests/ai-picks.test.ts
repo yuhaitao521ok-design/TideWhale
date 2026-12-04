@@ -92,6 +92,7 @@ test("因子表文本：包含表头与每个代码，缺失值写 n/a", () => {
   const prompt = buildPickPrompt(factors);
   assert.match(prompt, /不得新增代码/);
   assert.match(prompt, /"picks"/);
+});
 
 /* ------------------------------ 模型输出校验 ------------------------------ */
 
@@ -194,6 +195,4 @@ test("缓存 key：与候选池顺序无关，换池子 / 换模型会变", () =
   assert.equal(a, b);
   assert.notEqual(a, c);
   assert.match(a, /^ai-picks:perplexity:sonar:/);
-});
-
 });
