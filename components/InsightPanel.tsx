@@ -38,7 +38,7 @@ export default function InsightPanel({
   const [expanded, setExpanded] = useState(true);
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+    <section className="tech-card p-4 sm:p-5">
       <header className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-muted text-accent">

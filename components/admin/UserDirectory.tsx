@@ -150,7 +150,7 @@ export default function UserDirectory({
   }
 
   return (
-    <section className="mb-4 rounded-xl border border-border bg-card">
+    <section className="mb-4 tech-card">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
         <h2 className="text-[13.5px] font-medium text-foreground">
           {t("用户管理")}

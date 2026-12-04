@@ -149,8 +149,8 @@ export default function CorrelationMatrix({
   }
 
   return (
-    <section id="correlation" className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+    <section id="correlation" className="overflow-hidden tech-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
         <div>
           <h2 className="text-[14px] font-medium">{t("相关性矩阵")}</h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -191,7 +191,7 @@ export default function CorrelationMatrix({
         </div>
       </div>
 
-      <div className="border-b border-border px-4 py-2.5">
+      <div className="tech-card-head px-4 py-2.5">
         <SymbolPool
           compact
           symbols={symbols}
@@ -253,7 +253,7 @@ function MatrixBody({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 tech-card-head px-4 py-2 text-[12px] text-muted-foreground">
         <span title={t("平均相关性用 Fisher z 计算，只统计样本达标的配对")}>
           {t("平均相关性")}{" "}
           <b

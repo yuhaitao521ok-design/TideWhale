@@ -39,8 +39,8 @@ export default function StrategyCorrelationMatrix({
 
   if (data.entries.length === 0) {
     return (
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="border-b border-border px-4 py-2.5">
+      <section className="overflow-hidden tech-card">
+        <div className="tech-card-head px-4 py-2.5">
           <h2 className="text-[14px] font-medium">{t("策略相关性")}</h2>
         </div>
         <p className="px-4 py-5 text-[13px] text-muted-foreground">
@@ -62,8 +62,8 @@ export default function StrategyCorrelationMatrix({
   };
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+    <section className="overflow-hidden tech-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
         <div>
           <h2 className="text-[14px] font-medium">{t("策略相关性")}</h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -95,7 +95,7 @@ export default function StrategyCorrelationMatrix({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-border px-4 py-2 text-[12px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 tech-card-head px-4 py-2 text-[12px] text-muted-foreground">
         <span title={t("平均相关性用 Fisher z 计算，只统计样本达标的配对")}>
           {t("平均相关性")}{" "}
           <b

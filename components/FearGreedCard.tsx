@@ -92,10 +92,10 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
 
   return (
     <section
-      className="overflow-hidden rounded-xl border border-border bg-card"
+      className="overflow-hidden tech-card"
       aria-label={t("恐惧贪婪指数")}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+      <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
         <h2 className="text-[13px] font-medium">{t("恐惧贪婪指数")}</h2>
         <a
           href="https://www.cnn.com/markets/fear-and-greed"

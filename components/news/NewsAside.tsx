@@ -34,8 +34,8 @@ export default function NewsAside({
 
   return (
     <div className="space-y-3">
-      <section className="rounded-xl border border-border bg-card">
-        <header className="flex items-start justify-between gap-2 border-b border-border px-3 py-2.5">
+      <section className="tech-card">
+        <header className="flex items-start justify-between gap-2 tech-card-head px-3 py-2.5">
           <div>
             <h2 className="flex items-center gap-1.5 text-[14px] font-medium">
               <span className="flex h-4 w-4 items-center justify-center rounded bg-accent-soft text-accent">
@@ -109,7 +109,7 @@ export default function NewsAside({
         )}
       </section>
 
-      <section className="rounded-xl border border-border bg-card px-3 py-2.5">
+      <section className="tech-card px-3 py-2.5">
         <h2 className="text-[14px] font-medium">{t("新闻热点标的")}</h2>
         <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">
           {t("按新闻提及次数统计，点击查看行情")}
@@ -136,7 +136,7 @@ export default function NewsAside({
         )}
       </section>
 
-      <section className="rounded-xl border border-border bg-card">
+      <section className="tech-card">
         <details>
           <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-[14px] font-medium">
             <span className="flex items-center gap-2">

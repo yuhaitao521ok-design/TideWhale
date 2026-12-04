@@ -97,7 +97,7 @@ export function AdminDenied({
 
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+    <div className="tech-card px-3 py-2.5">
       <p className="text-[12px] text-muted-foreground">{label}</p>
       <p className="num mt-0.5 text-[18px] font-medium leading-6 text-foreground">{value}</p>
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
@@ -360,7 +360,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       <section className="mb-4">
         <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("服务状态")}</h2>
         <div className="grid gap-2 sm:grid-cols-3">
-          <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+          <div className="tech-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-foreground/85">{t("认证服务")}</p>
               <StatusPill
@@ -375,7 +375,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
               />
             </div>
           </div>
-          <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+          <div className="tech-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-foreground/85">{t("数据库")}</p>
               <StatusPill
@@ -393,7 +393,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
               {t("延迟")} {health.databaseLatencyMs === null ? "—" : `${health.databaseLatencyMs} ms`}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-card px-3 py-2.5">
+          <div className="tech-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[13px] text-foreground/85">{t("定时任务")}</p>
               <StatusPill
@@ -481,7 +481,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card">
+        <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
             <h2 className="text-[13.5px] font-medium text-foreground">{t("最近审计")}</h2>
           </header>
@@ -505,7 +505,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           )}
         </section>
 
-        <section className="rounded-xl border border-border bg-card">
+        <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
             <h2 className="text-[13.5px] font-medium text-foreground">{t("最近分享")}</h2>
           </header>
@@ -542,7 +542,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           )}
         </section>
 
-        <section className="rounded-xl border border-border bg-card">
+        <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
             <h2 className="text-[13.5px] font-medium text-foreground">{t("最近任务")}</h2>
           </header>
@@ -573,7 +573,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           )}
         </section>
 
-        <section className="rounded-xl border border-border bg-card">
+        <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
             <h2 className="text-[13.5px] font-medium text-foreground">{t("最近注册")}</h2>
           </header>

@@ -25,7 +25,7 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
   const { t, locale } = useI18n();
 
   return (
-    <section id="factor-guide" className="overflow-hidden rounded-xl border border-border bg-card">
+    <section id="factor-guide" className="overflow-hidden tech-card">
       {/* 整块头部就是展开/收起按钮：不再依赖右侧那个小按钮，
           点击标题、副标题、空白处都会展开（键盘 Enter / 空格同样可用） */}
       <h2 className="border-b border-border">

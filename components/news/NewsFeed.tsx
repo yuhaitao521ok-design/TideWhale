@@ -122,7 +122,7 @@ function NewsCard({
   const dateLabel = shortDateFormatter(locale).format(new Date(item.publishedAt));
 
   return (
-    <article className="group relative overflow-hidden rounded-xl border border-border bg-card px-3.5 py-3 transition-colors hover:border-border-strong">
+    <article className="group relative overflow-hidden tech-card px-3.5 py-3 transition-colors hover:border-border-strong">
       <span
         aria-hidden="true"
         className="absolute inset-y-0 left-0 w-[2.5px] opacity-70"

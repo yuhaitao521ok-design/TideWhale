@@ -69,10 +69,10 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
   }
 
   const navItemClass =
-    "group relative flex items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
+    "group relative flex items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-medium text-muted-foreground transition-all duration-200 hover:bg-hover hover:text-foreground";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+    <header className="tech-header sticky top-0 z-40">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 lg:px-6 xl:max-w-[1640px] 2xl:max-w-[2200px]">
         <Link
           href="/"
@@ -100,7 +100,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
               href="/"
               aria-haspopup="menu"
               aria-expanded={navMenu === "market"}
-              className={`${navItemClass} ${navMenu === "market" ? "bg-muted text-foreground" : ""}`}
+              className={`${navItemClass} ${navMenu === "market" ? "tech-nav-active" : ""}`}
             >
               <svg
                 width="15"
@@ -120,7 +120,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
               </svg>
               {t("行情")}
               <span
-                className={`pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-accent transition-transform duration-200 ${
+                className={`pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full tech-nav-underline transition-transform duration-200 ${
                   isDashboard ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
                 }`}
               />
@@ -128,7 +128,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
 
             {navMenu === "market" && (
               <div role="menu" className="absolute left-0 top-full z-50 w-[230px] pt-1">
-                <div className="rounded-xl border border-border bg-popover p-1 shadow-[var(--shadow-pop)] rise">
+                <div className="tech-card bg-popover p-1 rise">
                   {MARKET_ITEMS.map((item) => (
                     <button
                       key={item.key}
@@ -157,11 +157,11 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
                 key={page.key}
                 href={page.href}
                 aria-current={active ? "page" : undefined}
-                className={`${navItemClass} ${active ? "bg-muted text-foreground" : ""}`}
+                className={`${navItemClass} ${active ? "tech-nav-active" : ""}`}
               >
                 {t(page.label)}
                 <span
-                  className={`pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-accent transition-transform duration-200 ${
+                  className={`pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full tech-nav-underline transition-transform duration-200 ${
                     active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
                   }`}
                 />

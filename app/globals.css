@@ -149,6 +149,44 @@
   --ring: rgba(129, 140, 248, 0.4);
 }
 
+/* 科技感令牌：深浅两套主题各自覆盖，工具类只引用变量 */
+:root,
+.dark {
+  --cyan: #06b6d4;
+  --tech-gradient: linear-gradient(120deg, #6366f1 0%, #22d3ee 100%);
+  --tech-gradient-soft: linear-gradient(120deg, rgba(99, 102, 241, 0.14) 0%, rgba(34, 211, 238, 0.12) 100%);
+}
+
+:root {
+  --surface: linear-gradient(180deg, #ffffff 0%, #fbfbfd 100%);
+  --surface-flat: #ffffff;
+  --tech-ring: rgba(15, 23, 42, 0.09);
+  --tech-ring-strong: rgba(99, 102, 241, 0.28);
+  --tech-highlight: rgba(255, 255, 255, 0.9);
+  --tech-shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 18px 40px -28px rgba(15, 23, 42, 0.35);
+  --tech-shadow-hover: 0 2px 4px rgba(9, 9, 11, 0.05), 0 26px 50px -30px rgba(79, 70, 229, 0.45);
+  --tech-glow: rgba(99, 102, 241, 0.16);
+  --grid-line: rgba(15, 23, 42, 0.045);
+  --tech-body-glow-1: rgba(99, 102, 241, 0.10);
+  --tech-body-glow-2: rgba(34, 211, 238, 0.08);
+}
+
+.dark {
+  --cyan: #22d3ee;
+  --tech-gradient: linear-gradient(120deg, #818cf8 0%, #22d3ee 100%);
+  --tech-gradient-soft: linear-gradient(120deg, rgba(129, 140, 248, 0.16) 0%, rgba(34, 211, 238, 0.12) 100%);
+  --surface: linear-gradient(180deg, #12131a 0%, #0e0f15 100%);
+  --surface-flat: #12131a;
+  --tech-ring: rgba(148, 163, 184, 0.16);
+  --tech-ring-strong: rgba(129, 140, 248, 0.42);
+  --tech-highlight: rgba(255, 255, 255, 0.06);
+  --tech-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 22px 44px -30px rgba(0, 0, 0, 0.85);
+  --tech-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.5), 0 30px 60px -32px rgba(99, 102, 241, 0.55);
+  --tech-glow: rgba(129, 140, 248, 0.22);
+  --grid-line: rgba(148, 163, 184, 0.06);
+  --tech-body-glow-1: rgba(79, 70, 229, 0.22);
+  --tech-body-glow-2: rgba(14, 116, 144, 0.18);
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -530,6 +568,291 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .auth-tide-track {
     animation: none;
+  }
+}
+
+
+/* -------------------------------------------------------------------------- */
+/*  科技感设计系统                                                              */
+/*  目标：卡片像「浮在星云上的玻璃」，强调色统一走 靛蓝→青 双色渐变              */
+/*  做法：① 令牌（上面 :root / .dark）② 语义类（tech-*）③ 页面底纹                 */
+/*  组件里只保留 1 个语义类 + 布局工具类，换肤时只改这里                          */
+/* -------------------------------------------------------------------------- */
+
+@layer components {
+  /* ------------------------------- 页面底纹 -------------------------------- */
+  .tech-page {
+    position: relative;
+    isolation: isolate;
+  }
+
+  /* 两团固定的星云光斑：左上靛蓝、右上青 */
+  .tech-page::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      radial-gradient(1100px 620px at 8% -14%, var(--tech-body-glow-1), transparent 62%),
+      radial-gradient(900px 560px at 92% 2%, var(--tech-body-glow-2), transparent 58%);
+  }
+
+  /* 极细坐标纸：只在上半部分出现，往下淡出，避免整页发花 */
+  .tech-page::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(120% 80% at 50% -10%, #000 0%, transparent 70%);
+    mask-image: radial-gradient(120% 80% at 50% -10%, #000 0%, transparent 70%);
+  }
+
+  /* -------------------------------- 卡片 ---------------------------------- */
+  .tech-card {
+    position: relative;
+    border-radius: 12px;
+    border: 1px solid var(--tech-ring);
+    background: var(--surface);
+    box-shadow: var(--tech-shadow), inset 0 1px 0 var(--tech-highlight);
+    transition:
+      border-color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  .tech-card:hover {
+    border-color: var(--tech-ring-strong);
+    box-shadow: var(--tech-shadow-hover), inset 0 1px 0 var(--tech-highlight);
+  }
+
+  /* 卡片头：极淡的渐变 + 细分割线，比纯灰线更有层次 */
+  .tech-card-head {
+    border-bottom: 1px solid var(--tech-ring);
+    background: linear-gradient(180deg, rgba(99, 102, 241, 0.05), transparent);
+  }
+
+  .dark .tech-card-head {
+    background: linear-gradient(180deg, rgba(129, 140, 248, 0.08), transparent);
+  }
+
+  /* 统计格 / 表头这类「贴边的小块」：悬停时浮出双色渐变的极淡底 */
+  .tech-tile {
+    background: var(--surface-flat);
+    transition: background 0.2s ease;
+  }
+
+  .tech-tile:hover {
+    background-image: var(--tech-gradient-soft);
+  }
+
+  /* -------------------------------- 按钮 ---------------------------------- */
+  .tech-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    border-radius: 8px;
+    border: 1px solid var(--tech-ring);
+    background: var(--surface-flat);
+    color: var(--muted-foreground);
+    font-weight: 500;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      background 0.2s ease;
+  }
+
+  .tech-btn:hover {
+    color: var(--foreground);
+    border-color: var(--tech-ring-strong);
+    box-shadow: 0 8px 18px -14px var(--tech-glow);
+  }
+
+  .tech-btn:disabled {
+    opacity: 0.4;
+    box-shadow: none;
+  }
+
+  /* 主按钮：双色渐变 + 内高光 + 柔和投影 */
+  .tech-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background-image: var(--tech-gradient);
+    color: #fff;
+    font-weight: 500;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 10px 24px -14px rgba(79, 70, 229, 0.9);
+    transition:
+      filter 0.2s ease,
+      transform 0.12s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .tech-btn-primary:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      0 14px 28px -14px rgba(79, 70, 229, 0.95);
+  }
+
+  .tech-btn-primary:active {
+    transform: translateY(1px);
+  }
+
+  /* -------------------------------- 标题 ---------------------------------- */
+  /* 渐变标题：用于页面主标题的强调片段 */
+  .tech-title {
+    background-image: var(--tech-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* 页面标题前的双色小竖条 */
+  .tech-title-bar::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 16px;
+    margin-right: 8px;
+    border-radius: 999px;
+    vertical-align: -2px;
+    background-image: var(--tech-gradient);
+    box-shadow: 0 0 10px -1px var(--tech-glow);
+  }
+
+  /* ------------------------------ 顶部导航玻璃 ------------------------------ */
+  .tech-header {
+    position: relative;
+    border-bottom: 1px solid var(--tech-ring);
+    background: color-mix(in srgb, var(--background) 80%, transparent);
+    backdrop-filter: blur(16px) saturate(1.25);
+    -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  }
+
+  /* 底边一条中间亮、两头淡的双色发丝，滚动时也有「接缝感」 */
+  .tech-header::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--tech-ring-strong), transparent);
+    opacity: 0.55;
+  }
+
+  /* 导航项：选中态是双色渐变胶囊 + 内描边，而不是一块灰底 */
+  .tech-nav-active {
+    background-image: var(--tech-gradient-soft);
+    box-shadow: inset 0 0 0 1px var(--tech-ring-strong);
+    color: var(--foreground);
+  }
+
+  .tech-nav-underline {
+    background-image: var(--tech-gradient);
+  }
+
+  /* 小徽标（VIP / 状态） */
+  .tech-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 6px;
+    border: 1px solid var(--tech-ring);
+    background: var(--surface-flat);
+    padding: 1px 6px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+
+  /*
+   * 主按钮（bg-accent + 按钮高度的元素）：只加内高光与柔和投影，不改颜色。
+   * 这样亮/暗两套主题下文字对比度都不受影响（改渐变会踩到白字/深字的对比度坑）。
+   */
+  .bg-accent.h-7,
+  .bg-accent.h-8,
+  .bg-accent.h-9,
+  .bg-accent.h-10 {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 10px 22px -16px var(--tech-glow);
+  }
+
+  /* 卡片标题自动带一根双色小竖条 —— 不用逐页改 <h2> 就能统一风格 */
+  .tech-card-head h2::before,
+  .tech-card-head h3::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 11px;
+    margin-right: 7px;
+    border-radius: 999px;
+    vertical-align: -1px;
+    background-image: var(--tech-gradient);
+    box-shadow: 0 0 8px -2px var(--tech-glow);
+  }
+
+  /*
+   * 兼容既有写法：站点里成百上千个小按钮都是 `rounded-md border border-border …`，
+   * 在这里统一补上描边过渡与悬停高亮，避免逐一改 className（也避免布局风险）。
+   */
+  .rounded-md.border.border-border,
+  .rounded-lg.border.border-border {
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease,
+      color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .rounded-md.border.border-border:hover,
+  .rounded-lg.border.border-border:hover {
+    border-color: var(--tech-ring-strong);
+  }
+}
+
+/* ------------------------------ 基础元素统一 ------------------------------ */
+
+/* 表单控件：聚焦时一圈冷色光晕 + 双色描边，全站生效，无需逐页改 */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--tech-ring-strong);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+::selection {
+  background: rgba(99, 102, 241, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tech-card,
+  .tech-btn,
+  .tech-btn-primary,
+  .tech-tile {
+    transition: none;
   }
 }
 

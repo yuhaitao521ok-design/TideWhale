@@ -7,7 +7,11 @@ export default function SiteFooter() {
   const { t } = useI18n();
 
   return (
-    <footer className="mt-4 border-t border-border">
+    <footer className="relative mt-4 border-t border-[color:var(--tech-ring)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-px h-px bg-[linear-gradient(90deg,transparent,var(--tech-ring-strong),transparent)] opacity-60"
+      />
       <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 pb-24 pt-6 text-[12.5px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between lg:px-6 lg:pb-6 xl:max-w-[1640px] 2xl:max-w-[2200px]">
         <p>
           {t("数据来源 Yahoo Finance / Nasdaq / Perplexity · 行情可能延迟 15 分钟 · 仅供学习研究，不构成投资建议")}
