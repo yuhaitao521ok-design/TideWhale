@@ -27,3 +27,26 @@ export function useThemeMode(): ThemeMode {
 
   return theme;
 }
+
+/** 主题的 localStorage key（与根布局的首帧脚本共用同一个） */
+export const THEME_STORAGE_KEY = "data-insider:theme";
+
+/**
+ * 直接设置明暗（不需要按钮）。
+ *
+ * 只改 `<html class="dark">` 并写 localStorage：
+ *  - `useThemeMode()` 观察 class 变化，会自动重渲染；
+ *  - 首帧脚本读同一个 key，刷新后不会闪白。
+ *
+ * 后台「换一套配色」要随机切换明暗，就靠这个函数。
+ */
+export function setThemeMode(mode: ThemeMode): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", mode === "dark");
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+  } catch {
+    // 隐私模式写入失败时，至少当前会话已经切过去了
+  }
+}
+

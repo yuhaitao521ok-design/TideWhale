@@ -328,18 +328,6 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
             onChange={changeAppearance}
             syncState={syncState}
           />
-          <Link
-            href="/"
-            className="inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
-          >
-            ← {t("回到首页")}
-          </Link>
-          <Link
-            href="/api/health"
-            className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:text-accent"
-          >
-            {t("公开健康接口")}
-          </Link>
           <button
             type="button"
             onClick={refresh}
@@ -599,6 +587,28 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       <p className="mt-4 text-[11.5px] text-muted-foreground">
         {t("数据来自 service role，只展示汇总与最近记录，不含任何密钥")}
       </p>
+
+      {/* 页脚导航：离开后台 / 运维自检都放这里，别再挤进右上角的操作按钮里 */}
+      <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-[12px] text-muted-foreground">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+        >
+          ← {t("回到首页")}
+        </Link>
+        <a
+          href="/api/health"
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+          title={t("运维排障用：返回服务与数据库的自检结果")}
+        >
+          {t("健康自检（JSON）")}
+        </a>
+        <span className="text-[11.5px] text-muted-foreground/80">
+          {t("运维排障用：返回服务与数据库的自检结果，页面不需要它")}
+        </span>
+      </footer>
     </div>
   );
 }

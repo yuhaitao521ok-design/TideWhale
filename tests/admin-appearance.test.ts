@@ -21,6 +21,7 @@ import {
   normalizePalette,
   paletteForScope,
   randomPalette,
+  randomPalettePair,
   readableForeground,
   readAdminAppearance,
   relativeLuminance,
@@ -369,3 +370,81 @@ test("每个色板色值都能生成可读主题（防止某个颜色被漏掉�
   }
 });
 
+
+
+/* ------------------------ 一键随机（含明暗）的新行为 ------------------------ */
+
+test("randomPalettePair：一次给出亮 + 暗两套合法配色，并建议一个明暗", () => {
+  for (let index = 0; index < 60; index += 1) {
+    const pair = randomPalettePair(seeded(index + 1));
+    assert.ok(pair.theme === "light" || pair.theme === "dark");
+    for (const palette of [pair.light, pair.dark]) {
+      for (const hex of [palette.page, palette.card, palette.accent]) {
+        assert.equal(normalizeHex(hex), hex, `生成的色值不合法：${hex}`);
+      }
+    }
+    // 两套都必须是「能看清字」的主题
+    for (const palette of [pair.light, pair.dark]) {
+      const vars = buildAdminThemeVars(palette);
+      assert.ok(
+        contrastRatio(vars["--foreground"], palette.card) >= ADMIN_MIN_TEXT_CONTRAST,
+        "成对配色的卡片对比度不足",
+      );
+    }
+  }
+});
+
+test("randomPalettePair：同一色系，亮暗并非同一套（否则切明暗就白切了）", () => {
+  const pair = randomPalettePair(seeded(7));
+  assert.notEqual(pair.light.page, pair.dark.page);
+  assert.notEqual(pair.light.card, pair.dark.card);
+  // 亮色更亮、暗色更暗
+  assert.ok(relativeLuminance(pair.light.card) > relativeLuminance(pair.dark.card));
+});
+
+test("浅色随机也看得出颜色：页面不是纯白，且与卡片有明显层次", () => {
+  for (let index = 0; index < 120; index += 1) {
+    const { light } = randomPalettePair(seeded(index + 1));
+    // 之前浅色 L≈0.98 → 看起来像没变色；现在要求页面亮度低于 0.95
+    assert.ok(
+      relativeLuminance(light.page) < 0.95,
+      `浅色页面太接近白色：${light.page}`,
+    );
+    // 页面与卡片之间要有可见差别
+    assert.ok(
+      contrastRatio(light.page, light.card) >= 1.05,
+      `页面与卡片几乎同色：${light.page} / ${light.card}`,
+    );
+  }
+});
+
+test("深色随机：卡片比页面亮，文字对比度达标", () => {
+  for (let index = 0; index < 120; index += 1) {
+    const { dark } = randomPalettePair(seeded(index + 1));
+    assert.ok(
+      relativeLuminance(dark.card) > relativeLuminance(dark.page),
+      `深色卡片应该比页面亮：${dark.page} / ${dark.card}`,
+    );
+    const vars = buildAdminThemeVars(dark);
+    assert.ok(contrastRatio(vars["--foreground"], dark.page) >= ADMIN_MIN_TEXT_CONTRAST);
+  }
+});
+
+test("按钮色：与卡片至少 3:1，不会「陷」进背景", () => {
+  for (let index = 0; index < 120; index += 1) {
+    const pair = randomPalettePair(seeded(index + 1));
+    for (const palette of [pair.light, pair.dark]) {
+      assert.ok(
+        contrastRatio(palette.accent, palette.card) >= 3,
+        `按钮与卡片对比不足：${palette.accent} / ${palette.card}`,
+      );
+    }
+  }
+});
+
+test("randomPalette 仍然返回单套配色（兼容旧调用）", () => {
+  const palette = randomPalette(seeded(3));
+  assert.equal(normalizeHex(palette.page), palette.page);
+  assert.equal(normalizeHex(palette.card), palette.card);
+  assert.equal(normalizeHex(palette.accent), palette.accent);
+});
