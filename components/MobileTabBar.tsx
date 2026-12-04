@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isPublicAuthPath } from "@/lib/auth/guard";
 import { useI18n } from "@/lib/i18n";
 import { NAV_MOBILE_ONLY_CLASS, useNavStyle } from "@/lib/nav-style";
 
@@ -263,6 +264,10 @@ export default function MobileTabBar() {
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const seq = useRef(0);
 
+  // 登录 / 注册等认证页不显示底部导航：那些 tab 指向的页面都要登录，
+  // 摆在这里只会让访客点了被弹回登录页。
+  const isAuthPage = pathname ? isPublicAuthPath(pathname) : false;
+
   const spawnRipple = useCallback((key: string) => {
     const id = (seq.current += 1);
     setRipples((prev) => [...prev.slice(-3), { key, id }]);
@@ -289,6 +294,8 @@ export default function MobileTabBar() {
     onRelease,
     label: t,
   };
+
+  if (isAuthPage) return null;
 
   return navStyle === "capsule" ? <CapsuleNav {...shared} /> : <CrystalNav {...shared} />;
 }

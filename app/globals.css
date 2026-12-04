@@ -507,3 +507,29 @@ body {
   color: hsl(var(--news-hue) 85% 74%);
   background: hsl(var(--news-hue) 70% 55% / 0.2);
 }
+
+/* -------------------------------------------------------------------------- */
+/*  登录页品牌海报：潮汐曲线缓慢横移                                             */
+/*  两条曲线拼成 200% 宽、整体左移 50% —— 首尾形状一致，循环处看不出接缝          */
+/* -------------------------------------------------------------------------- */
+
+@keyframes auth-tide-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.auth-tide-track {
+  animation: auth-tide-drift 24s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-tide-track {
+    animation: none;
+  }
+}
+

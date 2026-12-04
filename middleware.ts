@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getSupabaseConfig, isAuthEnabled } from "@/lib/auth/config";
+import { getSupabaseConfig, hasSupabaseConfig, isAuthEnabled } from "@/lib/auth/config";
+import { hasAuthCookie, loginRedirectPath, needsLogin } from "@/lib/auth/guard";
 import { legacyRedirectUrl, parseHostList } from "@/lib/legacy-redirect";
 
 /**
@@ -23,7 +24,8 @@ const AUTH_ROUTE_RE =
 
 /**
  * 1. 307 legacy `*.workers.dev` → canonical domain (keeps old links working).
- * 2. Refresh Supabase auth cookies for auth routes only.
+ * 2. 登录墙：没有会话 cookie 的访客只能看到登录 / 注册 / 找回密码 / 分享页。
+ * 3. Refresh Supabase auth cookies for auth routes only.
  */
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -38,6 +40,18 @@ export async function middleware(request: NextRequest) {
   });
   if (redirectUrl) {
     return NextResponse.redirect(redirectUrl, 307);
+  }
+
+  // 只做「cookie 在不在」的秒级判断：缺 cookie 的访客一律进登录页，
+  // 深链用 ?next= 记住原地址（首页除外，登录后回首页本来就是默认落点）。
+  const authReady = isAuthEnabled() && hasSupabaseConfig();
+  if (authReady && needsLogin(pathname) && !hasAuthCookie(request.cookies.getAll())) {
+    const url = request.nextUrl.clone();
+    const target = loginRedirectPath(pathname, search);
+    const [targetPath, targetQuery = ""] = target.split("?");
+    url.pathname = targetPath;
+    url.search = targetQuery ? `?${targetQuery}` : "";
+    return NextResponse.redirect(url, 307);
   }
 
   if (!isAuthEnabled()) return NextResponse.next();

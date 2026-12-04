@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import PageShell from "@/components/PageShell";
-import AuthCard, { AuthMessage, authButtonClass, authInputClass } from "@/components/auth/AuthCard";
+import AuthCard, {
+  AuthHeading,
+  AuthMessage,
+  AuthPassword,
+  authButtonClass,
+} from "@/components/auth/AuthCard";
 import { useI18n } from "@/lib/i18n";
 
 export default function ResetPasswordPage() {
@@ -49,53 +53,45 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <PageShell title={t("更新密码")} description={t("登录后可在多设备同步自选股")}>
-      <AuthCard>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("新密码")}</span>
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className={authInputClass}
-              placeholder="••••••••"
-            />
-          </label>
+    <AuthCard>
+      <AuthHeading title={t("设置新密码")} subtitle={t("新密码至少 8 位，更新后用新密码重新登录")} />
 
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("确认密码")}</span>
-            <input
-              type="password"
-              name="confirm"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-              className={authInputClass}
-              placeholder="••••••••"
-            />
-          </label>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <AuthPassword
+          label={t("新密码")}
+          name="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder="••••••••"
+        />
 
-          {error && <AuthMessage tone="error">{error}</AuthMessage>}
-          {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+        <AuthPassword
+          label={t("确认密码")}
+          name="confirm"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+          placeholder="••••••••"
+        />
 
-          <button type="submit" className={authButtonClass} disabled={loading}>
-            {loading ? t("更新密码") : t("更新密码")}
-          </button>
-        </form>
+        {error && <AuthMessage tone="error">{error}</AuthMessage>}
+        {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
 
-        <p className="mt-4 text-center text-[13px] text-muted-foreground">
-          <Link href="/login" className="font-medium text-accent hover:underline">
-            {t("去登录")}
-          </Link>
-        </p>
-      </AuthCard>
-    </PageShell>
+        <button type="submit" className={authButtonClass} disabled={loading}>
+          {loading ? t("提交中…") : t("更新密码")}
+        </button>
+      </form>
+
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">
+        <Link href="/login" className="font-medium text-accent hover:underline">
+          {t("去登录")}
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import PageShell from "@/components/PageShell";
 import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import AuthCard, {
   AuthDivider,
+  AuthHeading,
+  AuthInput,
   AuthMessage,
+  AuthPassword,
   GoogleButton,
   authButtonClass,
-  authInputClass,
 } from "@/components/auth/AuthCard";
+import { sanitizeNextPath } from "@/lib/auth/guard";
 import { useI18n } from "@/lib/i18n";
 
 export default function LoginPage() {
@@ -26,12 +28,30 @@ export default function LoginPage() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const onTurnstile = useCallback((token: string) => setTurnstileToken(token), []);
 
-  // `?next=` lets invite links bounce back after signing in. Read it from the
-  // URL instead of useSearchParams so the page stays statically renderable.
+  // `?next=` 由登录墙写入（例如 /backtest?range=5Y），登录后原地返回。
+  // 从 window.location 读而不是 useSearchParams，页面保持可静态渲染。
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("next") ?? "";
-    if (raw.startsWith("/") && !raw.startsWith("//")) setNextPath(raw);
+    const raw = new URLSearchParams(window.location.search).get("next");
+    setNextPath(sanitizeNextPath(raw));
   }, []);
+
+  // 已经登录的人不该再看到登录表单：先问一次会话接口（顺带触发 cookie 刷新），
+  // 有用户就直接送进去。接口失败 / 未启用认证时安静地留在表单上。
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { authEnabled?: boolean; user?: { id?: string } | null } | null) => {
+        if (cancelled || !data?.authEnabled || !data.user) return;
+        router.replace(nextPath || "/");
+      })
+      .catch(() => {
+        // 会话接口不可用时不要拦着用户手动登录
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [nextPath, router]);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,62 +78,71 @@ export default function LoginPage() {
   }
 
   return (
-    <PageShell title={t("登录")} description={t("登录后可在多设备同步自选股")}>
-      <AuthCard>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("邮箱")}</span>
-            <input
-              type="email"
-              name="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={authInputClass}
-              placeholder="you@example.com"
-            />
-          </label>
+    <AuthCard>
+      <AuthHeading
+        title={t("登录 TideWhale")}
+        subtitle={
+          nextPath
+            ? `${t("登录后继续访问")} ${nextPath}`
+            : t("登录后自选股、分组与回测参数会跟着账号同步")
+        }
+      />
 
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("密码")}</span>
-            <input
-              type="password"
-              name="password"
-              autoComplete="current-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className={authInputClass}
-              placeholder="••••••••"
-            />
-          </label>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <AuthInput
+          label={t("邮箱")}
+          type="email"
+          name="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="you@example.com"
+        />
 
-          {error && <AuthMessage tone="error">{error}</AuthMessage>}
-
-          <TurnstileWidget onToken={onTurnstile} action="login" />
-
-          <button type="submit" className={authButtonClass} disabled={loading}>
-            {loading ? t("登录中…") : t("登录")}
-          </button>
-        </form>
-
-        <AuthDivider />
-        <GoogleButton label={t("使用 Google 登录")} />
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
-          <Link href="/forgot-password" className="hover:text-foreground">
-            {t("忘记密码？")}
-          </Link>
-          <span>
-            {t("还没有账号？")}{" "}
-            <Link href="/signup" className="font-medium text-accent hover:underline">
-              {t("注册一个")}
+        <AuthPassword
+          label={t("密码")}
+          name="password"
+          autoComplete="current-password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder="••••••••"
+          hint={
+            <Link
+              href="/forgot-password"
+              className="text-[12.5px] text-muted-foreground transition-colors hover:text-accent"
+            >
+              {t("忘记密码？")}
             </Link>
-          </span>
-        </div>
-      </AuthCard>
-    </PageShell>
+          }
+        />
+
+        {error && <AuthMessage tone="error">{error}</AuthMessage>}
+
+        <TurnstileWidget onToken={onTurnstile} action="login" />
+
+        <button type="submit" className={authButtonClass} disabled={loading}>
+          {loading && (
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent-foreground/30 border-t-accent-foreground"
+            />
+          )}
+          {loading ? t("登录中…") : t("登录")}
+        </button>
+      </form>
+
+      <AuthDivider label={t("或")} />
+      <GoogleButton label={t("使用 Google 登录")} />
+
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">
+        {t("还没有账号？")}{" "}
+        <Link href="/signup" className="font-medium text-accent hover:underline">
+          {t("注册一个")}
+        </Link>
+      </p>
+    </AuthCard>
   );
 }

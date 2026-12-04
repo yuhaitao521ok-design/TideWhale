@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 
-import PageShell from "@/components/PageShell";
 import TurnstileWidget from "@/components/auth/TurnstileWidget";
 import AuthCard, {
   AuthDivider,
+  AuthHeading,
+  AuthInput,
   AuthMessage,
+  AuthPassword,
   GoogleButton,
   authButtonClass,
-  authInputClass,
 } from "@/components/auth/AuthCard";
 import { useI18n } from "@/lib/i18n";
 
@@ -65,72 +66,69 @@ export default function SignupPage() {
   }
 
   return (
-    <PageShell title={t("注册")} description={t("登录后可在多设备同步自选股")}>
-      <AuthCard>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("显示名称（可选）")}</span>
-            <input
-              type="text"
-              name="displayName"
-              autoComplete="name"
-              maxLength={60}
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              className={authInputClass}
-              placeholder="Alex"
+    <AuthCard>
+      <AuthHeading title={t("创建账号")} subtitle={t("一个账号，全站通用：行情、研究、回测进度都会保存")} />
+
+      <form onSubmit={onSubmit} className="space-y-4">
+        <AuthInput
+          label={t("显示名称（可选）")}
+          type="text"
+          name="displayName"
+          autoComplete="name"
+          maxLength={60}
+          value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)}
+          placeholder="Alex"
+        />
+
+        <AuthInput
+          label={t("邮箱")}
+          type="email"
+          name="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="you@example.com"
+        />
+
+        <AuthPassword
+          label={t("密码")}
+          name="password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder="••••••••"
+          hint={<span className="text-[12px] text-muted-foreground">{t("至少 8 位")}</span>}
+        />
+
+        {error && <AuthMessage tone="error">{error}</AuthMessage>}
+        {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+
+        <TurnstileWidget onToken={onTurnstile} action="signup" />
+
+        <button type="submit" className={authButtonClass} disabled={loading}>
+          {loading && (
+            <span
+              aria-hidden="true"
+              className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-accent-foreground/30 border-t-accent-foreground"
             />
-          </label>
+          )}
+          {loading ? t("注册中…") : t("创建账号")}
+        </button>
+      </form>
 
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("邮箱")}</span>
-            <input
-              type="email"
-              name="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={authInputClass}
-              placeholder="you@example.com"
-            />
-          </label>
+      <AuthDivider label={t("或")} />
+      <GoogleButton label={t("使用 Google 登录")} />
 
-          <label className="block space-y-1.5">
-            <span className="text-[13px] font-medium text-foreground">{t("密码")}</span>
-            <input
-              type="password"
-              name="password"
-              autoComplete="new-password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className={authInputClass}
-              placeholder="••••••••"
-            />
-          </label>
-
-          {error && <AuthMessage tone="error">{error}</AuthMessage>}
-          {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
-
-          <TurnstileWidget onToken={onTurnstile} action="signup" />
-
-          <button type="submit" className={authButtonClass} disabled={loading}>
-            {loading ? t("注册中…") : t("创建账号")}
-          </button>
-        </form>
-
-        <AuthDivider />
-        <GoogleButton label={t("使用 Google 登录")} />
-
-        <p className="mt-4 text-center text-[13px] text-muted-foreground">
-          {t("已有账号？")}{" "}
-          <Link href="/login" className="font-medium text-accent hover:underline">
-            {t("去登录")}
-          </Link>
-        </p>
-      </AuthCard>
-    </PageShell>
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">
+        {t("已有账号？")}{" "}
+        <Link href="/login" className="font-medium text-accent hover:underline">
+          {t("去登录")}
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
