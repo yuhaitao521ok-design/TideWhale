@@ -10,6 +10,7 @@ import AuthCard, {
   authButtonClass,
 } from "@/components/auth/AuthCard";
 import { useI18n } from "@/lib/i18n";
+import { authErrorSource } from "@/lib/auth/errors";
 
 export default function ResetPasswordPage() {
   const { t } = useI18n();
@@ -24,11 +25,11 @@ export default function ResetPasswordPage() {
     setError(null);
     setNotice(null);
     if (password.length < 8) {
-      setError(t("密码至少 8 位"));
+      setError("密码至少 8 位");
       return;
     }
     if (password !== confirm) {
-      setError(t("两次密码不一致"));
+      setError("两次密码不一致");
       return;
     }
 
@@ -39,14 +40,14 @@ export default function ResetPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
       if (!response.ok) {
-        setError(data.error || t("密码更新失败，请重新申请重置邮件"));
+        setError(authErrorSource(data, "密码更新失败，请重新申请重置邮件"));
         return;
       }
-      setNotice(t("密码已更新，请重新登录"));
+      setNotice("密码已更新，请重新登录");
     } catch {
-      setError(t("密码更新失败，请重新申请重置邮件"));
+      setError("密码更新失败，请重新申请重置邮件");
     } finally {
       setLoading(false);
     }
@@ -79,8 +80,8 @@ export default function ResetPasswordPage() {
           placeholder="••••••••"
         />
 
-        {error && <AuthMessage tone="error">{error}</AuthMessage>}
-        {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+        {error && <AuthMessage tone="error">{t(error)}</AuthMessage>}
+        {notice && <AuthMessage tone="success">{t(notice)}</AuthMessage>}
 
         <button type="submit" className={authButtonClass} disabled={loading}>
           {loading ? t("提交中…") : t("更新密码")}

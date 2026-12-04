@@ -15,6 +15,7 @@ import AuthCard, {
   authButtonClass,
 } from "@/components/auth/AuthCard";
 import { sanitizeNextPath } from "@/lib/auth/guard";
+import { authErrorSource, authErrorSourceFromQuery } from "@/lib/auth/errors";
 import { useI18n } from "@/lib/i18n";
 
 export default function LoginPage() {
@@ -29,10 +30,13 @@ export default function LoginPage() {
   const onTurnstile = useCallback((token: string) => setTurnstileToken(token), []);
 
   // `?next=` 由登录墙写入（例如 /backtest?range=5Y），登录后原地返回。
+  // `?error=` 由 Google 回调写入（google_unavailable / missing_code / callback_failed）。
   // 从 window.location 读而不是 useSearchParams，页面保持可静态渲染。
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get("next");
-    setNextPath(sanitizeNextPath(raw));
+    const params = new URLSearchParams(window.location.search);
+    setNextPath(sanitizeNextPath(params.get("next")));
+    const oauthError = authErrorSourceFromQuery(window.location.search);
+    if (oauthError) setError(oauthError);
   }, []);
 
   // 已经登录的人不该再看到登录表单：先问一次会话接口（顺带触发 cookie 刷新），
@@ -63,9 +67,9 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, turnstileToken }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
       if (!response.ok) {
-        setError(data.error || t("登录失败，请检查邮箱和密码"));
+        setError(authErrorSource(data, "登录失败，请检查邮箱和密码"));
         return;
       }
       router.replace(nextPath || "/");
@@ -119,7 +123,7 @@ export default function LoginPage() {
           }
         />
 
-        {error && <AuthMessage tone="error">{error}</AuthMessage>}
+        {error && <AuthMessage tone="error">{t(error)}</AuthMessage>}
 
         <TurnstileWidget onToken={onTurnstile} action="login" />
 

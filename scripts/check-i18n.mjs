@@ -106,7 +106,57 @@ if (byFile.size > 0) {
   console.log("");
 }
 
-const hasIssues = missing.length > 0 || untranslated.length > 0;
+/* -------------------------------------------------------------------------- */
+/*  认证页专项：中文文案必须「繁体 + 英文」都有                                   */
+/*  背景：`t(item.title)` 这种变量传参骗过了上面的 t("…") 正则，                    */
+/*       结果英文里出现「多Period行情」、繁体里整句仍是简体。                        */
+/* -------------------------------------------------------------------------- */
+
+function keysOf(source) {
+  const keys = new Set();
+  for (const match of source.matchAll(/^\s{2}"([^"]+)":/gm)) keys.add(match[1]);
+  return keys;
+}
+
+const messagesSource = readFileSync(join(ROOT, "lib/i18n-messages.ts"), "utf8");
+const enStart = messagesSource.indexOf("export const UI_EN");
+const HANT_KEYS = keysOf(enStart >= 0 ? messagesSource.slice(0, enStart) : messagesSource);
+const EN_KEYS = keysOf(enStart >= 0 ? messagesSource.slice(enStart) : "");
+
+const AUTH_SCOPE = [
+  join(ROOT, "components", "auth"),
+  join(ROOT, "app", "(auth)"),
+  join(ROOT, "lib", "auth", "errors.ts"),
+];
+
+const authLiteralGaps = [];
+for (const target of AUTH_SCOPE) {
+  const targets = statSync(target).isDirectory() ? walk(target) : [target];
+  for (const file of targets) {
+    if (file.endsWith(".d.ts")) continue;
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(/"([^"\n]{1,200})"/g)) {
+      const text = match[1];
+      if (!CJK.test(text) || text.startsWith("/")) continue;
+      const gaps = [];
+      if (!HANT_KEYS.has(text)) gaps.push("繁");
+      if (!EN_KEYS.has(text)) gaps.push("英");
+      if (gaps.length > 0) {
+        authLiteralGaps.push({ file: relative(ROOT, file), text, gaps: gaps.join("") });
+      }
+    }
+  }
+}
+
+if (authLiteralGaps.length > 0) {
+  console.log(`认证页文案缺翻译（${authLiteralGaps.length} 处，通常是变量传参 t() 漏进词典）：`);
+  for (const item of authLiteralGaps) {
+    console.log(`  ${item.file}（缺${item.gaps}）：${item.text}`);
+  }
+  console.log("");
+}
+
+const hasIssues = missing.length > 0 || untranslated.length > 0 || authLiteralGaps.length > 0;
 if (!hasIssues) {
   console.log("✅ 所有文案都已接入 t() 且有对应翻译");
 }
