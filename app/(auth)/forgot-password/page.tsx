@@ -11,6 +11,7 @@ import AuthCard, {
   authButtonClass,
 } from "@/components/auth/AuthCard";
 import { useI18n } from "@/lib/i18n";
+import { authErrorSource } from "@/lib/auth/errors";
 
 export default function ForgotPasswordPage() {
   const { t } = useI18n();
@@ -32,14 +33,14 @@ export default function ForgotPasswordPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, turnstileToken }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
       if (!response.ok) {
-        setError(data.error || t("邮件发送失败，请稍后重试"));
+        setError(authErrorSource(data, "邮件发送失败，请稍后重试"));
         return;
       }
-      setNotice(t("重置密码邮件已发送，请查收"));
+      setNotice("重置密码邮件已发送，请查收");
     } catch {
-      setError(t("邮件发送失败，请稍后重试"));
+      setError("邮件发送失败，请稍后重试");
     } finally {
       setLoading(false);
     }
@@ -64,8 +65,8 @@ export default function ForgotPasswordPage() {
           placeholder="you@example.com"
         />
 
-        {error && <AuthMessage tone="error">{error}</AuthMessage>}
-        {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+        {error && <AuthMessage tone="error">{t(error)}</AuthMessage>}
+        {notice && <AuthMessage tone="success">{t(notice)}</AuthMessage>}
 
         <TurnstileWidget onToken={onTurnstile} action="forgot" />
 

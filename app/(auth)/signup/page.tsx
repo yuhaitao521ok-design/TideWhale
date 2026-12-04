@@ -15,6 +15,7 @@ import AuthCard, {
   authButtonClass,
 } from "@/components/auth/AuthCard";
 import { useI18n } from "@/lib/i18n";
+import { authErrorSource } from "@/lib/auth/errors";
 
 export default function SignupPage() {
   const { t } = useI18n();
@@ -33,7 +34,7 @@ export default function SignupPage() {
     setError(null);
     setNotice(null);
     if (password.length < 8) {
-      setError(t("密码至少 8 位"));
+      setError("密码至少 8 位");
       return;
     }
 
@@ -46,20 +47,21 @@ export default function SignupPage() {
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
+        code?: string;
         needsConfirmation?: boolean;
       };
       if (!response.ok) {
-        setError(data.error || t("注册失败，请稍后重试"));
+        setError(authErrorSource(data, "注册失败，请稍后重试"));
         return;
       }
       if (data.needsConfirmation) {
-        setNotice(t("注册成功，请查收验证邮件"));
+        setNotice("注册成功，请查收验证邮件");
         return;
       }
       router.replace("/");
       router.refresh();
     } catch {
-      setError(t("注册失败，请稍后重试"));
+      setError("注册失败，请稍后重试");
     } finally {
       setLoading(false);
     }
@@ -104,8 +106,8 @@ export default function SignupPage() {
           hint={<span className="text-[12px] text-muted-foreground">{t("至少 8 位")}</span>}
         />
 
-        {error && <AuthMessage tone="error">{error}</AuthMessage>}
-        {notice && <AuthMessage tone="success">{notice}</AuthMessage>}
+        {error && <AuthMessage tone="error">{t(error)}</AuthMessage>}
+        {notice && <AuthMessage tone="success">{t(notice)}</AuthMessage>}
 
         <TurnstileWidget onToken={onTurnstile} action="signup" />
 
