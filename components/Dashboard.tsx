@@ -2558,7 +2558,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="tech-page min-h-screen bg-background">
       <SiteHeader onPickSymbol={addSymbol} />
 
       <main id="top" className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 lg:px-6 lg:pb-5 xl:max-w-[1640px] 2xl:max-w-[2200px]">
@@ -2610,7 +2610,7 @@ export default function Dashboard() {
         </div>
 
         {breadth && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-3 py-2 text-[12.5px] text-muted-foreground">
+          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border tech-tile px-3 py-2 text-[12.5px] text-muted-foreground">
             <span className="font-medium text-foreground">{t("自选股概览")}</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-positive" />
@@ -2667,9 +2667,9 @@ export default function Dashboard() {
         <div className="grid items-start gap-4 md:grid-cols-[290px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_320px] 2xl:grid-cols-[360px_minmax(0,1fr)_340px]">
           <aside
             id="watchlist"
-            className="scroll-mt-20 overflow-hidden rounded-xl border border-border bg-card md:sticky md:top-[68px] md:flex md:max-h-[calc(100vh-88px)] md:flex-col"
+            className="scroll-mt-20 overflow-hidden tech-card md:sticky md:top-[68px] md:flex md:max-h-[calc(100vh-88px)] md:flex-col"
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tech-card-head px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="whitespace-nowrap text-[14px] font-medium">{t("自选股")}</h2>
                 <span
@@ -3645,7 +3645,7 @@ export default function Dashboard() {
                   </button>
                 </div>
               )}
-            <article className="rounded-xl border border-border bg-card">
+            <article className="tech-card">
               <div className="p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
@@ -4008,7 +4008,7 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => void loadMarkets()}
-                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-left text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+                className="w-full rounded-lg border border-border tech-tile px-3 py-2 text-left text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               >
                 市场面板加载失败：{marketsError}（点击重试）
               </button>

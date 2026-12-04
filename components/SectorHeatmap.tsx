@@ -23,10 +23,10 @@ export default function SectorHeatmap({
   const { t } = useI18n();
   return (
     <section
-      className="overflow-hidden rounded-xl border border-border bg-card"
+      className="overflow-hidden tech-card"
       aria-label={t("板块热力图")}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+      <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
         <h2 className="text-[13px] font-medium">{t("板块热力")}</h2>
         <span className="text-[11px] text-muted-foreground">{t("SPDR 行业 ETF")} · {t("点击看走势")}</span>
       </div>

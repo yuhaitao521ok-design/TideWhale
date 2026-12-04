@@ -318,7 +318,7 @@ export default function TeamDashboard() {
       }
     >
       {workspacesError ? (
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="tech-card p-4">
           <p className="text-[13.5px] text-negative-text">{workspacesError}</p>
           <Link
             href="/login?next=/team"
@@ -330,7 +330,7 @@ export default function TeamDashboard() {
       ) : workspacesLoading ? (
         <p className="text-[13px] text-muted-foreground">{t("加载中")}…</p>
       ) : workspaces.length === 0 ? (
-        <p className="rounded-xl border border-border bg-card p-4 text-[13.5px] text-muted-foreground">
+        <p className="tech-card p-4 text-[13.5px] text-muted-foreground">
           {t("还没有工作区")}
         </p>
       ) : (
@@ -368,15 +368,15 @@ export default function TeamDashboard() {
 
 
           {teamError ? (
-            <p className="rounded-lg border border-border bg-card px-3 py-2 text-[13.5px] text-negative-text">
+            <p className="rounded-lg border border-border tech-tile px-3 py-2 text-[13.5px] text-negative-text">
               {teamError}
             </p>
           ) : teamLoading && !team ? (
             <p className="text-[13px] text-muted-foreground">{t("加载中")}…</p>
           ) : team ? (
             <div className="grid gap-4 lg:grid-cols-2">
-              <section className="rounded-xl border border-border bg-card">
-                <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <section className="tech-card">
+                <header className="flex items-center justify-between tech-card-head px-4 py-2.5">
                   <h2 className="text-[14px] font-medium text-foreground">
                     {t("成员")}{" "}
                     <span className="num text-[12.5px] text-muted-foreground">
@@ -445,8 +445,8 @@ export default function TeamDashboard() {
                 </ul>
               </section>
 
-              <section className="rounded-xl border border-border bg-card">
-                <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
+              <section className="tech-card">
+                <header className="flex items-center justify-between tech-card-head px-4 py-2.5">
                   <h2 className="text-[14px] font-medium text-foreground">
                     {t("待接受邀请")}{" "}
                     <span className="num text-[12.5px] text-muted-foreground">
@@ -458,7 +458,7 @@ export default function TeamDashboard() {
 
                 {team.canManage ? (
                   <>
-                    <div className="flex flex-wrap gap-2 border-b border-border px-4 py-2.5">
+                    <div className="flex flex-wrap gap-2 tech-card-head px-4 py-2.5">
                       <input
                         type="email"
                         value={inviteEmail}
@@ -570,8 +570,8 @@ export default function TeamDashboard() {
                 )}
               </section>
 
-              <section className="rounded-xl border border-border bg-card lg:col-span-2">
-                <header className="border-b border-border px-4 py-2.5">
+              <section className="tech-card lg:col-span-2">
+                <header className="tech-card-head px-4 py-2.5">
                   <h2 className="text-[14px] font-medium text-foreground">{t("审计日志")}</h2>
                 </header>
                 {!team.canManage ? (

@@ -44,7 +44,7 @@ export default function IndexOverview({
 
   return (
     <section
-      className="mb-4 overflow-hidden rounded-xl border border-border bg-card"
+      className="mb-4 overflow-hidden tech-card"
       aria-label={t("全球指数概览")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">

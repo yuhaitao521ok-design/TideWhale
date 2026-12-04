@@ -64,8 +64,8 @@ export default function CongressTradesCard({
   }, [trades, side, query]);
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+    <section className="overflow-hidden tech-card">
+      <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
         <h2 className="text-[14px] font-medium">{t("国会交易明细")}</h2>
         <span className="num rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
           {rows.length}

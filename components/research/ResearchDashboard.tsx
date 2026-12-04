@@ -665,13 +665,13 @@ export default function ResearchDashboard() {
       }
     >
       {error ? (
-        <p className="rounded-xl border border-border bg-card px-4 py-6 text-[13px] text-negative-text">
+        <p className="tech-card px-4 py-6 text-[13px] text-negative-text">
           {error}
         </p>
       ) : (
         <div className="space-y-4">
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <section className="overflow-hidden tech-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
               <div>
                 <h2 className="text-[14px] font-medium">{t("标的池")}</h2>
                 <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -709,8 +709,8 @@ export default function ResearchDashboard() {
             onToggle={() => setGuideOpen((prev) => !prev)}
           />
 
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <section className="overflow-hidden tech-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
               <div>
                 <h2 className="text-[14px] font-medium">{t("因子表")}</h2>
                 <p className="mt-0.5 text-[12px] text-muted-foreground">
@@ -746,8 +746,8 @@ export default function ResearchDashboard() {
           </section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <section className="overflow-hidden tech-card">
+              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                 <h2 className="text-[14px] font-medium">{t("动量热力图")}</h2>
                 <span className="text-[11.5px] text-muted-foreground">
                   {t("颜色深浅代表动量强弱，绿强红弱")}
@@ -773,8 +773,8 @@ export default function ResearchDashboard() {
               )}
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <section className="overflow-hidden tech-card">
+              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                 <h2 className="text-[14px] font-medium">{t("趋势结构")}</h2>
                 <span className="text-[11.5px] text-muted-foreground">
                   {t("共振分 = 价格与均线、短长动量的方向一致性")}
@@ -804,8 +804,8 @@ export default function ResearchDashboard() {
           />
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <section className="overflow-hidden tech-card">
+              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                 <h2 className="text-[14px] font-medium">{t("收益-风险象限")}</h2>
                 <span className="text-[11.5px] text-muted-foreground">
                   {t("横轴年化波动，纵轴年化收益")}
@@ -818,8 +818,8 @@ export default function ResearchDashboard() {
               />
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <section className="overflow-hidden tech-card">
+              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                 <h2 className="text-[14px] font-medium">{t("等权组合 vs 基准")}</h2>
                 <span className="text-[11.5px] text-muted-foreground">
                   {t("标的池等权持有，对比 SPY")}
@@ -829,8 +829,8 @@ export default function ResearchDashboard() {
             </section>
           </div>
 
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <section className="overflow-hidden tech-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
               <div>
                 <h2 className="text-[14px] font-medium">
                   {t("单只细节")}
@@ -897,8 +897,8 @@ export default function ResearchDashboard() {
           </section>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <section className="overflow-hidden tech-card">
+              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                 <h2 className="text-[14px] font-medium">{t("回撤水下图")}</h2>
                 <span className="text-[11.5px] text-muted-foreground">
                   {t("0% 线即历史新高，水下越深风险越大")}
@@ -913,8 +913,8 @@ export default function ResearchDashboard() {
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+            <section className="overflow-hidden tech-card">
+              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                 <h2 className="text-[14px] font-medium">{t("滚动相关性（60 日）")}</h2>
                 <span className="text-[11.5px] text-muted-foreground">
                   {focusRow ? `${focusRow.symbol} vs SPY` : "--"}

@@ -213,7 +213,7 @@ function OverviewCard({
 
   if (entry.status !== "done" || !entry.filing) {
     return (
-      <div className="rounded-xl border border-border bg-card px-3 py-3">
+      <div className="tech-card px-3 py-3">
         <div className="flex items-center gap-2">
           <Avatar name={investor.nameZh} size={30} />
           <div className="min-w-0 flex-1">
@@ -271,7 +271,7 @@ function OverviewCard({
     <button
       type="button"
       onClick={onOpen}
-      className="group flex w-full flex-col gap-2 rounded-xl border border-border bg-card px-3 py-3 text-left transition-colors hover:border-accent/40 hover:bg-hover"
+      className="group flex w-full flex-col gap-2 tech-card px-3 py-3 text-left transition-colors hover:border-accent/40 hover:bg-hover"
     >
       <div className="flex items-start gap-2">
         <Avatar name={investor.nameZh} size={30} />
@@ -485,8 +485,8 @@ function AggregatedChangeList({
 }) {
   const { t } = useI18n();
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+    <div className="overflow-hidden tech-card">
+      <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
         <h2
           className={`text-[13px] font-medium ${
             tone === "positive" ? "text-positive-text" : "text-negative-text"
@@ -1169,7 +1169,7 @@ export default function InstitutionsDashboard() {
     >
       {tab === "overview" ? (
         <div className="space-y-3">
-          <section className="rounded-xl border border-border bg-card px-4 py-3">
+          <section className="tech-card px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <div className="min-w-[84px]">
                 <p className="text-[11.5px] text-muted-foreground">{t("数据季度")}</p>
@@ -1260,7 +1260,7 @@ export default function InstitutionsDashboard() {
             />
           </section>
 
-          <section className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
+          <section className="flex flex-wrap items-center gap-2 tech-card px-3 py-2">
             <span className="text-[11.5px] text-muted-foreground">{t("筛选")}</span>
             {([
               { key: "all", label: t("全部名人") },
@@ -1304,7 +1304,7 @@ export default function InstitutionsDashboard() {
           </section>
 
           {overviewRows.length === 0 ? (
-            <p className="rounded-xl border border-border bg-card px-4 py-6 text-[13px] text-muted-foreground">
+            <p className="tech-card px-4 py-6 text-[13px] text-muted-foreground">
               {t("暂无数据")}
             </p>
           ) : (
@@ -1331,7 +1331,7 @@ export default function InstitutionsDashboard() {
         </div>
       ) : tab === "correlation" ? (
         <div className="space-y-3">
-          <section className="rounded-xl border border-border bg-card px-4 py-3">
+          <section className="tech-card px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <Stat
                 label={t("已加载")}
@@ -1399,7 +1399,7 @@ export default function InstitutionsDashboard() {
             </div>
           </section>
 
-          <details open className="rounded-xl border border-border bg-card px-4 py-3">
+          <details open className="tech-card px-4 py-3">
             <summary className="cursor-pointer text-[13.5px] font-medium text-foreground">
               {t("相关性系数怎么用")}
             </summary>
@@ -1448,8 +1448,8 @@ export default function InstitutionsDashboard() {
             </p>
           </details>
 
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+          <section className="overflow-hidden tech-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
               <h2 className="text-[14px] font-medium">{t("相关性矩阵")}</h2>
               <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <span>−1</span>
@@ -1552,8 +1552,8 @@ export default function InstitutionsDashboard() {
               </div>
             )}
           </section>
-          <section className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+          <section className="overflow-hidden tech-card">
+            <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
               <h2 className="text-[14px] font-medium">{t("相关性排行")}</h2>
               <select
                 value={corrFocusId}
@@ -1586,8 +1586,8 @@ export default function InstitutionsDashboard() {
         </div>
       ) : tab === "investors" ? (
         <div className="grid gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="min-w-0 self-start overflow-hidden rounded-xl border border-border bg-card xl:sticky xl:top-3">
-            <div className="flex items-center justify-between border-b border-border px-3 py-2">
+          <aside className="min-w-0 self-start overflow-hidden tech-card xl:sticky xl:top-3">
+            <div className="flex items-center justify-between tech-card-head px-3 py-2">
               <p className="text-[12.5px] font-medium text-muted-foreground">
                 {t("超级投资者")}
               </p>
@@ -1670,7 +1670,7 @@ export default function InstitutionsDashboard() {
           </aside>
 
           <div className="min-w-0 space-y-3">
-            <section className="overflow-hidden rounded-xl border border-border bg-card">
+            <section className="overflow-hidden tech-card">
               <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar name={investor.nameZh} size={40} />
                 <div className="min-w-0 flex-1">
@@ -1779,8 +1779,8 @@ export default function InstitutionsDashboard() {
                     failedFilings={filing?.failedFilings}
                   />
                 ) : (
-                <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
+                <section className="overflow-hidden tech-card">
+                  <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
                     <h2 className="text-[14px] font-medium">{t("前十大持仓")}</h2>
                     <span className="num text-[11.5px] text-muted-foreground">
                       {t("市值")} ↓
@@ -1839,8 +1839,8 @@ export default function InstitutionsDashboard() {
                 </section>
                 )}
 
-                <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+                <section className="overflow-hidden tech-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
                     <h2 className="text-[14px] font-medium">{t("近期调仓")}</h2>
                     <span className="text-[11.5px] text-muted-foreground">
                       {isCongress
@@ -1951,8 +1951,8 @@ export default function InstitutionsDashboard() {
                 </section>
 
                 {!isCongress && (
-                <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+                <section className="overflow-hidden tech-card">
+                  <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
                     <h2 className="text-[14px] font-medium">{t("持仓明细")}</h2>
                     <span className="num rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
                       {rows.length}
@@ -2077,7 +2077,7 @@ export default function InstitutionsDashboard() {
         </div>
       ) : (
         <div className="space-y-3">
-          <section className="rounded-xl border border-border bg-card px-3 py-2.5">
+          <section className="tech-card px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2 transition-colors focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/15">
                 <svg
@@ -2174,8 +2174,8 @@ export default function InstitutionsDashboard() {
               </section>
 
               <div className="grid gap-3 xl:grid-cols-2">
-                <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
+                <section className="overflow-hidden tech-card">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
                     {t("持仓变动统计")}
                   </h2>
                   <table className="w-full text-[13px]">
@@ -2203,8 +2203,8 @@ export default function InstitutionsDashboard() {
                   </table>
                 </section>
 
-                <section className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
+                <section className="overflow-hidden tech-card">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
                     {t("内部人交易")}
                   </h2>
                   {ownership.insider.length === 0 ? (
@@ -2261,7 +2261,7 @@ function ErrorCard({
   retry: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-5">
+    <div className="tech-card px-4 py-5">
       <p className="text-[13px] text-negative-text">{message}</p>
       <button
         type="button"

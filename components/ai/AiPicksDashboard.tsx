@@ -131,7 +131,7 @@ export default function AiPicksDashboard() {
       }
     >
       <div className="space-y-4">
-        <section className="rounded-xl border border-border bg-card p-3">
+        <section className="tech-card p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[12.5px] text-muted-foreground">{t("追加候选标的")}</span>
             <input
@@ -180,7 +180,7 @@ export default function AiPicksDashboard() {
             </div>
           </div>
         ) : error ? (
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="tech-card p-4">
             <p role="alert" className="text-[13px] text-negative-text">
               {t(error)}
             </p>
@@ -213,8 +213,8 @@ export default function AiPicksDashboard() {
             </section>
 
             {avoid.length > 0 && (
-              <section className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+              <section className="overflow-hidden tech-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
                   <h2 className="text-[13.5px] font-medium">{t("建议回避")}</h2>
                   <span className="text-[11.5px] text-muted-foreground">
                     {t("模型认为当下风险收益不占优")}
@@ -241,7 +241,7 @@ export default function AiPicksDashboard() {
             {showFactors && <FactorTable factors={data.factors} />}
 
             {data.citations.length > 0 && (
-              <section className="rounded-xl border border-border bg-card px-4 py-3">
+              <section className="tech-card px-4 py-3">
                 <p className="text-[12.5px] font-medium text-foreground">{t("引用来源")}</p>
                 <ul className="mt-1.5 space-y-1">
                   {data.citations.map((item) => (
@@ -280,7 +280,7 @@ function PickCard({ pick, rank }: { pick: AiPick; rank: number }) {
   const score = Math.max(0, Math.min(100, pick.score));
 
   return (
-    <article className="relative overflow-hidden rounded-xl border border-border bg-card p-3.5">
+    <article className="relative overflow-hidden tech-card p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-[12px] font-semibold text-accent">
@@ -349,8 +349,8 @@ function FactorTable({ factors }: { factors: AiPicksResponse["factors"] }) {
   const { t } = useI18n();
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+    <section className="overflow-hidden tech-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
         <h2 className="text-[13.5px] font-medium">{t("模型看到的因子表")}</h2>
         <span className="text-[11.5px] text-muted-foreground">
           {factors.length} {t("只")} · {t("6 个月日线")}

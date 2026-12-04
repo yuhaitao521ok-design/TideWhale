@@ -256,7 +256,7 @@ export default function SymbolLibrary({
     }`;
 
   return (
-    <section className={embedded ? "min-w-0" : "rounded-xl border border-border bg-card p-3"}>
+    <section className={embedded ? "min-w-0" : "tech-card p-3"}>
       <div className="mb-2 flex items-center justify-between gap-2">
         {embedded ? (
           <StepHeading step={step} title={t("标的库")} />

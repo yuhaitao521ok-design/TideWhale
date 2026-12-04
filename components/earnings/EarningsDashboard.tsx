@@ -124,8 +124,8 @@ export default function EarningsDashboard() {
       }
     >
       {view === "calendar" ? (
-        <section className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+        <section className="overflow-hidden tech-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -247,7 +247,7 @@ export default function EarningsDashboard() {
         </section>
       ) : (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 tech-card px-4 py-2.5">
             <span className="text-[13px] text-muted-foreground">{t("标的")}</span>
             <input
               value={symbol}
@@ -265,7 +265,7 @@ export default function EarningsDashboard() {
           </div>
 
           {detailError ? (
-            <p className="rounded-xl border border-border bg-card px-4 py-6 text-[13px] text-negative-text">
+            <p className="tech-card px-4 py-6 text-[13px] text-negative-text">
               {detailError}
             </p>
           ) : detailLoading ? (
@@ -277,8 +277,8 @@ export default function EarningsDashboard() {
           ) : detail ? (
             <>
               <div className="grid gap-4 lg:grid-cols-2">
-                <article className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
+                <article className="overflow-hidden tech-card">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
                     {t("EPS 实际 vs 预期")}
                   </h2>
                   {detail.surprise.length === 0 ? (
@@ -319,8 +319,8 @@ export default function EarningsDashboard() {
                   )}
                 </article>
 
-                <article className="overflow-hidden rounded-xl border border-border bg-card">
-                  <h2 className="border-b border-border px-4 py-2.5 text-[14px] font-medium">
+                <article className="overflow-hidden tech-card">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
                     {t("未来季度 EPS 预期")}
                   </h2>
                   {detail.forecast.length === 0 ? (
@@ -358,8 +358,8 @@ export default function EarningsDashboard() {
                 </article>
               </div>
 
-              <article className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
+              <article className="overflow-hidden tech-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
                   <h2 className="text-[14px] font-medium">{t("三大报表")}</h2>
                   <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
                     {([

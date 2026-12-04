@@ -253,7 +253,7 @@ export default function NewsDashboard() {
               {[0, 1, 2, 3, 4].map((index) => (
                 <div
                   key={index}
-                  className="h-[92px] animate-pulse rounded-xl border border-border bg-card/60"
+                  className="h-[92px] animate-pulse tech-card/60"
                 />
               ))}
             </div>
@@ -296,7 +296,7 @@ export default function NewsDashboard() {
             [0, 1, 2].map((index) => (
               <div
                 key={index}
-                className="h-28 animate-pulse rounded-xl border border-border bg-card/60"
+                className="h-28 animate-pulse tech-card/60"
               />
             ))
           )}

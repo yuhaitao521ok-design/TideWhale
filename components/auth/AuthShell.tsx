@@ -56,7 +56,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
 
   return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[1.02fr_minmax(0,0.98fr)]">
+    <div className="tech-page min-h-screen bg-background lg:grid lg:grid-cols-[1.02fr_minmax(0,0.98fr)]">
       {/* ---------------------------- 左：品牌海报 ---------------------------- */}
       <aside className="relative hidden overflow-hidden bg-[#070a14] text-white lg:flex lg:flex-col lg:justify-between lg:px-10 lg:py-9 xl:px-14">
         <div
