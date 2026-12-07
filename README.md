@@ -880,5 +880,6 @@ git fetch --all --prune
 | --- | --- | --- |
 | 每个页面页脚 | `components/DisclaimerNotice.tsx` | 中（简/繁跟随语言）+ 英双语常驻，覆盖首页 / 各功能页 / 登录注册 / 后台 / 公开分享 / 团队邀请 / 退订 |
 | 首次访问 | `components/DisclaimerGate.tsx` | 挂载在根布局，读 `localStorage["data-insider:disclaimer-ack:v1"]`；只有点「我已阅读并知晓」才记录，点遮罩 / Esc 仅本次关闭，下次仍提示 |
+| 每次登录 | `components/DisclaimerGate.tsx` | 已登录时**每次登录都提示一次**：`localStorage["data-insider:disclaimer-login:v1"]` 记当前账号 id，登出（页面拿不到用户）即清，所以「退出 → 再登录」或换账号都会再弹；同一账号在别的新标签页不会被当成登录 |
 
 文案有实质变化时把 `DISCLAIMER_VERSION` +1，所有用户会再看到一次弹窗。

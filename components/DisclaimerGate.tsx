@@ -4,19 +4,25 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   DISCLAIMER_EN,
+  DISCLAIMER_LOGIN_KEY,
   DISCLAIMER_STORAGE_KEY,
+  decideDisclaimer,
   disclaimerAckValue,
   disclaimerZh,
-  shouldShowDisclaimer,
+  type DisclaimerReason,
 } from "@/lib/disclaimer";
 import { useI18n } from "@/lib/i18n";
+import { useSessionIdentity } from "@/lib/session-client";
 
 /**
- * 首次访问的免责声明弹窗（全站唯一入口，挂在根布局里）。
+ * 免责声明弹窗（全站唯一入口，挂在根布局里）。
  *
- * - 只有「确认」按钮会把已读版本写进 localStorage；点遮罩 / 按 Esc 只是本次先关掉，
- *   下次进站还会再提示一次（强提示，但不至于把人困住）。
- * - 只在客户端读 localStorage，弹窗默认不渲染，所以不会出现水合不一致。
+ * 两种触发：
+ *  - **已登录：每次登录提示一次**（sessionStorage 记「这次登录已确认」，登出即清，所以退出再登录会再弹）；
+ *  - **未登录：首次访问提示一次**（localStorage 记已读版本，版本升级会再弹）。
+ *
+ * 只有点「我已阅读并知晓」才写记录；点遮罩 / 按 Esc 只关掉本次，下次仍会提示。
+ * 弹窗默认不渲染、只在客户端判断，所以不会出现水合不一致。
  */
 const POINTS = [
   "行情与财务数据来自公开数据源，可能延迟、缺失或有误，请自行核对后再使用。",
@@ -26,31 +32,56 @@ const POINTS = [
 
 export default function DisclaimerGate() {
   const { locale, t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const { identity, loaded } = useSessionIdentity();
+  const [reason, setReason] = useState<DisclaimerReason | null>(null);
   const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const userId = identity.user?.id ?? null;
 
-  // 首次挂载时判断要不要弹：读不到 localStorage（隐私模式）就当没读过
+  // 拿到登录态之后再决定要不要弹（等不到就直接走「首次访问」这条）
   useEffect(() => {
-    let stored: string | null = null;
+    if (!loaded) return;
+
+    let ackRaw: string | null = null;
+    let loginMarker: string | null = null;
     try {
-      stored = window.localStorage.getItem(DISCLAIMER_STORAGE_KEY);
+      ackRaw = window.localStorage.getItem(DISCLAIMER_STORAGE_KEY);
+      loginMarker = window.localStorage.getItem(DISCLAIMER_LOGIN_KEY);
     } catch {
-      stored = null;
+      // 隐私模式下读不到，就当没读过（会多弹一次，不阻塞使用）
     }
-    if (shouldShowDisclaimer(stored)) setOpen(true);
-  }, []);
+
+    const decision = decideDisclaimer({ userId, ackRaw, loginMarker });
+
+    // 已登出但本地还留着上次的登录标记：清掉，下次登录重新提示
+    if (decision.clearLoginMarker) {
+      try {
+        window.localStorage.removeItem(DISCLAIMER_LOGIN_KEY);
+      } catch {
+        // 清不掉最坏是下一次登录不提示，可以接受
+      }
+    }
+
+    if (decision.show) setReason(decision.reason);
+  }, [loaded, userId]);
 
   const acknowledge = useCallback(() => {
     try {
+      // 未登录那条也一并记下，免得登出后又弹一次「首次访问」
       window.localStorage.setItem(DISCLAIMER_STORAGE_KEY, disclaimerAckValue());
+      // 登录那条：记住「这个账号这次登录已确认」，登出时会被清掉
+      if (reason === "login" && userId) {
+        window.localStorage.setItem(DISCLAIMER_LOGIN_KEY, userId);
+      }
     } catch {
       // 写不进去（无痕模式 / 配额满）只影响下次是否再提示，不阻塞使用
     }
-    setOpen(false);
-  }, []);
+    setReason(null);
+  }, [reason, userId]);
 
-  // 本次先关掉：不写 localStorage，下次访问继续提示
-  const dismissForNow = useCallback(() => setOpen(false), []);
+  // 本次先关掉：不写任何记录，下次访问继续提示
+  const dismissForNow = useCallback(() => setReason(null), []);
+
+  const open = reason !== null;
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +91,7 @@ export default function DisclaimerGate() {
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") setReason(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -108,7 +139,7 @@ export default function DisclaimerGate() {
               {t("免责声明")}
             </h2>
             <p className="text-[11.5px] leading-4 text-muted-foreground">
-              {t("首次访问提示 · Disclaimer")}
+              {reason === "login" ? t("登录提示 · Disclaimer") : t("首次访问提示 · Disclaimer")}
             </p>
           </div>
         </div>
@@ -143,7 +174,9 @@ export default function DisclaimerGate() {
             {t("我已阅读并知晓")}
           </button>
           <span className="text-[11.5px] leading-4 text-muted-foreground">
-            {t("该提示仅在首次访问时出现，之后可在页面底部随时查看。")}
+            {reason === "login"
+              ? t("每次登录都会提示一次，之后可在页面底部随时查看。")
+              : t("该提示仅在首次访问时出现，之后可在页面底部随时查看。")}
           </span>
         </div>
       </div>
