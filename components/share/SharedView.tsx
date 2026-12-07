@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { useI18n } from "@/lib/i18n";
+import DisclaimerNotice from "@/components/DisclaimerNotice";
 import { formatNumber, formatPercent } from "@/lib/format";
 import type { ShareSnapshot } from "@/lib/share";
 
@@ -197,6 +198,9 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
           </span>
         </div>
       </div>
+
+      {/* 分享页是公开页面，免责声明必须跟着走 */}
+      <DisclaimerNotice variant="plain" />
     </div>
   );
 }

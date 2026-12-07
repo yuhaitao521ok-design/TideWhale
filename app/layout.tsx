@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import BackToTop from "@/components/BackToTop";
+import DisclaimerGate from "@/components/DisclaimerGate";
 import LocaleProvider from "@/components/LocaleProvider";
 import MobileTabBar from "@/components/MobileTabBar";
 import PaletteProvider from "@/components/theme/PaletteProvider";
@@ -62,6 +63,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <MobileTabBar />
             {/* 全局常驻：长页面滚到下方后出现，「回到顶部」按钮手机端会自动避开 tab bar */}
             <BackToTop />
+            {/* 首次访问的强免责声明：只弹一次，确认后不再打扰（文案见 lib/disclaimer.ts） */}
+            <DisclaimerGate />
           </PaletteProvider>
         </LocaleProvider>
       </body>

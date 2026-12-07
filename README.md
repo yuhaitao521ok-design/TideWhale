@@ -868,4 +868,17 @@ git fetch --all --prune
 
 ## 免责声明
 
+**本网站仅为个人技术实验与学习展示项目，所有数据与图表仅供参考，不构成任何财务、投资或交易建议。**
+
+> This website is a personal technical experiment and learning showcase. All data and charts are for reference only and do not constitute any financial, investment, or trading advice.
+
 本项目仅用于学习与研究，行情数据来自第三方公开接口，可能存在延迟或错误，不构成任何投资建议。
+
+站内落地方式（`lib/disclaimer.ts` 是唯一的文案来源）：
+
+| 位置 | 组件 | 行为 |
+| --- | --- | --- |
+| 每个页面页脚 | `components/DisclaimerNotice.tsx` | 中（简/繁跟随语言）+ 英双语常驻，覆盖首页 / 各功能页 / 登录注册 / 后台 / 公开分享 / 团队邀请 / 退订 |
+| 首次访问 | `components/DisclaimerGate.tsx` | 挂载在根布局，读 `localStorage["data-insider:disclaimer-ack:v1"]`；只有点「我已阅读并知晓」才记录，点遮罩 / Esc 仅本次关闭，下次仍提示 |
+
+文案有实质变化时把 `DISCLAIMER_VERSION` +1，所有用户会再看到一次弹窗。

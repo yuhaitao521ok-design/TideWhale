@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import AdminAppearance from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
+import DisclaimerNotice from "@/components/DisclaimerNotice";
 import { usePalette } from "@/components/theme/PaletteProvider";
 import { useI18n } from "@/lib/i18n";
 import { roleLabelKey } from "@/lib/platform-roles";
@@ -76,6 +77,8 @@ export function AdminDenied({
           )}
         </div>
       </div>
+      {/* 无权限 / 未登录也照样有免责声明 */}
+      <DisclaimerNotice variant="plain" />
     </div>
   );
 }
@@ -398,6 +401,11 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       </p>
 
       {/* 页脚导航：离开后台 / 运维自检都放这里，别再挤进右上角的操作按钮里 */}
+      {/* 强免责声明：后台也照常显示，避免「只在主站提示」 */}
+      <div className="mt-4">
+        <DisclaimerNotice variant="plain" />
+      </div>
+
       <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-[12px] text-muted-foreground">
         <Link
           href="/"
