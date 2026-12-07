@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import DisclaimerNotice from "@/components/DisclaimerNotice";
 import { useI18n } from "@/lib/i18n";
 import type { InvitePreview } from "@/lib/invite-preview";
 
@@ -27,6 +28,7 @@ export function InviteUnavailable({ reason }: { reason: "invalid" | "unavailable
           {t("回到首页")}
         </Link>
       </div>
+      <DisclaimerNotice variant="plain" />
     </div>
   );
 }
@@ -149,6 +151,7 @@ export default function InviteAccept({
           </Link>
         </div>
       </div>
+      <DisclaimerNotice variant="plain" />
     </div>
   );
 }

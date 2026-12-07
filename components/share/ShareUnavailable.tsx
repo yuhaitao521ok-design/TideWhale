@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import DisclaimerNotice from "@/components/DisclaimerNotice";
 import { useI18n } from "@/lib/i18n";
 
 /** Shown for invalid / revoked / expired / unavailable share links. */
@@ -33,6 +34,7 @@ export default function ShareUnavailable({
           {t("返回首页")}
         </Link>
       </div>
+      <DisclaimerNotice variant="plain" />
     </div>
   );
 }

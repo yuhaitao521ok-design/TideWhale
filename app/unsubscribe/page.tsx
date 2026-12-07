@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import AuthCard, { AuthMessage, authButtonClass } from "@/components/auth/AuthCard";
+import DisclaimerNotice from "@/components/DisclaimerNotice";
 import { useI18n } from "@/lib/i18n";
 
 export default function UnsubscribePage() {
@@ -77,6 +78,7 @@ export default function UnsubscribePage() {
           </Link>
         </div>
       </AuthCard>
+      <DisclaimerNotice variant="plain" />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import BrandMark from "@/components/BrandMark";
+import DisclaimerNotice from "@/components/DisclaimerNotice";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useI18n } from "@/lib/i18n";
@@ -185,7 +186,12 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
           <div className="w-full max-w-[420px]">{children}</div>
         </div>
 
-        <p className="px-6 pb-6 text-center text-[11.5px] leading-5 text-muted-foreground">
+        {/* 登录 / 注册页也要有强免责声明（中英双语） */}
+        <div className="px-5 sm:px-8">
+          <DisclaimerNotice variant="plain" />
+        </div>
+
+        <p className="px-6 pb-6 pt-3 text-center text-[11.5px] leading-5 text-muted-foreground">
           {t("登录即表示同意仅将本产品用于个人研究；数据来自公开来源，不构成投资建议。")}
         </p>
       </main>
