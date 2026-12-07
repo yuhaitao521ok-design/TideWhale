@@ -8,6 +8,9 @@
 /** localStorage：已读版本（存的是版本号字符串）。 */
 export const DISCLAIMER_STORAGE_KEY = "data-insider:disclaimer-ack:v1";
 
+/** localStorage：记录「已为这个账号确认过登录提示」，值是用户 id；登出即清，下次登录会再弹。 */
+export const DISCLAIMER_LOGIN_KEY = "data-insider:disclaimer-login:v1";
+
 export const DISCLAIMER_VERSION = 1;
 
 export const DISCLAIMER_ZH_HANS =
@@ -39,4 +42,50 @@ export function shouldShowDisclaimer(raw: string | null | undefined): boolean {
 /** 写入本地时用的值。 */
 export function disclaimerAckValue(): string {
   return String(DISCLAIMER_VERSION);
+}
+
+/** 弹窗触发原因：登录 / 首次访问 / 不需要。 */
+export type DisclaimerReason = "login" | "first" | "none";
+
+export interface DisclaimerDecision {
+  show: boolean;
+  reason: DisclaimerReason;
+  /** 已登出但 sessionStorage 里还留着登录标记 → 需要清掉，下次登录才会重新提示。 */
+  clearLoginMarker: boolean;
+}
+
+/**
+ * 什么时候弹免责声明：
+ *
+ *  - **已登录**：每次登录都提示一次。判定靠 localStorage 里的账号标记 ——
+ *    标记 ≠ 当前用户（刚登录 / 换了账号 / 从没确认过）就弹；标记相同说明这次登录已经确认过。
+ *    登出时（页面上拿不到用户）把标记清掉，所以「退出 → 再登录」还会再弹。
+ *  - **未登录**：沿用原来的「首次访问提示一次」，用 localStorage 的已读版本判断。
+ *
+ * 标记放 localStorage（按账号记）而不是 sessionStorage，是为了不把「开一个新标签页」也算成登录。
+ */
+export function decideDisclaimer(input: {
+  userId?: string | null;
+  ackRaw?: string | null;
+  loginMarker?: string | null;
+}): DisclaimerDecision {
+  const userId = typeof input.userId === "string" && input.userId.trim() ? input.userId.trim() : null;
+  const loginMarker =
+    typeof input.loginMarker === "string" && input.loginMarker.trim() ? input.loginMarker.trim() : null;
+
+  if (userId) {
+    const alreadyConfirmed = loginMarker === userId;
+    return {
+      show: !alreadyConfirmed,
+      reason: alreadyConfirmed ? "none" : "login",
+      clearLoginMarker: false,
+    };
+  }
+
+  const show = shouldShowDisclaimer(input.ackRaw ?? null);
+  return {
+    show,
+    reason: show ? "first" : "none",
+    clearLoginMarker: Boolean(loginMarker),
+  };
 }
