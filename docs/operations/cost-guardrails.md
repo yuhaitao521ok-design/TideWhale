@@ -51,6 +51,7 @@
 | 每日邮件上限 80 封 | `ALERT_EMAIL_DAILY_LIMIT` | 留在免费 100 封/天以内，`detail.emails.capped` 记录被限流数量 |
 | `JOB_RETENTION_DAYS=7` + `prune_job_runs` | `wrangler.jsonc` / 迁移 | `job_runs` 稳定在 ~3 MB；设成 365 会逼近 500 MB 免费上限 |
 | 行情源连续失败告警 | `runQuoteFailureCheck` | 连续 6 轮 `partial`/`error` 就发信，冷却 120 分钟 |
+| 健康检查连续失败才告警 | `runHealthCheck` | 单轮 `/api/health` 503 只记 `health_check`；连续 2 轮才发信，冷却 60 分钟 |
 
 ## 需要你在控制台点一次（代码管不了）
 

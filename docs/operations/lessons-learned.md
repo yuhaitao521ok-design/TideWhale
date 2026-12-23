@@ -1,4 +1,4 @@
-# 经验教训索引（2026-11 这一轮踩过的坑）
+# 经验教训索引（踩过的坑）
 
 > 每条都标注了**现象 → 根因 → 现在的做法**，并指向细节文档。
 > 新加的功能上线前，先扫一眼第 5 节「上线前自检」。
@@ -110,7 +110,16 @@ npx wrangler versions view <id> --name data-insider  # 7 secret + 7 var 都在
 - **怎么发现的**：把「复核 partial 率」固化成 `npm run stats:jobs`（带失败原因 Top3）后一眼看到
 - **细节**：[cost-guardrails.md](cost-guardrails.md) 的「2026-11-29 已定位的一个真实原因」
 
-## 12. 本地引用越攒越多（见 git-hygiene）
+## 12. `/api/health` 偶发 503，Auth 探测超时被当成宕机
+
+- **现象**：生产站反复收到 `[TideWhale] 健康检查失败：http_503`；payload 始终是 `auth.supabaseReachable: false`，同时 `database.reachable: true`、cron 也不 stale。几分钟后再打 `/api/health` 又是 200
+- **根因**：主 Worker 从 Cloudflare PoP 跨区域访问东京 Supabase。`probeSupabaseAuth()` 只有 **2.5s、无重试**，超时后请求经常到不了 `/auth/v1/health`；alerts Worker 又在**第一轮失败就发信**
+- **现在的做法**：
+  1. Auth 探测改为与数据库相同的 **8s** 预算，失败再重试 1 次，并 `console.warn` 留下原因
+  2. 健康巡检把每轮结果写入 `job_runs.health_check`，**连续 2 轮**失败才发 `health_alert`（冷却仍 60 分钟）
+- **细节**：[api-contract.md](../architecture/api-contract.md) 的健康检查、[workers/alerts/README.md](../../workers/alerts/README.md) 的「健康巡检」
+
+## 13. 本地引用越攒越多（见 git-hygiene）
 
 - **现象**：`git branch -a` 里一堆已合并的 `origin/*`，`for-each-ref` 里还有 `refs/cline/*`、`refs/agents/*` 检查点
 - **根因**：远端删分支后本地缓存不会自动消失；agent 工具会写本地检查点引用

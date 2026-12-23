@@ -1,7 +1,7 @@
 # uptime 监控模板（**通常不需要启用**）
 #
 # ⚠️ 2026-11 更新：`workers/alerts` 已内置健康巡检（每 10 分钟打一次 `/api/health`，
-#    不健康就发邮件给 ADMIN_ALERT_EMAIL，冷却 60 分钟），覆盖了这个模板的功能。
+#    连续 2 轮不健康才发邮件给 ADMIN_ALERT_EMAIL，冷却 60 分钟），覆盖了这个模板的功能。
 #    只有当你想要**短信 / Slack / 第三方渠道**告警，或者想把 uptime 记录放在 GitHub
 #    而不是 Cloudflare 时，才按下面步骤启用。
 #
