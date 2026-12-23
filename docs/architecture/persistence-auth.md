@@ -115,7 +115,7 @@ workspaces 1─N share_links
 | `is_ws_owner(ws)` | 仅 owner 可删工作区 |
 | `shares_workspace_with(user)` | 同工作区成员可互相看到显示名 |
 
-为什么用 security definer：避免 RLS 策略递归查询 `workspace_members` 自身。函数内部查询以表 owner 身份执行，`set search_path = public` 防注入。
+为什么用 security definer：避免 RLS 策略递归查询 `workspace_members` 自身。函数内部查询以表 owner 身份执行，`set search_path = public` 防注入。`EXECUTE` 只授予 `authenticated` / `service_role`（见 `20261223181000_function_hardening.sql`），避免 `anon` 直接调用这些 helper。
 
 规则摘要：
 

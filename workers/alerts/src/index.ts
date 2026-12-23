@@ -203,6 +203,52 @@ async function fetchQuotes(env: Env, symbols: string[]): Promise<unknown[]> {
   throw lastError;
 }
 
+/**
+ * Batch quotes, then isolate a 5xx by retrying each symbol. A single failing
+ * ticker must not skip evaluation for the rest of the batch.
+ */
+async function fetchQuotesAllowPartial(
+  env: Env,
+  symbols: string[],
+): Promise<{ quotes: unknown[]; failed: string[] }> {
+  try {
+    const quotes = await fetchQuotes(env, symbols);
+    const got = new Set(
+      quotesToPayload(quotes).map((quote) => quote.symbol),
+    );
+    const failed = symbols.filter((symbol) => !got.has(symbol.toUpperCase()));
+    if (failed.length > 0) {
+      console.warn(`internal quotes missing symbols: ${failed.join(",")}`);
+    }
+    return { quotes, failed };
+  } catch (error) {
+    if (symbols.length <= 1) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    // Auth / bad request will not recover by splitting the batch.
+    if (/internal quotes 4\d\d /.test(message)) throw error;
+
+    console.warn(`internal quotes batch failed, retrying per symbol: ${message}`);
+    const quotes: unknown[] = [];
+    const failed: string[] = [];
+    for (const symbol of symbols) {
+      try {
+        const part = await fetchQuotes(env, [symbol]);
+        if (quotesToPayload(part).length === 0) failed.push(symbol);
+        else quotes.push(...part);
+      } catch (symbolError) {
+        failed.push(symbol);
+        console.warn(
+          `internal quotes ${symbol} failed: ${
+            symbolError instanceof Error ? symbolError.message : symbolError
+          }`,
+        );
+      }
+    }
+    if (quotes.length === 0) throw error;
+    return { quotes, failed };
+  }
+}
+
 async function evaluate(env: Env, quotes: QuoteInput[]) {
   const response = await supabase(env, "/rest/v1/rpc/evaluate_price_alerts", {
     method: "POST",
@@ -562,13 +608,19 @@ export async function runAlertCycle(
 
     const triggered: TriggeredAlert[] = [];
     const failures: string[] = [];
+    const failedSymbols: string[] = [];
     let evaluated = 0;
     let quietDeferred = 0;
 
     for (const batch of chunk(symbols, batchSize)) {
       try {
-        const quotes = quotesToPayload(await fetchQuotes(env, batch));
-        if (quotes.length === 0) continue;
+        const fetched = await fetchQuotesAllowPartial(env, batch);
+        failedSymbols.push(...fetched.failed);
+        const quotes = quotesToPayload(fetched.quotes);
+        if (quotes.length === 0) {
+          failures.push(`internal quotes empty ${batch.join(",")}`);
+          continue;
+        }
         const result = await evaluate(env, quotes);
         evaluated += result.evaluated;
         quietDeferred += result.quietDeferred;
@@ -587,10 +639,11 @@ export async function runAlertCycle(
     detail.emails = emails;
     if (pruned !== null) detail.pruned = pruned;
     if (failures.length > 0) detail.failures = failures;
+    if (failedSymbols.length > 0) detail.failedSymbols = Array.from(new Set(failedSymbols));
     await finishRun(
       env,
       jobId,
-      failures.length > 0 || emails.failed > 0 ? "partial" : "ok",
+      failures.length > 0 || failedSymbols.length > 0 || emails.failed > 0 ? "partial" : "ok",
       detail,
     );
 

@@ -12,6 +12,8 @@
 1. `POST /rest/v1/rpc/active_alert_symbols`（service role）取所有 `active` 提醒的去重代码；
 2. 按批（默认 50，可用 `ALERT_BATCH_SIZE` 调小）请求主 Worker
    `GET /api/internal/quotes?symbols=...`（带 `X-Internal-Token`）；
+   部分代码失败时接口返回 200 + `errors`；若整批仍 5xx，Worker 会拆成单代码重试，
+   健康代码继续评估，失败代码写入 `job_runs.detail.failedSymbols`；
 3. `POST /rest/v1/rpc/evaluate_price_alerts` 原子地记录 `last_checked_price`、
    写 `alert_events`、把穿越的提醒置为 `triggered`；
 4. 用 `job_runs` 记录开始 / 结束（`ok` / `partial` / `error`）与统计（`evaluated` / `quietDeferred` / `triggered` / `emails` / `pruned`），方便监控；

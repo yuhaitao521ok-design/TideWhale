@@ -63,7 +63,10 @@ export async function loadQuotes(symbols: string[]): Promise<{
         const data = await yahooQuotes(symbols);
         return { ...data, provider: "yahoo" as Provider };
       } catch (error) {
-        if (error instanceof UpstreamError && error.code === "not_found") throw error;
+        // 单代码 404 仍按「找不到」返回；混合批次里一个坏代码不能把整批打成失败。
+        if (error instanceof UpstreamError && error.code === "not_found" && symbols.length === 1) {
+          throw error;
+        }
         console.warn("[market] Yahoo 报价失败，切换 Nasdaq：", (error as Error)?.message);
         startYahooCooldown();
       }
@@ -76,11 +79,14 @@ export async function loadQuotes(symbols: string[]): Promise<{
         ? await nasdaqQuotes(nasdaqSymbols)
         : { quotes: [], errors: [] as { symbol: string; message: string }[] };
 
-    if (fallback.quotes.length === 0) {
-      // 逐符号抢救：走图表接口（不同 API 路径 / 不同限流桶），能捞回多少算多少。
-      // 典型场景：Yahoo 报价被限流 + 提醒里含 BTC-USD，整批 502 会让提醒彻底停摆。
+    const have = new Set(fallback.quotes.map((quote) => quote.symbol));
+    const missing = symbols.filter((symbol) => !have.has(symbol));
+
+    // 逐符号抢救：Nasdaq 全灭、或部分成功但仍缺代码（加密 / 指数）时都走这里。
+    // 典型场景：Yahoo 报价被限流 + 提醒里含 BTC-USD，不能让一个代码拖死整批。
+    if (missing.length > 0) {
       const rescued = await rescueQuotes({
-        symbols,
+        symbols: missing,
         attempt: async (symbol) => {
           try {
             const chart = await yahooChart(symbol, "5D");
@@ -93,20 +99,28 @@ export async function loadQuotes(symbols: string[]): Promise<{
 
       if (rescued.quotes.length > 0) {
         console.warn(
-          `[market] 批量报价失败，逐符号抢救回 ${rescued.quotes.length}/${symbols.length}：`,
+          `[market] 批量报价不完整，逐符号抢救回 ${rescued.quotes.length}/${missing.length}：`,
           rescued.failed,
         );
+        const quotes = [...fallback.quotes, ...rescued.quotes];
+        const order = new Map(symbols.map((symbol, index) => [symbol, index]));
+        quotes.sort((a, b) => (order.get(a.symbol) ?? 0) - (order.get(b.symbol) ?? 0));
+        const failed = new Set(rescued.failed);
         return {
-          quotes: rescued.quotes,
-          errors: rescued.failed.map((symbol) => ({
-            symbol,
-            message: "该代码暂时取不到报价",
-          })),
+          quotes,
+          errors: [
+            ...fallback.errors.filter((item) => failed.has(item.symbol) || !have.has(item.symbol)),
+            ...rescued.failed
+              .filter((symbol) => !fallback.errors.some((item) => item.symbol === symbol))
+              .map((symbol) => ({ symbol, message: "该代码暂时取不到报价" })),
+          ],
           fetchedAt: new Date().toISOString(),
-          provider: "yahoo" as Provider,
+          provider: (fallback.quotes.length > 0 ? "nasdaq" : "yahoo") as Provider,
         };
       }
+    }
 
+    if (fallback.quotes.length === 0) {
       console.warn("[market] Nasdaq 报价全部失败：", fallback.errors);
       const allMissing =
         fallback.errors.length === symbols.length &&
@@ -122,7 +136,12 @@ export async function loadQuotes(symbols: string[]): Promise<{
 
     return {
       quotes: fallback.quotes,
-      errors: fallback.errors,
+      errors: [
+        ...fallback.errors,
+        ...missing
+          .filter((symbol) => !fallback.errors.some((item) => item.symbol === symbol))
+          .map((symbol) => ({ symbol, message: "该代码暂时取不到报价" })),
+      ],
       fetchedAt: new Date().toISOString(),
       provider: "nasdaq" as Provider,
     };

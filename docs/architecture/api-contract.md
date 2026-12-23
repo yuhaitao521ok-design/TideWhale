@@ -490,9 +490,10 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/internal/quotes?symbols=AAPL,MSFT` | 复用 `loadQuotes`（Yahoo → Nasdaq → LLM 兜底）；返回 `{ quotes: [{ symbol, price }], errors, fetchedAt, provider, stale }` |
+| GET | `/api/internal/quotes?symbols=AAPL,MSFT` | 复用 `loadQuotes`（Yahoo → Nasdaq → 逐符号抢救）；返回 `{ quotes: [{ symbol, price }], errors, fetchedAt, provider, stale }` |
 
 - `INTERNAL_API_TOKEN` 未配置时返回 404 `internal_disabled`（接口默认不存在）；令牌不匹配返回 401 `unauthorized`。
+- 部分代码失败时仍返回 **200**：成功的报价放在 `quotes`，失败代码放在 `errors`。只有全部失败才 502。alerts Worker 若仍收到整批 5xx，会拆成单代码重试，避免 `evaluated: 0`。
 - 令牌比较走 `lib/internal.ts` 的 `constantTimeEqual`，不会因前缀匹配长度泄漏信息。
 - `POST /api/internal/alerts/evaluate` **⛔ 未实现**（当前 worker 直接调 RPC，不需要 HTTP 中转；见 [§0 现状速查](#0-现状速查写客户端前必看)）。
 - jobs Worker 见 `workers/alerts/`：Cron **每 5 分钟**，且仅在美国交易时段（`ALERT_MARKET_HOURS=regular`，09:30–16:00 ET）调 `active_alert_symbols` → 本接口 → `evaluate_price_alerts`；闭市时段只写一条 `skipped` 心跳。

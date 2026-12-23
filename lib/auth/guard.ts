@@ -24,6 +24,13 @@ const PUBLIC_EXACT = [
   "/auth/callback",
   // 邮件里的一键退订：没有会话也要能点开
   "/unsubscribe",
+  // 社交 / 聊天软件抓取分享卡片，不能被登录墙 307 走
+  "/opengraph-image",
+  // 下列路径目前也被 middleware matcher 的扩展名规则跳过；列在这里防止 matcher 收紧后误拦
+  "/robots.txt",
+  "/sitemap.xml",
+  "/icon.svg",
+  "/favicon.ico",
 ] as const;
 
 /** 前缀公开：分享页 / 邀请预览（邀请的接受动作本身仍然要登录） */

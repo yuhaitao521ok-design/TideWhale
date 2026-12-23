@@ -2,11 +2,11 @@
 
 一个开箱即用的美股行情看板：从 **Yahoo Finance** 获取多周期报价与走势，失败时自动降级到 **Nasdaq** 官方接口，并可选用大模型（**Perplexity / DeepSeek / 任意 OpenAI 兼容服务**）生成带引用来源的 AI 解读。
 
-> 纯前后端一体项目（Next.js App Router），无需数据库，无需 API Key 即可运行。
+> 纯前后端一体项目（Next.js App Router）。匿名模式无需数据库、无需 API Key 即可运行；打开登录后，用户数据走 Supabase。
 >
 > 🔴 **部署到 Cloudflare Workers 前必读**：Workers Builds 的 **Build command 必须是 `npm run build:cf`**（不是 `npm run build`），否则 Deploy 阶段必定报 `Could not find compiled Open Next config` —— 详见 [常见问题（FAQ）](#常见问题faq)。
 
-![tech](https://img.shields.io/badge/Next.js-15-black) ![tech](https://img.shields.io/badge/TypeScript-5-blue) ![tech](https://img.shields.io/badge/Tailwind%20CSS-4-38bdf8)
+![tech](https://img.shields.io/badge/Next.js-16.4.6-black) ![tech](https://img.shields.io/badge/TypeScript-5-blue) ![tech](https://img.shields.io/badge/Tailwind%20CSS-4-38bdf8)
 
 ## 目录
 
@@ -246,7 +246,7 @@ lib/
   quant.ts / research-factors.ts 量化      backtest*.ts 回测引擎 / 标的库 / 策略
 public/
   fonts/                            自托管 Roboto / Roboto Mono
-  _headers                          Cloudflare 静态资源缓存规则
+  _headers                          Cloudflare 静态资源缓存规则与安全响应头
 supabase/migrations/                Phase 0 schema + 各阶段云同步 / 删除用户 RPC
 wrangler.jsonc                      Cloudflare Worker 配置（OpenNext）
 open-next.config.ts                 OpenNext 适配器配置

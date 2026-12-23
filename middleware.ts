@@ -98,5 +98,7 @@ export const config = {
    * has to see `/`, `/s/<token>`, `/news` … not just the auth routes (auth
    * cookie refresh is gated inside the handler instead).
    */
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\..*).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|opengraph-image|.*\\..*).*)",
+  ],
 };

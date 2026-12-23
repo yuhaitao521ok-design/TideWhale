@@ -14,7 +14,7 @@
 
 - `wrangler.jsonc`：Worker 入口 `.open-next/worker.js`、`nodejs_compat`、静态资源 `ASSETS` 绑定
 - `open-next.config.ts`：OpenNext 构建配置（当前无 ISR，默认配置即可）
-- `public/_headers`：`/_next/static/*` 与 `/fonts/*` 长缓存
+- `public/_headers`：`/_next/static/*` 与 `/fonts/*` 长缓存，以及 `/*` 安全响应头（HSTS / nosniff / frame deny / Referrer-Policy / Permissions-Policy / CSP Report-Only）。`_headers` 只作用于静态资源；`/login` 这类 SSR 页面由 `next.config.ts` 带上同一组头。预览构建仍由 `scripts/cf-preview-assets.mjs` 移除 `_headers`，避免 wrangler preview 10021。
 - `package.json` 脚本：`build:cf` / `preview:cf` / `deploy:cf` / `deploy:ci` / `upload:cf`
 
 ### Workers Builds 面板怎么填

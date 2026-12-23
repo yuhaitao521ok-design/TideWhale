@@ -27,6 +27,12 @@ test("登录墙：认证页 / 分享页 / 邀请预览 / 退订页免登录", ()
     "/unsubscribe",
     "/s/abc123",
     "/invite/tok_9f8",
+    "/opengraph-image",
+    "/opengraph-image/",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/icon.svg",
+    "/favicon.ico",
   ]) {
     assert.equal(needsLogin(path), false, `${path} 不该被拦`);
     assert.equal(isPublicAuthPath(path), true);
