@@ -68,8 +68,8 @@ Web Push 仍未接入（iOS 需 PWA）。
 除了跑提醒，这个 Worker 每 **10 分钟**还会通过 `MAIN_WORKER` service binding 打一次主站的 `/api/health`：
 
 - `200` 且 `status: "ok"` → 视为健康，只打一行结构化日志
-- 否则（`5xx` / `degraded` / 连不上）→ 给 `ADMIN_ALERT_EMAIL` 发一封纯文本告警，内容含 `database.reachable`、`cron.lastRunAgeMinutes` 等线索
-- **冷却 60 分钟**：靠 `job_runs` 里的 `health_alert` 标记行，避免每分钟刷屏
+- 否则（`5xx` / `degraded` / 连不上）→ 先记一轮 `health_check`；**连续 2 轮**仍失败才给 `ADMIN_ALERT_EMAIL` 发一封纯文本告警，内容含 `database.reachable`、`cron.lastRunAgeMinutes` 等线索
+- **冷却 60 分钟**：靠 `job_runs` 里的 `health_alert` 标记行，避免刷屏
 - 与提醒流程**互相独立**（`Promise.allSettled`）：Supabase 挂了导致提醒失败时，健康巡检仍会报警
 
 手动验证（不会发信，除非真的不健康）：
@@ -78,6 +78,7 @@ Web Push 仍未接入（iOS 需 PWA）。
 curl -H "X-Internal-Token: $INTERNAL_API_TOKEN" \
   "https://tidewhale-alerts.yuhaitao521ok.workers.dev/run?health=1"
 # → { "symbols": 2, "evaluated": 2, "triggered": [], "health": { "checked": true, "ok": true, "reason": "ok" } }
+# 单轮失败时 `health.alert` 为 `pending`（尚未发信）；连续第二轮失败才会 `sent`
 ```
 
 想确认告警邮件能收到（会真的发一封，主题带 `[测试]`）：

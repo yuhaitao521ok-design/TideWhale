@@ -8,6 +8,8 @@
 
 export const HEALTH_CHECK_INTERVAL_MINUTES = 10;
 export const HEALTH_ALERT_COOLDOWN_MINUTES = 60;
+/** 连续多少轮健康检查失败才发信（配合 10 分钟一次巡检，约 20 分钟）。 */
+export const HEALTH_FAILURE_THRESHOLD = 2;
 
 /** 连续多少轮「报价失败」才告警（配合 5 分钟一次 cron，约 30 分钟）。 */
 export const QUOTE_FAILURE_THRESHOLD = 6;
@@ -77,7 +79,7 @@ export function healthAlertContent(input: {
     JSON.stringify(report ?? null, null, 2).slice(0, 2000),
     "",
     `站点：${input.appUrl}`,
-    "（同类告警 60 分钟内只发一次，恢复后不会自动发「已恢复」）",
+    "（需连续 2 轮失败才发信；同类告警 60 分钟内只发一次，恢复后不会自动发「已恢复」）",
   ];
 
   return {
@@ -86,13 +88,45 @@ export function healthAlertContent(input: {
   };
 }
 
-export interface QuoteFailureVerdict {
+export interface ConsecutiveFailureVerdict {
   alert: boolean;
   /** 最近连续失败的轮数 */
   failures: number;
   /** 参与判断的样本数 */
   sample: number;
   reason: string;
+}
+
+export type QuoteFailureVerdict = ConsecutiveFailureVerdict;
+export type HealthFailureVerdict = ConsecutiveFailureVerdict;
+
+/**
+ * 「健康检查连续失败」判定（纯函数）。
+ *
+ * `statuses` 必须按时间**从新到旧**排列。只有最近连续 `threshold` 轮都不是
+ * `ok` 才告警——单轮跨区域超时或偶发 503 不值得发信。
+ */
+export function healthFailureVerdict(
+  statuses: unknown,
+  threshold: number = HEALTH_FAILURE_THRESHOLD,
+): HealthFailureVerdict {
+  const limit = Math.max(1, Math.trunc(threshold));
+  const list = Array.isArray(statuses) ? statuses.filter((status) => typeof status === "string") : [];
+  const sample = list.slice(0, limit);
+
+  let failures = 0;
+  for (const status of sample) {
+    if (status === "ok") break;
+    failures += 1;
+  }
+
+  const alert = sample.length >= limit && failures >= limit;
+  return {
+    alert,
+    failures,
+    sample: sample.length,
+    reason: alert ? `health_failed_${failures}x` : `health_pending_${failures}/${sample.length}`,
+  };
 }
 
 /**

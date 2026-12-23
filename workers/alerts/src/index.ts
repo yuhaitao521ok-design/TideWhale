@@ -24,9 +24,11 @@ import { signUnsubscribeToken } from "../../../lib/unsubscribe";
 import { alertEmailContent, sendAlertEmail, sendSystemEmail } from "./email";
 import {
   HEALTH_ALERT_COOLDOWN_MINUTES,
+  HEALTH_FAILURE_THRESHOLD,
   QUOTE_FAILURE_ALERT_COOLDOWN_MINUTES,
   QUOTE_FAILURE_THRESHOLD,
   healthAlertContent,
+  healthFailureVerdict,
   healthVerdict,
   quoteFailureAlertContent,
   quoteFailureVerdict,
@@ -88,6 +90,8 @@ interface ExecutionContext {
 
 const MAX_BATCH = 50;
 const TIMEOUT_MS = 15_000;
+/** Auth probe may take 8s × 2 attempts; leave headroom above `/api/health`. */
+const HEALTH_FETCH_TIMEOUT_MS = 25_000;
 /** One retry with a short backoff smooths over provider blips (502s). */
 const QUOTE_ATTEMPTS = 2;
 const QUOTE_RETRY_MS = 700;
@@ -607,13 +611,46 @@ interface HealthCheckResult {
   checked: boolean;
   ok?: boolean;
   reason?: string;
-  alert?: "sent" | "skipped" | "cooldown" | "failed";
+  alert?: "sent" | "skipped" | "cooldown" | "failed" | "pending";
+}
+
+async function recordHealthCheck(
+  env: Env,
+  ok: boolean,
+  detail: Record<string, unknown>,
+): Promise<void> {
+  const markerId = await startRun(env, "health_check").catch(() => null);
+  await finishRun(env, markerId, ok ? "ok" : "error", detail);
+}
+
+/**
+ * Recent `health_check` statuses, newest first. A lookup failure returns null
+ * so the caller can fail open and still email a real outage.
+ */
+async function recentHealthCheckStatuses(env: Env): Promise<string[] | null> {
+  try {
+    const response = await supabase(
+      env,
+      `/rest/v1/job_runs?select=status&job=eq.health_check&order=started_at.desc&limit=${HEALTH_FAILURE_THRESHOLD}`,
+    );
+    if (!response.ok) return null;
+    const rows = (await response.json().catch(() => [])) as { status?: unknown }[];
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row) => String(row.status ?? ""));
+  } catch (error) {
+    console.warn(
+      `health check history lookup failed: ${error instanceof Error ? error.message : error}`,
+    );
+    return null;
+  }
 }
 
 /**
  * Pings the main Worker's `/api/health` through the service binding every 10
- * minutes and emails `ADMIN_ALERT_EMAIL` when it is not `ok`. A `health_alert`
- * marker row keeps the same failure from emailing more than once an hour.
+ * minutes and emails `ADMIN_ALERT_EMAIL` when it stays unhealthy. A single
+ * failed probe is recorded as `health_check` and does not email; two consecutive
+ * failures do. A `health_alert` marker row keeps the same failure from emailing
+ * more than once an hour.
  *
  * Runs independently of `runAlertCycle` on purpose: if Supabase is down the
  * alert cycle throws, but the health watchdog must still be able to report it.
@@ -630,7 +667,7 @@ export async function runHealthCheck(
   let report: unknown = null;
 
   try {
-    const init = { signal: AbortSignal.timeout(TIMEOUT_MS) };
+    const init = { signal: AbortSignal.timeout(HEALTH_FETCH_TIMEOUT_MS) };
     // Same-zone workers.dev fetches bypass the target Worker, so prefer the binding.
     const response = env.MAIN_WORKER
       ? await env.MAIN_WORKER.fetch(new Request(url, init))
@@ -642,7 +679,22 @@ export async function runHealthCheck(
   }
 
   const verdict = healthVerdict(httpStatus, report);
+  // Read history before writing this round so a failed insert cannot hide the
+  // previous result. A lookup failure fails open and still allows the email.
+  const previous = verdict.ok ? null : await recentHealthCheckStatuses(env);
+  await recordHealthCheck(env, verdict.ok, {
+    reason: verdict.reason,
+    httpStatus,
+    checkedAt: now.toISOString(),
+  });
   if (verdict.ok) return { checked: true, ok: true, reason: verdict.reason };
+
+  if (previous) {
+    const consecutive = healthFailureVerdict(["error", ...previous]);
+    if (!consecutive.alert) {
+      return { checked: true, ok: false, reason: verdict.reason, alert: "pending" };
+    }
+  }
 
   const since = new Date(now.getTime() - HEALTH_ALERT_COOLDOWN_MINUTES * 60_000).toISOString();
   try {

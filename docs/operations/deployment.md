@@ -160,7 +160,7 @@ git ls-remote --heads origin   # 期望只有 refs/heads/main
 | `database.reachable` / `latencyMs` | 真实查一次 Postgres（读最新 `job_runs` 行），不是只看 auth 端点 |
 | `cron.lastRunAgeMinutes` / `stale` | 提醒 Worker 最近一次心跳距今多久；超过 30 分钟算 `stale` |
 
-**已内置告警（推荐，无需额外账号）**：alerts Worker 每 10 分钟通过 service binding 打一次 `/api/health`，不健康时给 `ADMIN_ALERT_EMAIL` 发邮件（冷却 60 分钟）。它每 5 分钟跑一轮，比任何外部 cron 都及时，也不受 GitHub 定时任务延迟影响。另外，当行情源**连续 6 轮**（约 30 分钟）全部失败时会单独发一封「价格提醒暂停评估」告警（冷却 120 分钟），避免静默漏报。
+**已内置告警（推荐，无需额外账号）**：alerts Worker 每 10 分钟通过 service binding 打一次 `/api/health`。单轮失败只写入 `job_runs.health_check`，**连续 2 轮**（约 20 分钟）仍不健康才给 `ADMIN_ALERT_EMAIL` 发邮件（冷却 60 分钟），避免跨区域 Auth 探测抖动造成误报。它每 5 分钟跑一轮，比任何外部 cron 都及时，也不受 GitHub 定时任务延迟影响。另外，当行情源**连续 6 轮**（约 30 分钟）全部失败时会单独发一封「价格提醒暂停评估」告警（冷却 120 分钟），避免静默漏报。
 
 可选的第二层：`docs/operations/uptime-workflow.yml` 是一个 GitHub Actions 模板（每 15 分钟打一次，失败会让 workflow 失败 → GitHub 邮件）。放在 `docs/` 而不是 `.github/workflows/`，因为推送 workflow 文件需要 token 具备 `workflow` scope；启用方式见文件顶部注释。
 

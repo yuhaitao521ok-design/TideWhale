@@ -28,7 +28,7 @@
 
 | 文档 | 说明 |
 | --- | --- |
-| [docs/operations/lessons-learned.md](operations/lessons-learned.md) | 2026-11 这一轮踩过的 10 个坑：现象 → 根因 → 现在的做法 → 细节在哪 |
+| [docs/operations/lessons-learned.md](operations/lessons-learned.md) | 踩过的坑：现象 → 根因 → 现在的做法 → 细节在哪 |
 
 > `lessons-learned.md` 只记录**已经修好**的事；如果某条还挂着"待验证"或"待办"，说明对应的规范文档里也有
 > 对应的 TODO（例如交易日复核 partial 率在 `cost-guardrails.md`）。

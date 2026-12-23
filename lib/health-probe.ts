@@ -4,12 +4,20 @@
  * `probeDatabase` touches Postgres (reads the newest `job_runs` row) so a paused
  * Free-plan project or a broken service key shows up as unreachable — the auth
  * endpoint alone can stay green while the database is gone.
+ *
+ * Auth lives in Tokyo while the Worker may run from a distant PoP, so a single
+ * 2.5s attempt produced false `supabaseReachable: false` / HTTP 503. The probe
+ * now uses the same 8s budget as `adminRest` and retries once on timeout,
+ * network errors, or non-OK responses.
  */
 
 import { getSupabaseConfig } from "@/lib/auth/config";
 import { adminRest, hasAdminConfig } from "@/lib/db/admin";
 
-const PROBE_TIMEOUT_MS = 2_500;
+/** Match the database probe budget (`lib/db/admin.ts`) for cross-region Auth. */
+export const AUTH_PROBE_TIMEOUT_MS = 8_000;
+export const AUTH_PROBE_ATTEMPTS = 2;
+export const AUTH_PROBE_RETRY_MS = 400;
 
 export interface HealthProbe {
   authReachable: boolean | null;
@@ -18,18 +26,42 @@ export interface HealthProbe {
   cronLastRunAgeMinutes: number | null;
 }
 
-export async function probeSupabaseAuth(): Promise<boolean> {
-  try {
-    const { url, publishableKey } = getSupabaseConfig();
-    const response = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/health`, {
-      headers: { apikey: publishableKey },
-      cache: "no-store",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-    });
-    return response.ok;
-  } catch {
-    return false;
+export interface AuthProbeOptions {
+  attempts?: number;
+  timeoutMs?: number;
+  retryMs?: number;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function probeSupabaseAuth(options: AuthProbeOptions = {}): Promise<boolean> {
+  const attempts = Math.max(1, Math.trunc(options.attempts ?? AUTH_PROBE_ATTEMPTS));
+  const timeoutMs = Math.max(1, Math.trunc(options.timeoutMs ?? AUTH_PROBE_TIMEOUT_MS));
+  const retryMs = Math.max(0, Math.trunc(options.retryMs ?? AUTH_PROBE_RETRY_MS));
+
+  let lastError = "unknown";
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const { url, publishableKey } = getSupabaseConfig();
+      const response = await fetch(`${url.replace(/\/+$/, "")}/auth/v1/health`, {
+        headers: { apikey: publishableKey },
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (response.ok) return true;
+      lastError = `http_${response.status}`;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+
+    console.warn(`supabase auth probe failed (attempt ${attempt}/${attempts}): ${lastError}`);
+    if (attempt < attempts && retryMs > 0) await sleep(retryMs);
   }
+
+  return false;
 }
 
 export async function probeDatabase(): Promise<{

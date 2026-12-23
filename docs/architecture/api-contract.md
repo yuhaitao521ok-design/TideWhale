@@ -504,7 +504,7 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 | --- | --- | --- |
 | GET | `/api/health` | 公开、无敏感信息：`{ status: "ok"\|"degraded", time, auth: { enabled, supabaseConfigured, supabaseReachable } }` |
 
-- 仅当「认证开启 + Supabase 已配置」时才探测 `${SUPABASE_URL}/auth/v1/health`（2.5s 超时）；探测失败 → `degraded`，可用于 Free 项目暂停告警。
+- 仅当「认证开启 + Supabase 已配置」时才探测 `${SUPABASE_URL}/auth/v1/health`（8s 超时，失败重试 1 次）；两次都失败 → `degraded`，可用于 Free 项目暂停告警。单次跨区域超时不应把健康检查打成 503。
 - 不返回任何 key、用户或数据库内容；`Cache-Control: no-store`。
 
 #### 已实现（Phase 2c）：邮件退订
