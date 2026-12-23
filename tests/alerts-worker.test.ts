@@ -152,7 +152,8 @@ test("runAlertCycle：拉代码 → 分批报价 → 评估 → 写 job_runs", a
       (call) => call.method === "PATCH" && call.url.includes("/job_runs?id=eq.run-1"),
     );
     assert.ok(patch);
-    assert.equal(JSON.parse(patch?.body ?? "{}").status, "ok");
+    assert.equal(JSON.parse(patch?.body ?? "{}").status, "partial");
+    assert.deepEqual(JSON.parse(patch?.body ?? "{}").detail.failedSymbols, ["NVDA"]);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -247,6 +248,56 @@ test("runAlertCycle：报价 5xx 时重试一次后成功", async () => {
     const result = await runAlertCycle(ENV, new Date("2026-11-26T13:00:00Z"));
     assert.equal(result.evaluated, 1);
     assert.equal(quoteCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("runAlertCycle：整批 502 时逐符号重试，健康代码仍评估", async () => {
+  const originalFetch = globalThis.fetch;
+  const quoteUrls: string[] = [];
+  const evalBodies: string[] = [];
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? init.body : undefined;
+
+    if (url.endsWith("/rest/v1/job_runs") && method === "POST") {
+      return Response.json([{ id: "run-partial" }]);
+    }
+    if (url.includes("/job_runs?id=eq.run-partial") && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/rest/v1/rpc/active_alert_symbols")) {
+      return Response.json(["BTC-USD", "SKHY"]);
+    }
+    if (url.includes("/api/internal/quotes?symbols=")) {
+      quoteUrls.push(url);
+      const symbols = decodeURIComponent(url.split("symbols=")[1] ?? "");
+      if (symbols === "BTC-USD,SKHY" || symbols === "BTC-USD") {
+        return new Response("upstream_error", { status: 502 });
+      }
+      if (symbols === "SKHY") {
+        return Response.json({ quotes: [{ symbol: "SKHY", price: 12.5 }], errors: [] });
+      }
+      return new Response("unexpected symbols", { status: 500 });
+    }
+    if (url.endsWith("/rest/v1/rpc/evaluate_price_alerts")) {
+      evalBodies.push(body ?? "");
+      return Response.json({ evaluated: 1, minute: 1, triggered: [] });
+    }
+
+    throw new Error(`unexpected fetch ${method} ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const result = await runAlertCycle(ENV, new Date("2026-11-26T13:00:00Z"));
+    assert.equal(result.evaluated, 1);
+    assert.equal(evalBodies.length, 1);
+    assert.match(evalBodies[0] ?? "", /SKHY/);
+    assert.ok(quoteUrls.some((url) => url.includes("BTC-USD%2CSKHY") || url.includes("BTC-USD,SKHY")));
+    assert.ok(quoteUrls.some((url) => url.includes("symbols=SKHY")));
   } finally {
     globalThis.fetch = originalFetch;
   }

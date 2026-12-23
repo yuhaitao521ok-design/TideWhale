@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { jsonError, parseSymbols } from "@/lib/http";
 import { isInternalAuthorized } from "@/lib/internal";
+import { loadInternalQuotes } from "@/lib/internal-quotes";
 import { loadQuotes } from "@/lib/market";
 import { MAX_QUOTE_SYMBOLS } from "@/lib/types";
 
@@ -13,6 +14,9 @@ export const dynamic = "force-dynamic";
  *
  * Jobs Worker only. `INTERNAL_API_TOKEN` must be configured (Worker secret) and
  * sent as `X-Internal-Token`; otherwise the endpoint stays invisible (404).
+ *
+ * Partial failures stay 200: successful symbols are returned and the rest are
+ * listed in `errors`, so one bad ticker cannot abort the alerts cycle.
  */
 export async function GET(request: NextRequest) {
   const expected = process.env.INTERNAL_API_TOKEN;
@@ -29,7 +33,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const data = await loadQuotes(symbols);
+    const data = await loadInternalQuotes(symbols, loadQuotes);
+    if (data.errors.length > 0) {
+      console.warn(
+        "[internal/quotes] 部分代码失败：",
+        data.errors.map((item) => item.symbol).join(","),
+      );
+    }
     return NextResponse.json(
       {
         quotes: data.quotes.map((quote) => ({ symbol: quote.symbol, price: quote.price })),

@@ -105,9 +105,9 @@ npx wrangler versions view <id> --name data-insider  # 7 secret + 7 var 都在
   `loadQuotes` 的**整批**请求就全灭 → 502，一个代码拖死所有代码
 - **现在的做法**：
   1. 交给 Nasdaq 之前先用 `nasdaqCovers()` 过滤（加密 / 指数 / 期货不参与）
-  2. 批量仍全灭时，按**单个代码**走图表接口抢救（`lib/quotes-rescue.ts`，不同 API 路径与限流桶），
-     能捞回多少算多少
-- **怎么发现的**：把「复核 partial 率」固化成 `npm run stats:jobs`（带失败原因 Top3）后一眼看到
+  2. 批量失败或不完整时，按**单个代码**走图表接口抢救（`lib/quotes-rescue.ts`）
+  3. `/api/internal/quotes` 在部分失败时返回 200 + `errors`；alerts Worker 若仍遇到整批 5xx，拆成单代码重试，健康代码继续评估
+- **怎么发现的**：把「复核 partial 率」固化成 `npm run stats:jobs`（带失败原因 Top3）后一眼看到。2026-12 生产仍出现 `BTC-USD,SKHY` 整批 502 → `evaluated: 0`，所以上面第 3 步是补上的隔离
 - **细节**：[cost-guardrails.md](cost-guardrails.md) 的「2026-11-29 已定位的一个真实原因」
 
 ## 12. `/api/health` 偶发 503，Auth 探测超时被当成宕机

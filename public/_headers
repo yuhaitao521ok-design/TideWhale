@@ -4,3 +4,13 @@
 
 /fonts/*
   Cache-Control: public,max-age=31536000,immutable
+
+# 安全响应头。`_headers` 只作用于静态资源；SSR 页面（如 /login）由 next.config.ts
+# 带上同一组头。CSP 先用 Report-Only：根布局仍有无 nonce 的内联主题脚本。
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com https://*.supabase.co; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'

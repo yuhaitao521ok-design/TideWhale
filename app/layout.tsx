@@ -11,7 +11,7 @@ const SITE_URL = (process.env.PUBLIC_APP_URL || "https://offlineinvest.com").rep
 const SITE_NAME = "TideWhale 潮鲸";
 const SITE_TITLE = "TideWhale 潮鲸 · 美股多周期行情";
 const SITE_DESCRIPTION =
-  "TideWhale 潮鲸：美股实时报价与多周期走势（Yahoo / Nasdaq / Sina），支持自选股、价格提醒、量化研究与回测，并提供 AI 解读。";
+  "TideWhale 潮鲸：美股实时报价与多周期走势（Yahoo / Nasdaq / Sina），支持自选股、价格提醒、量化研究与回测。AI 解读为可选功能，配置模型密钥后启用。";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
-  robots: { index: true, follow: true },
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

@@ -120,7 +120,12 @@ internal quotes 502 ...?symbols=BTC-USD%2CSKHY
 已修（`lib/quotes-rescue.ts` + `lib/market.ts`）：
 
 1. 交给 Nasdaq 之前先用 `nasdaqCovers()` 过滤，不让加密 / 指数 / 期货污染整批
-2. 批量仍然全灭时，按**单个代码**走图表接口（不同 API 路径、不同限流桶）抢救，能捞回多少算多少
+2. 批量仍然全灭、或部分成功但仍缺代码时，按**单个代码**走图表接口（不同 API 路径、不同限流桶）抢救，能捞回多少算多少
+
+2026-12 生产仍有整批 `internal quotes 502 … BTC-USD,SKHY` 导致 `evaluated: 0`。补上的隔离：
+
+3. `/api/internal/quotes` 部分失败返回 200 + `errors`，不再让一个坏代码把整批打成 502
+4. alerts Worker 遇到整批 5xx 时拆成单代码重试，健康代码继续 `evaluate_price_alerts`
 
 再跑一次 `npm run stats:jobs`，`partial` 应该明显下降；若某个代码始终取不到价，脚本的失败原因里会点名。
 

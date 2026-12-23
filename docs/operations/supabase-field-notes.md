@@ -1,6 +1,6 @@
 # Supabase 实战笔记（TideWhale）
 
-- 更新时间：2026-11-29
+- 更新时间：2026-12-23
 - 当前状态：**Phase 3 大部分完成**：Phase 1a / 1b / 1c、Phase 2 服务端提醒、团队邀请 / 角色、四类分享、审计 UI、Turnstile 与自定义域名已上线；剩余 TH / VI / JA / KO 多语言与 Web Push
 - 适用项目：Cloudflare Workers（OpenNext）+ Supabase（Tokyo / Free）
 - 重要：本文所有命令中的密码、key 都用占位符；**不要把真实值写进仓库或聊天**
@@ -798,6 +798,7 @@ sudo apt install -y postgresql-client-17
 | `supabase/migrations/20261123150000_research_pool_sync.sql` | 研究池 RPC |
 | `supabase/migrations/20261123160000_watchlist_lists.sql` | 多自选列表 RPC |
 | `supabase/migrations/20261123170000_alert_evaluation.sql` | 服务端提醒评估 RPC |
+| `supabase/migrations/20261223181000_function_hardening.sql` | `set_updated_at` 固定 search_path；收回 PUBLIC/anon 对 RLS helper 的 EXECUTE |
 | `docs/architecture/persistence-auth.md` | 架构 RFC |
 | `docs/architecture/api-contract.md` | API 契约 |
 | `docs/operations/supabase-setup.md` | 配置手册 |
