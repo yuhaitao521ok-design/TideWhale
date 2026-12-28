@@ -5,8 +5,8 @@ import { clearCache } from "@/lib/cache";
 import { loadChart, startYahooCooldown } from "@/lib/market";
 import { requestNasdaq } from "@/lib/nasdaq";
 import { shareInflight, type InflightEntry } from "@/lib/shared-inflight";
-import { getQuotes } from "@/lib/yahoo";
-import { yahooFetch } from "@/lib/yahoo-auth";
+import { extendedItemFromSpark, getQuotes } from "@/lib/yahoo";
+import { resetYahooAuth, yahooFetch } from "@/lib/yahoo-auth";
 
 const realFetch = globalThis.fetch;
 const never = () => new Promise<never>(() => {});
@@ -23,13 +23,14 @@ function mockFetch(handler: (url: string) => Response | Promise<Response>) {
 afterEach(() => {
   globalThis.fetch = realFetch;
   clearCache();
+  resetYahooAuth();
 });
 
 test("Yahoo 批量报价：每批最多 20 个代码，结果合并", async () => {
   const symbols = Array.from({ length: 45 }, (_, index) => `T${index}`);
   const sizes: number[] = [];
   mockFetch((url) => {
-    if (!url.includes("/spark")) return new Response("", { status: 500 });
+    if (!url.includes("/spark") || url.includes("includePrePost=true")) return new Response("", { status: 500 });
     const batch = (new URL(url).searchParams.get("symbols") ?? "").split(",");
     sizes.push(batch.length);
     return Response.json({
@@ -122,4 +123,60 @@ test("Yahoo 闸门：名额未归还时，后续请求不会永远等待", async
   void yahooFetch("https://example.test/hang");
   const response = await yahooFetch("https://example.test/ok");
   assert.equal(await response.text(), "ok");
+});
+
+const HOUR = 3600;
+
+/** 以常规开盘时间为 0 的一天：盘前 5.5 小时，常规 6.5 小时，盘后 4 小时 */
+function sparkDay(open: number) {
+  const close = open + 6.5 * HOUR;
+  return {
+    meta: {
+      symbol: "AAPL",
+      regularMarketPrice: 100,
+      previousClose: 98,
+      currentTradingPeriod: {
+        pre: { start: open - 5.5 * HOUR, end: open },
+        regular: { start: open, end: close },
+        post: { start: close, end: close + 4 * HOUR },
+      },
+    },
+    timestamp: [open - HOUR, open + HOUR, close + HOUR, close + 2 * HOUR],
+    indicators: { quote: [{ close: [101, 100, 103, null] }] },
+  };
+}
+
+test("spark 盘前盘后：按时段取最后一笔成交", () => {
+  const open = 1_790_000_000;
+  const day = sparkDay(open);
+  const at = (hours: number) => extendedItemFromSpark(day, open + hours * HOUR);
+  assert.equal(at(-1)?.marketState, "PRE");
+  assert.equal(at(-1)?.preMarketPrice, 101);
+  assert.equal(at(1)?.marketState, "REGULAR");
+  assert.equal(at(8)?.marketState, "POST");
+  assert.equal(at(8)?.postMarketPrice, 103);
+  assert.equal(at(12)?.marketState, "POSTPOST");
+  assert.equal(at(12)?.postMarketPrice, 103);
+  assert.equal(at(40)?.marketState, "CLOSED");
+  assert.equal(at(-10), null);
+  assert.equal(extendedItemFromSpark({ ...day, meta: { symbol: "X" } }, open), null);
+});
+
+test("crumb 被限流：改用 spark 补盘后价，冷却期内不再换 crumb", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const urls = mockFetch((url) => {
+    if (url.includes("fc.yahoo.com")) return new Response("", { headers: { "set-cookie": "A3=x; Path=/" } });
+    if (url.includes("getcrumb")) return new Response("", { status: 429 });
+    return Response.json({
+      spark: { result: [{ symbol: "AAPL", response: [sparkDay(now - 8 * HOUR)] }], error: null },
+    });
+  });
+  const [quote] = (await getQuotes(["AAPL"])).quotes;
+  assert.equal(quote.session, "post");
+  assert.equal(quote.price, 103);
+  assert.equal(quote.change, 3);
+
+  clearCache();
+  assert.equal((await getQuotes(["AAPL"])).quotes[0].price, 103);
+  assert.equal(urls.filter((url) => url.includes("getcrumb")).length, 1);
 });
