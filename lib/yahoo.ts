@@ -1,7 +1,7 @@
 import { cached } from "@/lib/cache";
 import { reconcileChange } from "@/lib/quote";
 import { sessionFromYahooState } from "@/lib/session";
-import { YAHOO_BROWSER_HEADERS, resetYahooAuth, yahooAuth, yahooFetch, yahooHosts } from "@/lib/yahoo-auth";
+import { YAHOO_BROWSER_HEADERS, resetYahooAuth, yahooAuth, yahooAuthBlocked, yahooFetch, yahooHosts } from "@/lib/yahoo-auth";
 import {
   INTERVAL_CONFIG,
   RANGE_CONFIG,
@@ -262,7 +262,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 /** Yahoo 一次最多接受 20 个代码，超过会整批返回 400 */
 const SPARK_MAX_SYMBOLS = 20;
 
-async function fetchSpark(symbols: string[]): Promise<YahooSparkResponse> {
+async function fetchSpark(symbols: string[], includePrePost = false): Promise<YahooSparkResponse> {
   const batches: string[][] = [];
   for (let start = 0; start < symbols.length; start += SPARK_MAX_SYMBOLS) {
     batches.push(symbols.slice(start, start + SPARK_MAX_SYMBOLS));
@@ -270,7 +270,7 @@ async function fetchSpark(symbols: string[]): Promise<YahooSparkResponse> {
   const responses = await Promise.all(
     batches.map((batch) =>
       fetchYahooJson<YahooSparkResponse>(
-        `/v7/finance/spark?symbols=${encodeURIComponent(batch.join(","))}&range=1d&interval=5m&includePrePost=false`,
+        `/v7/finance/spark?symbols=${encodeURIComponent(batch.join(","))}&range=1d&interval=5m&includePrePost=${includePrePost}`,
       ),
     ),
   );
@@ -286,7 +286,7 @@ async function fetchSpark(symbols: string[]): Promise<YahooSparkResponse> {
 /*                          盘前 / 盘后（夜盘）报价                             */
 /* -------------------------------------------------------------------------- */
 
-interface YahooV7Quote {
+export interface YahooV7Quote {
   symbol?: string;
   marketState?: string;
   hasPrePostMarketData?: boolean;
@@ -391,20 +391,86 @@ function applyExtendedQuote(quote: Quote, item: YahooV7Quote): Quote {
   };
 }
 
-/** 把 v7 的盘前盘后数据合并进 spark 的结果；失败时保持原样（不阻塞报价） */
+/** 夜盘 20:00–04:00 ET，紧接在盘后结束之后 */
+const OVERNIGHT_SECONDS = 8 * 3600;
+
+/**
+ * 从含盘前盘后的 spark 结果推出与 v7 相同的字段（不需要 crumb）。
+ * 时段按交易日的起止时间判断；判断不了时返回 null，保持原报价。
+ */
+export function extendedItemFromSpark(
+  response: { meta: YahooMeta; timestamp?: number[]; indicators: YahooIndicators },
+  now = Date.now() / 1000,
+): YahooV7Quote | null {
+  const { meta } = response;
+  const periods = chartSessionsFrom(meta.currentTradingPeriod);
+  if (!periods?.regular) return null;
+
+  const { pre, regular, post } = periods;
+  const item: YahooV7Quote = {
+    symbol: meta.symbol,
+    regularMarketPrice: meta.regularMarketPrice,
+    regularMarketTime: meta.regularMarketTime,
+  };
+  /** 时间范围内的最后一笔成交 */
+  const lastIn = (start: number, end: number) =>
+    chartPointsFrom(response).findLast((point) => point.t >= start && point.t < end);
+
+  if (now >= regular[0] && now < regular[1]) return { ...item, marketState: "REGULAR" };
+  if (pre && now >= pre[0] && now < pre[1]) {
+    const last = lastIn(pre[0], pre[1]);
+    return { ...item, marketState: "PRE", preMarketPrice: last?.close, preMarketTime: last?.t };
+  }
+  if (post && now >= post[0] && now < post[1] + OVERNIGHT_SECONDS) {
+    const last = lastIn(post[0], post[1]);
+    return {
+      ...item,
+      marketState: now < post[1] ? "POST" : "POSTPOST",
+      postMarketPrice: last?.close,
+      postMarketTime: last?.t,
+    };
+  }
+  return now >= regular[1] ? { ...item, marketState: "CLOSED" } : null;
+}
+
+async function fetchExtendedFromSpark(symbols: string[]): Promise<Map<string, YahooV7Quote>> {
+  const data = await fetchSpark(symbols, true);
+  const items = new Map<string, YahooV7Quote>();
+  for (const result of data.spark.result ?? []) {
+    const response = result.response?.[0];
+    const item = response ? extendedItemFromSpark(response) : null;
+    if (item) items.set(result.symbol.toUpperCase(), item);
+  }
+  return items;
+}
+
+/** 补充盘前盘后数据：v7 优先，授权被限流或失败时改用 spark；都失败则保持原样（不阻塞报价） */
 async function enrichExtended(quotes: Quote[]): Promise<Quote[]> {
   if (quotes.length === 0) return quotes;
+  const symbols = quotes.map((quote) => quote.symbol);
 
-  try {
-    const items = await fetchExtendedQuotes(quotes.map((quote) => quote.symbol));
-    return quotes.map((quote) => {
-      const item = items.get(quote.symbol);
-      return item ? applyExtendedQuote(quote, item) : quote;
-    });
-  } catch (error) {
-    console.warn("[yahoo] 盘前盘后报价不可用：", (error as Error)?.message);
-    return quotes;
+  let items: Map<string, YahooV7Quote> | null = null;
+  if (!yahooAuthBlocked()) {
+    try {
+      items = await fetchExtendedQuotes(symbols);
+    } catch (error) {
+      console.warn("[yahoo] v7 盘前盘后报价失败，改用 spark：", (error as Error)?.message);
+    }
   }
+  if (!items) {
+    try {
+      items = await fetchExtendedFromSpark(symbols);
+    } catch (error) {
+      console.warn("[yahoo] 盘前盘后报价不可用：", (error as Error)?.message);
+      return quotes;
+    }
+  }
+
+  const found = items;
+  return quotes.map((quote) => {
+    const item = found.get(quote.symbol);
+    return item ? applyExtendedQuote(quote, item) : quote;
+  });
 }
 
 /** 从 chart meta 的 currentTradingPeriod 提取分时图时段范围 */

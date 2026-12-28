@@ -8,6 +8,8 @@ import { shareInflight, type InflightEntry } from "@/lib/shared-inflight";
 
 const HOSTS = ["https://query2.finance.yahoo.com", "https://query1.finance.yahoo.com"];
 const CRUMB_TTL_MS = 30 * 60 * 1000;
+/** 换 crumb 被限流后暂停的时间：继续换只会让限流更久 */
+const AUTH_BLOCK_MS = 5 * 60 * 1000;
 
 export const YAHOO_BROWSER_HEADERS: Record<string, string> = {
   "User-Agent":
@@ -23,6 +25,7 @@ export interface YahooAuth {
 }
 
 let authCache: (YahooAuth & { expiresAt: number }) | null = null;
+let authBlockedUntil = 0;
 const authInflight = new Map<string, InflightEntry>();
 
 export function yahooHosts(): string[] {
@@ -49,6 +52,7 @@ async function fetchYahooAuth(): Promise<YahooAuth> {
     cache: "no-store",
     signal: AbortSignal.timeout(8_000),
   });
+  if (crumbResponse.status === 429) authBlockedUntil = Date.now() + AUTH_BLOCK_MS;
   if (!crumbResponse.ok) throw new Error(`Yahoo crumb 获取失败（${crumbResponse.status}）`);
 
   const crumb = (await crumbResponse.text()).trim();
@@ -59,10 +63,16 @@ async function fetchYahooAuth(): Promise<YahooAuth> {
   return { cookie, crumb };
 }
 
+/** 换 crumb 刚被限流，暂时不要再请求需要授权的接口 */
+export function yahooAuthBlocked(): boolean {
+  return Date.now() < authBlockedUntil;
+}
+
 export async function yahooAuth(): Promise<YahooAuth> {
   if (authCache && Date.now() < authCache.expiresAt) {
     return { cookie: authCache.cookie, crumb: authCache.crumb };
   }
+  if (yahooAuthBlocked()) throw new Error("Yahoo 授权限流冷却中");
   return shareInflight(authInflight, "auth", async () => {
     const auth = await fetchYahooAuth();
     authCache = { ...auth, expiresAt: Date.now() + CRUMB_TTL_MS };
@@ -73,6 +83,7 @@ export async function yahooAuth(): Promise<YahooAuth> {
 /** 授权失效（401/403）时清掉缓存，下次重新握手 */
 export function resetYahooAuth() {
   authCache = null;
+  authBlockedUntil = 0;
 }
 
 /* -------------------------------------------------------------------------- */
