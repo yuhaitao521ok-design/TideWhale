@@ -21,7 +21,7 @@ interface SymbolPoolProps {
   compact?: boolean;
 }
 
-/** 标的池：可无限增删，输入代码或搜索公司名都能加 */
+/** 标的池：最多 MAX_RESEARCH_SYMBOLS 只，输入代码或搜索公司名都能加 */
 export default function SymbolPool({
   symbols,
   onAdd,
@@ -126,7 +126,7 @@ export default function SymbolPool({
 
       {!compact && (
         <p className="text-[12px] text-muted-foreground">
-          {t("没有数量上限：输入代码直接加，或搜公司名；全部在本地计算，不加标的不会发请求")}
+          {t("输入代码直接加，或搜公司名")}
         </p>
       )}
     </div>

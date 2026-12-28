@@ -90,7 +90,7 @@ test("monthlyReturns：按自然月取最后一个收盘价", () => {
   assert.ok(Math.abs(rows[1].value - 10) < 1e-9);
 });
 
-test("equallyWeightedSeries：等权两只同走势 = 单只净值（收益序列比价格序列少一天）", () => {
+test("equallyWeightedSeries：等权两只同走势 = 单只净值，起点同为 100", () => {
   const first = series([100, 110, 121, 133.1]);
   const second = series([50, 55, 60.5, 66.55]);
   const portfolio = equallyWeightedSeries([
@@ -98,9 +98,9 @@ test("equallyWeightedSeries：等权两只同走势 = 单只净值（收益序�
     { symbol: "B", points: second },
   ]);
   const benchmark = normalizedSeries(first);
-  assert.equal(portfolio.length, benchmark.length - 1);
+  assert.equal(portfolio.length, benchmark.length);
   for (let index = 0; index < portfolio.length; index += 1) {
-    assert.ok(Math.abs(portfolio[index].value - benchmark[index + 1].value) < 1e-6);
+    assert.ok(Math.abs(portfolio[index].value - benchmark[index].value) < 1e-6);
   }
 });
 

@@ -38,7 +38,9 @@ import {
   rollingCorrelation,
   returnHistogram,
   timedReturns,
+  trendRatio,
   trendStructure,
+  trimToMonths,
   type AlphaBeta,
 } from "@/lib/quant";
 import { DEFAULT_WATCHLIST, RANGE_CONFIG, type ChartPoint, type RangeKey } from "@/lib/types";
@@ -49,6 +51,17 @@ const UNIVERSE_KEY = "data-insider:research:universe:v1";
 const RANGES: RangeKey[] = ["3M", "6M", "1Y", "5Y"];
 /** 单次批量请求的标的数（接口上限 16，留点余量） */
 const CHUNK_SIZE = 8;
+const RANGE_MONTHS: Partial<Record<RangeKey, number>> = { "3M": 3, "6M": 6, "1Y": 12, "5Y": 60 };
+const BENCHMARK = "SPY";
+
+/** 没加载出来的标的和原因 */
+type LoadFailure = { symbol: string; message: string };
+
+/** 数据源对不存在的代码返回英文提示，换成看得懂的说法 */
+function failureMessage(message: string | undefined): string {
+  if (!message) return "加载失败";
+  return /not exist|not found|no data found/i.test(message) ? "没有找到这个代码" : message;
+}
 
 type ClosePoint = { t: number; close: number; adjClose?: number | null };
 
@@ -119,13 +132,16 @@ export default function ResearchDashboard() {
   const [dataRange, setDataRange] = useState<RangeKey | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<LoadFailure[]>([]);
+  const failedRef = useRef(new Set<string>());
+  const handledReloadRef = useRef(0);
   const [sortKey, setSortKey] = useState<ResearchSortKey>("d60");
   const [sortDesc, setSortDesc] = useState(true);
   const [focus, setFocus] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideHighlight, setGuideHighlight] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [retryKey, setRetryKey] = useState(0);
   const [importingFromWatchlist, setImportingFromWatchlist] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
 
@@ -327,82 +343,103 @@ export default function ResearchDashboard() {
   }, [symbols, cloudUserId, flushCloudPool]);
 
   const load = useCallback(
-    async (list: string[], targetRange: RangeKey, controller: AbortController) => {
+    async (
+      list: string[],
+      targetRange: RangeKey,
+      force: boolean,
+      controller: AbortController,
+    ) => {
+      const failed = new Map<string, string>();
+      const report = () => {
+        failedRef.current = new Set(failed.keys());
+        setFailures([...failed].map(([symbol, message]) => ({ symbol, message })));
+      };
+
       if (list.length === 0) {
         setCloseMap({});
         setDataRange(targetRange);
+        report();
         setPending([]);
         setLoading(false);
         return;
       }
 
-      const request = Array.from(new Set([...list, "SPY"]));
-      const missing = request.filter((symbol) => !cacheRef.current.has(`${targetRange}:${symbol}`));
-
-      if (missing.length === 0) {
+      const request = Array.from(new Set([...list, BENCHMARK]));
+      const cacheKey = (symbol: string) => `${targetRange}:${symbol}`;
+      // 只显示目标区间的数据，切换区间时不会混进上一个区间的走势
+      const publish = () => {
         const next: Record<string, ClosePoint[]> = {};
         for (const symbol of request) {
-          const cached = cacheRef.current.get(`${targetRange}:${symbol}`);
-          if (cached) next[symbol] = cached;
+          const points = cacheRef.current.get(cacheKey(symbol));
+          if (points) next[symbol] = points;
         }
         setCloseMap(next);
         setDataRange(targetRange);
+      };
+
+      const missing = request.filter(
+        (symbol) =>
+          force || failedRef.current.has(symbol) || !cacheRef.current.has(cacheKey(symbol)),
+      );
+      if (missing.length < request.length || force) publish();
+      report();
+      if (missing.length === 0) {
         setPending([]);
         setLoading(false);
         return;
       }
 
       setLoading(true);
-      setError(null);
       setPending(missing);
 
-      try {
-        for (let index = 0; index < missing.length; index += CHUNK_SIZE) {
-          const chunk = missing.slice(index, index + CHUNK_SIZE);
+      for (let index = 0; index < missing.length; index += CHUNK_SIZE) {
+        const chunk = missing.slice(index, index + CHUNK_SIZE);
+        try {
           const response = await fetch(
             `/api/batch-chart?symbols=${encodeURIComponent(chunk.join(","))}&range=${targetRange}`,
             { cache: "no-store", signal: controller.signal },
           );
-          if (!response.ok) throw new Error(`加载失败（${response.status}）`);
-          const data = (await response.json()) as {
+          const data = (await response.json().catch(() => ({}))) as {
             series?: { symbol: string; points: ClosePoint[] }[];
+            errors?: LoadFailure[];
+            error?: string;
           };
-          const received: Record<string, ClosePoint[]> = {};
+          const months = RANGE_MONTHS[targetRange];
           for (const item of data.series ?? []) {
-            cacheRef.current.set(`${targetRange}:${item.symbol}`, item.points);
-            received[item.symbol] = item.points;
+            const points = months ? trimToMonths(item.points, months) : item.points;
+            if (points.length > 1) cacheRef.current.set(cacheKey(item.symbol), points);
+            else failed.set(item.symbol, "历史数据不足");
           }
-          // 渐进渲染：每批到达就先显示，长标的池也能边加载边看
-          setCloseMap((prev) => ({ ...prev, ...received }));
-          setDataRange(targetRange);
-          setPending((prev) => prev.filter((symbol) => !chunk.includes(symbol)));
+          for (const item of data.errors ?? []) failed.set(item.symbol, failureMessage(item.message));
+          if (!response.ok) {
+            for (const symbol of chunk) failed.set(symbol, failureMessage(data.error));
+          }
+        } catch {
+          if (controller.signal.aborted) return;
+          for (const symbol of chunk) failed.set(symbol, "加载失败");
         }
-      } catch (err) {
-        if (!(err instanceof DOMException && err.name === "AbortError")) {
-          setError(err instanceof Error ? err.message : "加载失败");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-          setPending([]);
-        }
+        if (controller.signal.aborted) return;
+        // 渐进渲染：每批到达就先显示，长标的池也能边加载边看；一批失败不影响其它批
+        publish();
+        report();
+        setPending((prev) => prev.filter((symbol) => !chunk.includes(symbol)));
       }
+      setLoading(false);
+      setPending([]);
     },
     [],
   );
 
   useEffect(() => {
-    if (reloadKey > 0) {
-      for (const key of [...cacheRef.current.keys()]) {
-        if (key.startsWith(`${range}:`)) cacheRef.current.delete(key);
-      }
-    }
+    // 只有点「刷新」的那一次重新请求全部；之后增删标的仍用缓存
+    const force = reloadKey !== handledReloadRef.current;
+    handledReloadRef.current = reloadKey;
     const controller = new AbortController();
-    void load(symbols, range, controller);
+    void load(symbols, range, force, controller);
     return () => controller.abort();
     // 以拼接字符串做依赖，数组引用变化不重复请求
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbols.join(","), range, reloadKey, load]);
+  }, [symbols.join(","), range, reloadKey, retryKey, load]);
 
   const bench = useMemo<ChartPoint[] | null>(() => {
     const raw = closeMap["SPY"];
@@ -434,13 +471,16 @@ export default function ResearchDashboard() {
       });
   }, [symbols, closeMap, benchTimed, dataRange, range]);
 
+  // SPY 是对比基准，算进组合会把两条线拉近
+  const portfolioRows = useMemo(() => rows.filter((row) => row.symbol !== BENCHMARK), [rows]);
+
   const sorted = useMemo(() => {
     const value = (key: ResearchSortKey, row: ResearchRow): number | string => {
       switch (key) {
         case "symbol":
           return row.symbol;
         case "resonance":
-          return row.trend.score;
+          return trendRatio(row.trend) ?? Number.NEGATIVE_INFINITY;
         case "d20":
           return row.metrics.momentum.d20 ?? Number.NEGATIVE_INFINITY;
         case "d60":
@@ -508,6 +548,11 @@ export default function ResearchDashboard() {
   function addSymbol(input: string) {
     const symbol = normalizeSymbol(input);
     if (!symbol) return;
+    if (symbols.length >= MAX_RESEARCH_SYMBOLS && !symbols.includes(symbol)) {
+      setImportMessage(t("标的池已满（最多 100 只），先移除几只再加"));
+      return;
+    }
+    setImportMessage(null);
     setSymbols((prev) =>
       prev.includes(symbol) || prev.length >= MAX_RESEARCH_SYMBOLS ? prev : [...prev, symbol],
     );
@@ -664,289 +709,313 @@ export default function ResearchDashboard() {
         </div>
       }
     >
-      {error ? (
-        <p className="tech-card px-4 py-6 text-[13px] text-negative-text">
-          {error}
-        </p>
-      ) : (
-        <div className="space-y-4">
-          <section className="overflow-hidden tech-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-              <div>
-                <h2 className="text-[15px] font-bold">{t("标的池")}</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                  {t("想研究谁就加谁：搜索或直接输入代码，最多 100 只，全部本地计算")}
-                </p>
-              </div>
+      <div className="space-y-4">
+        {failures.length > 0 && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 tech-card px-4 py-3 text-[13px]"
+          >
+            <div className="min-w-0">
+              <p className="break-words text-negative-text">
+                {t("以下标的加载失败：")}
+                {failures.map((item) => item.symbol).join("、")}
+              </p>
+              <p className="mt-0.5 break-words text-[12px] text-muted-foreground">
+                {Array.from(new Set(failures.map((item) => t(item.message)))).join("；")}
+                {failures.some((item) => item.symbol === BENCHMARK) &&
+                  ` · ${t("缺少基准 SPY 时，Beta、Alpha 和基准对比不显示")}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRetryKey((prev) => prev + 1)}
+              className="h-7 shrink-0 rounded-md border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            >
+              {t("重试")}
+            </button>
+          </div>
+        )}
+        <section className="overflow-hidden tech-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
+            <div>
+              <h2 className="text-[15px] font-bold">{t("标的池")}</h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {t("想研究谁就加谁：搜索或直接输入代码，最多 100 只，全部本地计算")}
+              </p>
+            </div>
+            <span className="text-[11.5px] text-muted-foreground">
+              {rows.length}/{symbols.length} {t("已加载")}
+              {loadingCount > 0 && ` · ${t("加载中")} ${loadingCount}`}
+              {" · "}
+              {rangeLabel}
+            </span>
+          </div>
+          <div className="p-3">
+            <SymbolPool
+              symbols={symbols}
+              onAdd={addSymbol}
+              onRemove={removeSymbol}
+              onReset={() => setSymbols([...DEFAULT_WATCHLIST])}
+              onClear={() => setSymbols([])}
+              onImportWatchlist={importFromWatchlist}
+              importing={importingFromWatchlist}
+              importMessage={importMessage}
+              pending={pending}
+            />
+            {cloudError ? (
+              <p className="mt-2 text-[12.5px] text-negative-text">{cloudError}</p>
+            ) : null}
+          </div>
+        </section>
+
+        <FactorGuide
+          highlight={guideHighlight}
+          open={guideOpen}
+          onToggle={() => setGuideOpen((prev) => !prev)}
+        />
+
+        <section className="overflow-hidden tech-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
+            <div>
+              <h2 className="text-[15px] font-bold">{t("因子表")}</h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {t("点表头排序、点 i 看因子解释、点行切换下方的单只分析")}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
               <span className="text-[11.5px] text-muted-foreground">
-                {rows.length}/{symbols.length} {t("已加载")}
-                {loadingCount > 0 && ` · ${t("加载中")} ${loadingCount}`}
-                {" · "}
-                {rangeLabel}
+                {rows.length} {t("只")} · {rangeLabel}
+                {loadingCount > 0 && ` · ${t("加载中")}`}
+              </span>
+              <button
+                type="button"
+                onClick={toggleGuideFromTable}
+                className="h-7 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              >
+                {guideOpen ? t("收起因子说明") : t("因子说明")}
+              </button>
+            </div>
+          </div>
+
+          <FactorTable
+            rows={sorted}
+            sortKey={sortKey}
+            sortDesc={sortDesc}
+            onSort={toggleSort}
+            onFocus={setFocus}
+            onExplain={explain}
+            onRemove={removeSymbol}
+            focusSymbol={focusRow?.symbol ?? null}
+            loading={loading && rows.length === 0}
+          />
+        </section>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <section className="overflow-hidden tech-card">
+            <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("动量热力图")}</h2>
+              <span className="text-[11.5px] text-muted-foreground">
+                {t("颜色深浅代表动量强弱，绿强红弱")}
               </span>
             </div>
-            <div className="p-3">
-              <SymbolPool
-                symbols={symbols}
-                onAdd={addSymbol}
-                onRemove={removeSymbol}
-                onReset={() => setSymbols([...DEFAULT_WATCHLIST])}
-                onClear={() => setSymbols([])}
-                onImportWatchlist={importFromWatchlist}
-                importing={importingFromWatchlist}
-                importMessage={importMessage}
-                pending={pending}
-              />
-              {cloudError ? (
-                <p className="mt-2 text-[12.5px] text-negative-text">{cloudError}</p>
-              ) : null}
-            </div>
+            {loading && sorted.length === 0 ? (
+              <div className="skeleton m-4 h-40 rounded-lg" />
+            ) : (
+              <div className="p-2">
+                <MomentumHeatmap
+                  rows={sorted.map((row) => ({
+                    symbol: row.symbol,
+                    momentum: row.metrics.momentum,
+                  }))}
+                  labels={{
+                    symbol: t("代码"),
+                    m1: t("动量 1M"),
+                    m3: t("动量 3M"),
+                    m6: t("动量 6M"),
+                  }}
+                />
+              </div>
+            )}
           </section>
 
-          <FactorGuide
-            highlight={guideHighlight}
-            open={guideOpen}
-            onToggle={() => setGuideOpen((prev) => !prev)}
-          />
-
           <section className="overflow-hidden tech-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-              <div>
-                <h2 className="text-[15px] font-bold">{t("因子表")}</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                  {t("点表头排序、点 i 看因子解释、点行切换下方的单只分析")}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11.5px] text-muted-foreground">
-                  {rows.length} {t("只")} · {rangeLabel}
-                  {loadingCount > 0 && ` · ${t("加载中")}`}
-                </span>
-                <button
-                  type="button"
-                  onClick={toggleGuideFromTable}
-                  className="h-7 rounded-md border border-border px-2 text-[12px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-                >
-                  {guideOpen ? t("收起因子说明") : t("因子说明")}
-                </button>
-              </div>
+            <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("趋势结构")}</h2>
+              <span className="text-[11.5px] text-muted-foreground">
+                {t("共振分 = 价格与均线、短长动量的方向一致性")}
+              </span>
             </div>
-
-            <FactorTable
+            <TrendAlignment
               rows={sorted}
-              sortKey={sortKey}
-              sortDesc={sortDesc}
-              onSort={toggleSort}
-              onFocus={setFocus}
-              onExplain={explain}
-              onRemove={removeSymbol}
               focusSymbol={focusRow?.symbol ?? null}
-              loading={loading && rows.length === 0}
+              onFocus={setFocus}
+            />
+          </section>
+        </div>
+
+        <CorrelationMatrix
+          symbols={symbols}
+          rows={rows}
+          loading={loading}
+          pending={pending}
+          rangeLabel={rangeLabel}
+          onAdd={addSymbol}
+          onRemove={removeSymbol}
+          onReset={() => setSymbols([...DEFAULT_WATCHLIST])}
+          onClear={() => setSymbols([])}
+          onImportWatchlist={importFromWatchlist}
+          importing={importingFromWatchlist}
+          importMessage={importMessage}
+        />
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <section className="overflow-hidden tech-card">
+            <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("收益-风险象限")}</h2>
+              <span className="text-[11.5px] text-muted-foreground">
+                {t("横轴波动，纵轴收益")}
+              </span>
+            </div>
+            <RiskReturnScatter
+              rows={rows}
+              focusSymbol={focusRow?.symbol ?? null}
+              onFocus={setFocus}
             />
           </section>
 
-          <div className="grid gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden tech-card">
-              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                <h2 className="text-[15px] font-bold">{t("动量热力图")}</h2>
-                <span className="text-[11.5px] text-muted-foreground">
-                  {t("颜色深浅代表动量强弱，绿强红弱")}
-                </span>
-              </div>
-              {loading && sorted.length === 0 ? (
-                <div className="skeleton m-4 h-40 rounded-lg" />
-              ) : (
-                <div className="p-2">
-                  <MomentumHeatmap
-                    rows={sorted.map((row) => ({
-                      symbol: row.symbol,
-                      momentum: row.metrics.momentum,
-                    }))}
-                    labels={{
-                      symbol: t("代码"),
-                      m1: t("动量 1M"),
-                      m3: t("动量 3M"),
-                      m6: t("动量 6M"),
-                    }}
-                  />
-                </div>
-              )}
-            </section>
-
-            <section className="overflow-hidden tech-card">
-              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                <h2 className="text-[15px] font-bold">{t("趋势结构")}</h2>
-                <span className="text-[11.5px] text-muted-foreground">
-                  {t("共振分 = 价格与均线、短长动量的方向一致性")}
-                </span>
-              </div>
-              <TrendAlignment
-                rows={sorted}
-                focusSymbol={focusRow?.symbol ?? null}
-                onFocus={setFocus}
-              />
-            </section>
-          </div>
-
-          <CorrelationMatrix
-            symbols={symbols}
-            rows={rows}
-            loading={loading}
-            pending={pending}
-            rangeLabel={rangeLabel}
-            onAdd={addSymbol}
-            onRemove={removeSymbol}
-            onReset={() => setSymbols([...DEFAULT_WATCHLIST])}
-            onClear={() => setSymbols([])}
-            onImportWatchlist={importFromWatchlist}
-            importing={importingFromWatchlist}
-            importMessage={importMessage}
-          />
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden tech-card">
-              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                <h2 className="text-[15px] font-bold">{t("收益-风险象限")}</h2>
-                <span className="text-[11.5px] text-muted-foreground">
-                  {t("横轴年化波动，纵轴年化收益")}
-                </span>
-              </div>
-              <RiskReturnScatter
-                rows={rows}
-                focusSymbol={focusRow?.symbol ?? null}
-                onFocus={setFocus}
-              />
-            </section>
-
-            <section className="overflow-hidden tech-card">
-              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                <h2 className="text-[15px] font-bold">{t("等权组合 vs 基准")}</h2>
-                <span className="text-[11.5px] text-muted-foreground">
-                  {t("标的池等权持有，对比 SPY")}
-                </span>
-              </div>
-              <PortfolioPanel rows={rows} benchmark={bench} />
-            </section>
-          </div>
-
           <section className="overflow-hidden tech-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-              <div>
-                <h2 className="text-[15px] font-bold">
-                  {t("单只细节")}
-                  {focusRow && (
-                    <span className="ml-1.5 text-[12.5px] text-muted-foreground">{focusRow.symbol}</span>
-                  )}
-                </h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">
-                  {t("点因子表、趋势结构或象限图里的任意标的即可切换")}
-                </p>
-              </div>
+            <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("等权组合 vs 基准")}</h2>
               <span className="text-[11.5px] text-muted-foreground">
-                {t("全部指标都在同一区间内计算")} · {rangeLabel}
+                {t("标的池等权持有（不含 SPY），对比 SPY")}
               </span>
             </div>
-
-            {!focusRow ? (
-              <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
-            ) : (
-              <div className="grid divide-y divide-border xl:grid-cols-2 xl:divide-x xl:divide-y-0">
-                <div className="p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-[13px] font-medium text-foreground">{t("风险统计")}</p>
-                    <button
-                      type="button"
-                      onClick={() => explain("sharpe")}
-                      className="text-[11.5px] text-muted-foreground transition-colors hover:text-accent"
-                    >
-                      {t("这些指标怎么读")}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-5 gap-y-1 text-[13px] sm:grid-cols-3">
-                    {detailMetrics.map((item) => (
-                      <div key={item.label} className="flex items-baseline justify-between gap-2">
-                        <span className="text-[12px] text-muted-foreground">{item.label}</span>
-                        <span className="num text-foreground/85">{item.value}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="mb-1 mt-3 text-[12px] text-muted-foreground">
-                    {t("日收益分布")}
-                  </p>
-                  <div className="flex h-16 items-end gap-1">
-                    {histogram.map((bin, index) => (
-                      <div
-                        key={index}
-                        className="flex-1 rounded-t bg-accent/60"
-                        style={{ height: `${Math.max(2, (bin.count / maxBin) * 100)}%` }}
-                        title={`${bin.from.toFixed(1)}% ~ ${bin.to.toFixed(1)}% · ${bin.count}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  <p className="px-4 pt-3 text-[13px] font-medium text-foreground">
-                    {t("月度收益")}
-                  </p>
-                  <MonthlyReturnGrid symbol={focusRow.symbol} months={monthly} />
-                </div>
-              </div>
-            )}
+            <PortfolioPanel rows={portfolioRows} benchmark={bench} />
           </section>
+        </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
-            <section className="overflow-hidden tech-card">
-              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                <h2 className="text-[15px] font-bold">{t("回撤水下图")}</h2>
-                <span className="text-[11.5px] text-muted-foreground">
-                  {t("0% 线即历史新高，水下越深风险越大")}
-                </span>
-              </div>
-              <div className="p-2">
-                <DrawdownChart
-                  drawdown={underwater}
-                  label={t("回撤")}
-                  empty={t("暂无数据")}
-                />
-              </div>
-            </section>
-
-            <section className="overflow-hidden tech-card">
-              <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                <h2 className="text-[15px] font-bold">{t("滚动相关性（60 日）")}</h2>
-                <span className="text-[11.5px] text-muted-foreground">
-                  {focusRow ? `${focusRow.symbol} vs SPY` : "--"}
-                </span>
-              </div>
-              <div className="p-3">
-                <MiniLineChart
-                  points={rolling}
-                  baseline={0}
-                  color="var(--accent)"
-                  format={(value) => value.toFixed(2)}
-                  empty={t("样本不足 60 个共同交易日")}
-                />
-                <p className="mt-1 text-[11.5px] text-muted-foreground">
-                  {t("滚动相关性升高＝和大盘越来越同步；下降说明走出独立行情（分散价值提升）。")}
-                </p>
-              </div>
-            </section>
+        <section className="overflow-hidden tech-card">
+          <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
+            <div>
+              <h2 className="text-[15px] font-bold">
+                {t("单只细节")}
+                {focusRow && (
+                  <span className="ml-1.5 text-[12.5px] text-muted-foreground">{focusRow.symbol}</span>
+                )}
+              </h2>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {t("点因子表、趋势结构或象限图里的任意标的即可切换")}
+              </p>
+            </div>
+            <span className="text-[11.5px] text-muted-foreground">
+              {t("全部指标都在同一区间内计算")} · {rangeLabel}
+            </span>
           </div>
 
-          <p className="text-[12px] text-muted-foreground">
-            {t(
-              "所有指标都在浏览器本地计算：日线收盘价按所选区间取数，夏普 / 索提诺 / 下行波动按 252 交易日年化，Alpha / Beta 以 SPY 为基准；数据只在切换标的池或区间时请求，且按区间缓存。",
-            )}
-          </p>
-          <p className="text-[12px] text-muted-foreground">
-            {t(
-              "收益按复权收盘价计算（Yahoo 提供）；Nasdaq 兜底没有复权数据，遇到拆股 / 分红会与复权口径有差异。",
-            )}
-          </p>
+          {!focusRow ? (
+            <p className="px-4 py-6 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
+          ) : (
+            <div className="grid divide-y divide-border xl:grid-cols-2 xl:divide-x xl:divide-y-0">
+              <div className="p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[13px] font-medium text-foreground">{t("风险统计")}</p>
+                  <button
+                    type="button"
+                    onClick={() => explain("sharpe")}
+                    className="text-[11.5px] text-muted-foreground transition-colors hover:text-accent"
+                  >
+                    {t("这些指标怎么读")}
+                  </button>
+                </div>
+                {focusRow.metrics.annualReturn === null && (
+                  <p className="mb-2 text-[12px] text-muted-foreground">
+                    {t("样本不足半年，不显示年化收益和卡玛；夏普、Alpha 等比率也只作参考。")}
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-x-5 gap-y-1 text-[13px] sm:grid-cols-3">
+                  {detailMetrics.map((item) => (
+                    <div key={item.label} className="flex items-baseline justify-between gap-2">
+                      <span className="text-[12px] text-muted-foreground">{item.label}</span>
+                      <span className="num text-foreground/85">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <p className="mb-1 mt-3 text-[12px] text-muted-foreground">
+                  {t("日收益分布")}
+                </p>
+                <div className="flex h-16 items-end gap-1">
+                  {histogram.map((bin, index) => (
+                    <div
+                      key={index}
+                      className="flex-1 rounded-t bg-accent/60"
+                      style={{ height: `${Math.max(2, (bin.count / maxBin) * 100)}%` }}
+                      title={`${bin.from.toFixed(1)}% ~ ${bin.to.toFixed(1)}% · ${bin.count}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <p className="px-4 pt-3 text-[13px] font-medium text-foreground">
+                  {t("月度收益")}
+                </p>
+                <MonthlyReturnGrid symbol={focusRow.symbol} months={monthly} />
+              </div>
+            </div>
+          )}
+        </section>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <section className="overflow-hidden tech-card">
+            <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("回撤水下图")}</h2>
+              <span className="text-[11.5px] text-muted-foreground">
+                {t("0% 线即历史新高，水下越深风险越大")}
+              </span>
+            </div>
+            <div className="p-2">
+              <DrawdownChart
+                drawdown={underwater}
+                label={t("回撤")}
+                empty={t("暂无数据")}
+              />
+            </div>
+          </section>
+
+          <section className="overflow-hidden tech-card">
+            <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("滚动相关性（60 日）")}</h2>
+              <span className="text-[11.5px] text-muted-foreground">
+                {focusRow ? `${focusRow.symbol} vs SPY` : "--"}
+              </span>
+            </div>
+            <div className="p-3">
+              <MiniLineChart
+                points={rolling}
+                baseline={0}
+                color="var(--accent)"
+                format={(value) => value.toFixed(2)}
+                empty={t("样本不足 60 个共同交易日")}
+              />
+              <p className="mt-1 text-[11.5px] text-muted-foreground">
+                {t("滚动相关性升高＝和大盘越来越同步；下降说明走出独立行情（分散价值提升）。")}
+              </p>
+            </div>
+          </section>
         </div>
-      )}
+
+        <p className="text-[12px] text-muted-foreground">
+          {t(
+            "所有指标都在浏览器本地计算：日线收盘价按所选区间取数，夏普 / 索提诺 / 下行波动按 252 交易日年化，Alpha / Beta 以 SPY 为基准；数据只在切换标的池或区间时请求，且按区间缓存。",
+          )}
+        </p>
+        <p className="text-[12px] text-muted-foreground">
+          {t(
+            "收益按复权收盘价计算（Yahoo 提供）；Nasdaq 兜底没有复权数据，遇到拆股 / 分红会与复权口径有差异。",
+          )}
+        </p>
+      </div>
     </PageShell>
   );
 }

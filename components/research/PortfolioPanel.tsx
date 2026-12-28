@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import type { ResearchRow } from "@/components/research/types";
 import { formatNumber, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { equallyWeightedSeries, normalizedSeries, riskMetrics } from "@/lib/quant";
+import { equallyWeightedSeries, normalizedSeries, riskMetrics, tradingDay } from "@/lib/quant";
 import type { ChartPoint } from "@/lib/types";
 
 interface PortfolioPanelProps {
@@ -36,10 +36,12 @@ export default function PortfolioPanel({ rows, benchmark }: PortfolioPanelProps)
     return riskMetrics(points);
   }, [portfolio]);
 
-  const benchmarkSeries = useMemo(
-    () => (benchmark && benchmark.length > 1 ? normalizedSeries(benchmark) : []),
-    [benchmark],
-  );
+  const benchmarkSeries = useMemo(() => {
+    // 基准从组合的起点那天开始归一化，两条线才是同一段时间的对比
+    const startDay = portfolio.length > 0 ? tradingDay(portfolio[0].t) : 0;
+    const points = (benchmark ?? []).filter((point) => tradingDay(point.t) >= startDay);
+    return points.length > 1 ? normalizedSeries(points) : [];
+  }, [benchmark, portfolio]);
 
   const diversification = useMemo(() => {
     if (!metrics?.volatility) return null;
@@ -80,8 +82,11 @@ export default function PortfolioPanel({ rows, benchmark }: PortfolioPanelProps)
   const line = (series: { t: number; value: number }[]) =>
     series.map((point, index) => `${index === 0 ? "M" : "L"}${px(point.t).toFixed(2)},${py(point.value).toFixed(2)}`).join(" ");
 
+  const annualReturn = metrics?.annualReturn ?? null;
   const stats = [
-    { label: t("年化收益"), value: formatPercent(metrics?.annualReturn ?? null, 1) },
+    annualReturn === null
+      ? { label: t("区间收益"), value: formatPercent(metrics?.totalReturn ?? null, 1) }
+      : { label: t("年化收益"), value: formatPercent(annualReturn, 1) },
     {
       label: t("年化波动"),
       value: formatPercent(metrics?.volatility ?? null, 1).replace("+", ""),

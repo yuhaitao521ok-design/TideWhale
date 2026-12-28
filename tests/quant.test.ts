@@ -6,8 +6,13 @@ import {
   alignReturns,
   alphaBeta,
   correlationByTime,
+  equallyWeightedSeries,
+  riskMetrics,
   rollingCorrelation,
   timedReturns,
+  trendRatio,
+  trendStructure,
+  trimToMonths,
 } from "@/lib/quant";
 import type { TimedReturn } from "@/lib/quant";
 import type { ChartPoint } from "@/lib/types";
@@ -160,4 +165,67 @@ test("timedReturns：跳过零价样本并保留时间戳", () => {
   assert.equal(returns.length, 1);
   assert.equal(returns[0].t, points[1].t);
   assert.ok(Math.abs(returns[0].r - 0.1) < 1e-9);
+});
+/** 每天一个点；hour 模拟数据源的时间戳差异（Yahoo 开盘时间 / Nasdaq 午夜） */
+function dailyPoints(values: number[], hour = 0): ChartPoint[] {
+  return values.map((close, index) => ({
+    t: DAY_ZERO + index * DAY + hour * 3_600,
+    open: close,
+    high: close,
+    low: close,
+    close,
+    volume: null,
+  }));
+}
+
+test("equallyWeightedSeries：两个数据源的标的都计入，并从 100 起步", () => {
+  const result = equallyWeightedSeries([
+    { symbol: "A", points: dailyPoints([100, 110, 121], 13.5) },
+    { symbol: "B", points: dailyPoints([50, 50, 50], 0) },
+  ]);
+  assert.deepEqual(
+    result.map((point) => point.value),
+    [100, 105, 110.25],
+  );
+  assert.deepEqual(
+    result.map((point) => point.t),
+    [DAY_ZERO, DAY_ZERO + DAY, DAY_ZERO + 2 * DAY],
+  );
+});
+
+test("trimToMonths：不同数据源裁到同一天开始，月末不溢出", () => {
+  const end = Date.UTC(2026, 11, 28) / 1000;
+  const long = Array.from({ length: 401 }, (_, index) => ({ t: end - (400 - index) * DAY }));
+  assert.equal(trimToMonths(long, 12)[0].t, Date.UTC(2025, 11, 28) / 1000);
+  const shifted = long.map((point) => ({ t: point.t + 14.5 * 3_600 }));
+  assert.equal(trimToMonths(shifted, 12).length, trimToMonths(long, 12).length);
+
+  const mayEnd = Date.UTC(2026, 4, 31) / 1000;
+  const days = Array.from({ length: 150 }, (_, index) => ({ t: mayEnd - (149 - index) * DAY }));
+  assert.equal(trimToMonths(days, 3)[0].t, Date.UTC(2026, 1, 28) / 1000);
+  assert.deepEqual(trimToMonths([], 3), []);
+});
+
+test("trendStructure：算不出来的条件不计入分母", () => {
+  const rising = (length: number) => dailyPoints(Array.from({ length }, (_, i) => 100 + i));
+  const short = trendStructure(rising(64));
+  assert.equal(short.momentum6M, null);
+  assert.equal(short.score, 3);
+  assert.equal(short.scoreMax, 3);
+  assert.equal(trendRatio(short), 1);
+
+  const full = trendStructure(rising(130));
+  assert.equal(full.score, 4);
+  assert.equal(full.scoreMax, 4);
+  assert.equal(trendRatio(trendStructure(rising(5))), null);
+});
+
+test("riskMetrics：不足半年不给年化收益和卡玛，区间收益照常", () => {
+  const wave = (length: number) =>
+    dailyPoints(Array.from({ length }, (_, i) => 100 + i + (i % 2) * 3));
+  const short = riskMetrics(wave(64));
+  assert.equal(short.annualReturn, null);
+  assert.equal(short.calmar, null);
+  assert.ok((short.totalReturn ?? 0) > 0);
+  assert.ok((riskMetrics(wave(200)).annualReturn ?? 0) > 0);
 });

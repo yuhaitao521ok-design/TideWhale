@@ -2,6 +2,7 @@
 
 import { formatNumber, formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { trendRatio } from "@/lib/quant";
 import type { ResearchRow, ResearchSortKey } from "@/components/research/types";
 
 interface FactorTableProps {
@@ -21,9 +22,10 @@ function tone(value: number | null): string {
   return value >= 0 ? "text-positive-text" : "text-negative-text";
 }
 
-function scoreTone(score: number): string {
-  if (score >= 3) return "bg-positive/15 text-positive-text";
-  if (score === 2) return "bg-muted text-muted-foreground";
+function scoreTone(ratio: number | null): string {
+  if (ratio === null) return "bg-muted text-muted-foreground";
+  if (ratio >= 0.75) return "bg-positive/15 text-positive-text";
+  if (ratio >= 0.5) return "bg-muted text-muted-foreground";
   return "bg-negative/10 text-negative-text";
 }
 
@@ -49,7 +51,7 @@ export default function FactorTable({
   ) => (
     <th
       className={`whitespace-nowrap px-2.5 py-2 font-medium ${
-        align === "left" ? "text-left" : "text-right"
+        align === "left" ? "sticky left-0 z-20 bg-card text-left" : "text-right"
       }`}
     >
       <span className={`inline-flex items-center gap-1 ${align === "left" ? "" : "justify-end"}`}>
@@ -68,7 +70,7 @@ export default function FactorTable({
           onClick={() => onExplain(explainId)}
           title={`${t("因子说明")}：${label}`}
           aria-label={`${t("因子说明")}：${label}`}
-          className="grid h-3.5 w-3.5 place-items-center rounded-full border border-border text-[11.5px] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+          className="relative grid h-3.5 w-3.5 place-items-center before:absolute before:-inset-[5px] before:content-[''] rounded-full border border-border text-[11.5px] text-muted-foreground transition-colors hover:border-accent hover:text-accent"
         >
           i
         </button>
@@ -116,42 +118,50 @@ export default function FactorTable({
             <tr
               key={row.symbol}
               onClick={() => onFocus(row.symbol)}
-              className={`cursor-pointer border-b border-border/60 transition-colors hover:bg-hover ${
+              className={`group cursor-pointer border-b border-border/60 transition-colors hover:bg-hover ${
                 focusSymbol === row.symbol ? "bg-muted/60" : ""
               }`}
             >
-              <td className="px-2.5 py-1.5 text-left">
-                <span className="inline-flex items-center gap-1">
-                  <span className="num font-medium text-foreground">{row.symbol}</span>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onRemove(row.symbol);
-                    }}
-                    aria-label={`${t("移除")} ${row.symbol}`}
-                    title={t("从标的池移除")}
-                    className="grid h-4 w-4 place-items-center rounded text-muted-foreground/70 transition-colors hover:bg-hover hover:text-negative-text"
-                  >
-                    <svg width="8" height="8" viewBox="0 0 10 10" fill="none" aria-hidden>
-                      <path
-                        d="M1 1l8 8M9 1L1 9"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                </span>
+              <td
+                className={`sticky left-0 z-10 p-0 text-left ${
+                  focusSymbol === row.symbol
+                    ? "bg-[color-mix(in_srgb,var(--muted)_60%,var(--card))]"
+                    : "bg-card"
+                }`}
+              >
+                <div className="px-2.5 py-1.5 group-hover:bg-hover">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="num font-medium text-foreground">{row.symbol}</span>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onRemove(row.symbol);
+                      }}
+                      aria-label={`${t("移除")} ${row.symbol}`}
+                      title={t("从标的池移除")}
+                      className="relative grid h-4 w-4 place-items-center before:absolute before:-inset-1 before:content-[''] rounded text-muted-foreground/70 transition-colors hover:bg-hover hover:text-negative-text"
+                    >
+                      <svg width="8" height="8" viewBox="0 0 10 10" fill="none" aria-hidden>
+                        <path
+                          d="M1 1l8 8M9 1L1 9"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </button>
+                  </span>
+                </div>
               </td>
               <td className="px-2.5 py-1.5 text-right">
                 <span
                   className={`num inline-flex h-4 min-w-[30px] items-center justify-center rounded px-1 text-[11.5px] ${scoreTone(
-                    row.trend.score,
+                    trendRatio(row.trend),
                   )}`}
-                  title={t("共振分越高，短中长期方向越一致")}
+                  title={t("共振分越高，短中长期方向越一致；分母是当前区间能算出来的条件数")}
                 >
-                  {row.trend.score}/4
+                  {row.trend.scoreMax === 0 ? "--" : `${row.trend.score}/${row.trend.scoreMax}`}
                 </span>
               </td>
               <td className={`num px-2.5 py-1.5 text-right ${tone(row.metrics.momentum.d20)}`}>
