@@ -142,14 +142,14 @@ function RippleLayer({ ripples, tabKey }: { ripples: Ripple[]; tabKey: string })
           <span
             key={item.id}
             aria-hidden="true"
-            className="tab-ripple pointer-events-none absolute left-1/2 top-[34%] h-12 w-12 rounded-full bg-accent/35"
+            className="tab-ripple pointer-events-none absolute left-1/2 top-[34%] h-12 w-12 rounded-full bg-accent/20"
           />
         ))}
     </>
   );
 }
 
-/** 风格 A：水晶滑块 —— 毛玻璃底栏 + 随页面滑动的水晶指示块 */
+/** 风格 A：滑块 —— 贴底导航 + 随页面滑动的浅色指示块 */
 function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label, unlocked }: NavShared) {
   const rowRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
@@ -168,8 +168,8 @@ function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label, unl
     const itemBox = item.getBoundingClientRect();
     if (itemBox.width <= 0) return;
     setTile({
-      left: itemBox.left - rowBox.left + 6,
-      width: Math.max(itemBox.width - 12, 0),
+      left: itemBox.left - rowBox.left + 2,
+      width: Math.max(itemBox.width - 4, 0),
       ready: true,
     });
   }, [activeIndex]);
@@ -191,7 +191,7 @@ function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label, unl
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label={label("移动端导航")}
     >
-      <div className="mx-auto max-w-lg px-2.5 pb-2 pt-2">
+      <div className="mx-auto max-w-lg px-1.5 pb-1 pt-1">
         <div ref={rowRef} className="relative flex items-stretch">
           <div
             aria-hidden="true"
@@ -223,7 +223,7 @@ function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label, unl
                   if (event.key === "Enter" || event.key === " ") onPress(tab.key);
                 }}
                 onKeyUp={onRelease}
-                className={`group relative flex flex-1 select-none flex-col items-center gap-1 overflow-hidden rounded-lg px-1 pb-2.5 pt-2 text-[13px] leading-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                className={`group relative flex flex-1 select-none flex-col items-center gap-1 overflow-hidden rounded-lg px-0.5 pb-2 pt-2 text-[11px] leading-none transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                   current ? "font-medium text-accent" : "text-muted-foreground hover:text-foreground"
                 }`}
                 style={{ WebkitTapHighlightColor: "transparent" }}
@@ -242,7 +242,7 @@ function CrystalNav({ pathname, pressed, ripples, onPress, onRelease, label, unl
   );
 }
 
-/** 风格 B：胶囊徽标 —— 悬浮胶囊容器 + 圆角方形图标徽标 + 渐变高亮（参考用户附图） */
+/** 风格 B：胶囊徽标 —— 悬浮胶囊容器 + 浅色选中底 */
 function CapsuleNav({ pathname, pressed, ripples, onPress, onRelease, label, unlocked }: NavShared) {
   return (
     <nav
@@ -283,12 +283,12 @@ function CapsuleNav({ pathname, pressed, ripples, onPress, onRelease, label, unl
 
                 <span
                   className={`tab-badge relative flex h-7 w-7 items-center justify-center rounded-[10px] transition-transform duration-200 ease-out ${
-                    current ? "tab-badge-active text-white" : "text-muted-foreground"
+                    current ? "tab-badge-active" : "text-muted-foreground"
                   } ${isPressed ? "scale-110" : ""}`}
                 >
                   <TabIcon tab={tab.key} size={17} locked={tab.key === "ai-picks" && !unlocked} />
                 </span>
-                <span className="relative w-full truncate text-center text-[13px] leading-none whitespace-nowrap">
+                <span className="relative w-full truncate text-center text-[11px] leading-none whitespace-nowrap">
                   {label(tab.label)}
                 </span>
               </Link>

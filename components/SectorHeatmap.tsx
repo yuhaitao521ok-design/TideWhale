@@ -23,15 +23,15 @@ export default function SectorHeatmap({
   const { t } = useI18n();
   return (
     <section
-      className="overflow-hidden tech-card"
+      className="tech-card tech-quiet"
       aria-label={t("板块热力图")}
     >
-      <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
-        <h2 className="text-[13px] font-medium">{t("板块热力")}</h2>
+      <div className="flex items-center justify-between gap-2 tech-card-head px-2 pb-1.5 pt-1">
+        <h2 className="text-[15px]">{t("板块热力")}</h2>
         <span className="text-[11px] text-muted-foreground">{t("SPDR 行业 ETF")} · {t("点击看走势")}</span>
       </div>
 
-      <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 xl:grid-cols-2">
+      <div className="grid grid-cols-2 gap-1.5 px-2 pt-1 sm:grid-cols-3 xl:grid-cols-2">
         {SECTOR_DEFINITIONS.map((definition) => {
           const quote = quotes[definition.symbol];
           const percent = quote?.changePercent ?? null;
@@ -52,7 +52,7 @@ export default function SectorHeatmap({
               onClick={() => onSelect(definition.symbol)}
               aria-pressed={selected === definition.symbol}
               title={`${t(definition.label)}（${definition.symbol}）${quote ? ` · ${quote.price}` : ""}`}
-              className={`flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left transition-transform hover:scale-[1.02] ${
+              className={`flex flex-col gap-0.5 rounded-lg border px-2.5 py-2 text-left transition-opacity hover:opacity-80 ${
                 selected === definition.symbol ? "border-border-strong" : "border-transparent"
               }`}
               style={{

@@ -44,12 +44,12 @@ export default function IndexOverview({
 
   return (
     <section
-      className="mb-4 overflow-hidden tech-card"
+      className="mb-5"
       aria-label={t("全球指数概览")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
-          <h2 className="text-[13.5px] font-medium">{t("全球指数")}</h2>
+          <h2 className="text-[15px] font-bold">{t("全球指数")}</h2>
           <span className="text-[11.5px] text-muted-foreground">{t("美股")} · {t("亚太")}</span>
         </div>
         <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
@@ -68,7 +68,7 @@ export default function IndexOverview({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-3 lg:grid-cols-5">
+      <div className="-mx-3 grid grid-cols-2 gap-x-1 gap-y-1 sm:grid-cols-3 lg:grid-cols-5">
         {INDEX_DEFINITIONS.map((definition) => {
           const quote = quotes[definition.symbol];
           const percent = quote?.changePercent ?? null;
@@ -79,10 +79,6 @@ export default function IndexOverview({
               : up
                 ? "text-positive-text"
                 : "text-negative-text";
-          const barColor =
-            percent === null ? "var(--border-strong)" : up ? "var(--positive)" : "var(--negative)";
-          const barWidth =
-            percent === null ? 0 : Math.min(100, Math.max(6, Math.abs(percent) * 18));
 
           return (
             <button
@@ -91,12 +87,12 @@ export default function IndexOverview({
               onClick={() => onSelect(definition.symbol)}
               aria-pressed={selected === definition.symbol}
               title={`${t(definition.label)}（${definition.symbol}）`}
-              className={`group relative flex flex-col gap-1.5 px-3.5 py-2.5 text-left transition-colors hover:bg-hover ${
-                selected === definition.symbol ? "bg-muted/60" : "bg-card"
+              className={`group relative flex flex-col gap-1 rounded-lg px-3 py-2 text-left transition-colors hover:bg-hover ${
+                selected === definition.symbol ? "bg-muted" : ""
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-[13px] font-medium leading-4 text-foreground/90">
+                <span className="truncate text-[12.5px] leading-4 text-muted-foreground">
                   {t(definition.label)}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
@@ -112,7 +108,7 @@ export default function IndexOverview({
               </div>
 
               <div className="flex items-baseline justify-between gap-2">
-                <span className="num text-[16px] font-medium leading-5 tracking-tight text-foreground">
+                <span className="num text-[17px] font-medium leading-6 tracking-tight text-foreground">
                   {quote ? formatNumber(quote.price, 2) : loading ? "…" : "--"}
                 </span>
                 <span className={`num text-[12.5px] leading-4 ${toneClass}`}>
@@ -120,18 +116,14 @@ export default function IndexOverview({
                 </span>
               </div>
 
-              <Sparkline
-                data={quote?.sparkline ?? []}
-                positive={up}
-                className="h-5 w-full opacity-80 transition-opacity group-hover:opacity-100"
-              />
-
-              <span className="absolute bottom-0 left-0 h-[2px] w-full bg-transparent">
-                <span
-                  className="block h-full rounded-r-full transition-all duration-500"
-                  style={{ width: `${barWidth}%`, background: barColor }}
+              {(quote?.sparkline?.length ?? 0) > 1 && (
+                <Sparkline
+                  data={quote?.sparkline ?? []}
+                  positive={up}
+                  className="mt-0.5 h-5 w-full opacity-80 transition-opacity group-hover:opacity-100"
                 />
-              </span>
+              )}
+
             </button>
           );
         })}

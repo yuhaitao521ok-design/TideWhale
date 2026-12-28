@@ -91,7 +91,7 @@ export default function InsightPanel({
     <section className="tech-card p-4 sm:p-5">
       <header className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-muted text-accent">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
               <path
                 d="M12 2v3m0 14v3M2 12h3m14 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"
@@ -103,24 +103,25 @@ export default function InsightPanel({
             </svg>
           </span>
           <div>
-            <h2 className="text-[14px] font-medium">{t("AI 解读")}</h2>
+            <h2 className="text-[15px] font-bold">{t("AI 解读")}</h2>
             <p className="text-[12.5px] text-muted-foreground">
               {symbol} · {t("由 AI 生成，仅供参考")}
             </p>
           </div>
         </div>
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {data && (
+        {data && (
+          <span
+            className={`ml-auto shrink-0 rounded-full border px-2 sm:ml-0 py-0.5 text-[11.5px] ${SENTIMENT[data.sentiment].className}`}
+          >
             <span
-              className={`rounded-full border px-2 py-0.5 text-[11.5px] ${SENTIMENT[data.sentiment].className}`}
-            >
-              <span
-                className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${SENTIMENT[data.sentiment].dot}`}
-              />
-              {SENTIMENT[data.sentiment].label}
-            </span>
-          )}
+              className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${SENTIMENT[data.sentiment].dot}`}
+            />
+            {SENTIMENT[data.sentiment].label}
+          </span>
+        )}
+
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
           {enabled && models.length > 1 && (
             <select
               value={selectedModel}
@@ -128,7 +129,7 @@ export default function InsightPanel({
               disabled={loading}
               aria-label={t("AI 模型")}
               title={t("「可用」表示刚刚成功过；「在线」表示服务正常，但免费额度可能拥挤")}
-              className="h-7 min-w-0 max-w-[220px] rounded-lg border border-border bg-card px-1.5 text-[12.5px] text-foreground outline-none disabled:opacity-50"
+              className="h-8 min-w-0 flex-1 rounded-lg sm:max-w-[220px] border border-border bg-card px-1.5 text-[12.5px] text-foreground outline-none disabled:opacity-50"
             >
               <option value="">{t("自动选择模型")}</option>
               {models.map((item) => (
@@ -143,7 +144,7 @@ export default function InsightPanel({
               type="button"
               onClick={() => void onRequest(selectedModel)}
               disabled={loading}
-              className="h-7 rounded-lg bg-accent px-3 text-[12.5px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-8 shrink-0 rounded-lg bg-accent px-3.5 text-[13px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? "生成中…" : data ? "重新生成" : "生成解读"}
             </button>
@@ -152,7 +153,7 @@ export default function InsightPanel({
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className="h-7 rounded-lg border border-border px-2 text-[12.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+              className="h-8 shrink-0 rounded-lg border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               aria-label={expanded ? "收起" : "展开"}
             >
               {expanded ? "收起" : "展开"}
@@ -196,13 +197,13 @@ export default function InsightPanel({
 
       {data && expanded && (
         <div className="mt-4 space-y-3 rise">
-          <p className="text-[14px] leading-6 text-foreground/90">{data.summary}</p>
+          <p className="max-w-[72ch] text-[15px] leading-7 text-foreground">{data.summary}</p>
 
           {data.bullets.length > 0 && (
             <ul className="space-y-1.5">
               {data.bullets.map((bullet, index) => (
-                <li key={index} className="flex gap-2 text-[13px] leading-5 text-foreground/80">
-                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/70" />
+                <li key={index} className="flex gap-2 max-w-[72ch] text-[14px] leading-6 text-foreground/85">
+                  <span className="mt-2.5 h-1 w-1 shrink-0 rounded-full bg-accent/70" />
                   <span>{bullet}</span>
                 </li>
               ))}
@@ -210,7 +211,7 @@ export default function InsightPanel({
           )}
 
           {data.risks.length > 0 && (
-            <div className="rounded-lg border border-negative/20 bg-negative-soft p-3">
+            <div className="rounded-lg bg-negative-soft p-3.5">
               <p className="mb-1 text-[12.5px] font-medium text-negative-text">{t("风险提示")}</p>
               <ul className="space-y-1">
                 {data.risks.map((risk, index) => (

@@ -66,7 +66,7 @@ export default function CongressTradesCard({
   return (
     <section className="overflow-hidden tech-card">
       <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
-        <h2 className="text-[14px] font-medium">{t("国会交易明细")}</h2>
+        <h2 className="text-[15px] font-bold">{t("国会交易明细")}</h2>
         <span className="num rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
           {rows.length}
         </span>
@@ -85,7 +85,7 @@ export default function CongressTradesCard({
               aria-pressed={side === item.key}
               className={`h-6 rounded-md border px-2 text-[12px] transition-colors ${
                 side === item.key
-                  ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                  ? "border-transparent bg-accent-soft font-medium text-accent"
                   : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
               }`}
             >

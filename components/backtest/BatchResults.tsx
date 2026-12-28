@@ -86,7 +86,7 @@ export default function BatchResults({
   return (
     <section className="overflow-hidden tech-card">
       <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-        <h2 className="flex items-center gap-2 text-[14px] font-medium">
+        <h2 className="flex items-center gap-2 text-[15px] font-bold">
           {t("组合回测")}
           <span className="rounded border border-accent/25 bg-accent-soft px-1.5 py-0.5 text-[11.5px] font-normal text-accent">
             {groupName}

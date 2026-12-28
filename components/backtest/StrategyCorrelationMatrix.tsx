@@ -41,7 +41,7 @@ export default function StrategyCorrelationMatrix({
     return (
       <section className="overflow-hidden tech-card">
         <div className="tech-card-head px-4 py-2.5">
-          <h2 className="text-[14px] font-medium">{t("策略相关性")}</h2>
+          <h2 className="text-[15px] font-bold">{t("策略相关性")}</h2>
         </div>
         <p className="px-4 py-5 text-[13px] text-muted-foreground">
           {t("策略相关性需要至少 40 根 K 线")}
@@ -65,7 +65,7 @@ export default function StrategyCorrelationMatrix({
     <section className="overflow-hidden tech-card">
       <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
         <div>
-          <h2 className="text-[14px] font-medium">{t("策略相关性")}</h2>
+          <h2 className="text-[15px] font-bold">{t("策略相关性")}</h2>
           <p className="mt-0.5 text-[12px] text-muted-foreground">
             {t("同一区间 / 同一周期下，各策略日收益的相关系数（含买入持有）")} · {symbol} ·{" "}
             {frameLabel}

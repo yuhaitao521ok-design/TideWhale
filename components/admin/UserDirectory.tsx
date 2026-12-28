@@ -152,7 +152,7 @@ export default function UserDirectory({
   return (
     <section className="mb-4 tech-card">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2">
-        <h2 className="text-[13.5px] font-medium text-foreground">
+        <h2 className="text-[15px] font-bold text-foreground">
           {t("用户管理")}
           {typeof data?.total === "number" && (
             <span className="num ml-1.5 text-[12px] font-normal text-muted-foreground">

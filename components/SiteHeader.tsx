@@ -70,7 +70,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
   }
 
   const navItemClass =
-    "group relative flex items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-medium text-muted-foreground transition-all duration-200 hover:bg-hover hover:text-foreground";
+    "group relative flex h-9 items-center gap-1.5 rounded-lg px-3 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground";
 
   return (
     <header className="tech-header sticky top-0 z-40">
@@ -81,19 +81,19 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
           title={`TideWhale ${t("潮鲸")}`}
           className="flex shrink-0 items-center gap-2"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-foreground">
-            <BrandMark />
+          <span className="flex h-8 w-8 items-center justify-center text-foreground">
+            <BrandMark size={28} eye="var(--background)" />
           </span>
-          <span className="text-[16px] font-medium tracking-tight">TideWhale</span>
+          <span className="text-[17px] font-bold tracking-tight">TideWhale</span>
           <span className="hidden text-[13px] font-medium text-muted-foreground sm:inline">{t("潮鲸")}</span>
         </Link>
 
         <nav
-          className="ml-3 hidden items-stretch gap-1 self-stretch lg:flex"
+          className="ml-4 hidden items-center gap-0.5 lg:flex"
           aria-label={t("页面导航")}
         >
           <div
-            className="relative flex items-stretch"
+            className="relative flex"
             onMouseEnter={() => setNavMenu("market")}
             onMouseLeave={() => setNavMenu((prev) => (prev === "market" ? null : prev))}
           >
@@ -101,35 +101,14 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
               href="/"
               aria-haspopup="menu"
               aria-expanded={navMenu === "market"}
-              className={`${navItemClass} ${navMenu === "market" ? "tech-nav-active" : ""}`}
+              className={`${navItemClass} ${isDashboard || navMenu === "market" ? "tech-nav-active" : ""}`}
             >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className="text-muted-foreground/80 transition-colors group-hover:text-foreground"
-              >
-                <path
-                  d="M4 16.5 8.5 10l3.6 4.2L16.5 7.5H20"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
               {t("行情")}
-              <span
-                className={`pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full tech-nav-underline transition-transform duration-200 ${
-                  isDashboard ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
-                }`}
-              />
             </Link>
 
             {navMenu === "market" && (
               <div role="menu" className="absolute left-0 top-full z-50 w-[230px] pt-1">
-                <div className="tech-card bg-popover p-1 rise">
+                <div className="rounded-xl border border-border bg-popover p-1 shadow-[var(--shadow-pop)] rise">
                   {MARKET_ITEMS.map((item) => (
                     <button
                       key={item.key}
@@ -161,11 +140,6 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
                 className={`${navItemClass} ${active ? "tech-nav-active" : ""}`}
               >
                 {t(page.label)}
-                <span
-                  className={`pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full tech-nav-underline transition-transform duration-200 ${
-                    active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
-                  }`}
-                />
               </Link>
             );
           })}

@@ -24,15 +24,15 @@ export default function CrossAssetPanel({
   const { t } = useI18n();
   return (
     <section
-      className="overflow-hidden tech-card"
+      className="tech-card tech-quiet"
       aria-label={t("跨资产行情")}
     >
-      <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
-        <h2 className="text-[13px] font-medium">{t("跨资产")}</h2>
+      <div className="flex items-center justify-between gap-2 tech-card-head px-2 pb-1.5 pt-1">
+        <h2 className="text-[15px]">{t("跨资产")}</h2>
         <span className="text-[11px] text-muted-foreground">{t("风险偏好速览")} · {t("点击看走势")}</span>
       </div>
 
-      <div className="divide-y divide-border">
+      <div className="space-y-px">
         {CROSS_ASSET_DEFINITIONS.map((definition) => {
           const quote = quotes[definition.symbol];
           const percent = quote?.changePercent ?? null;
@@ -59,12 +59,12 @@ export default function CrossAssetPanel({
               onClick={() => onSelect(definition.symbol)}
               aria-pressed={active}
               title={`查看走势：${t(definition.label)}（${definition.symbol}）`}
-              className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors ${
+              className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors ${
                 active ? "bg-muted/70" : "hover:bg-hover"
               }`}
             >
               <span
-                className={`min-w-0 flex-1 truncate text-[12.5px] ${
+                className={`min-w-0 flex-1 truncate text-[13.5px] ${
                   active ? "font-medium text-foreground" : "text-foreground/85"
                 }`}
               >

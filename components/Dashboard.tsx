@@ -2563,7 +2563,7 @@ export default function Dashboard() {
     <div className="tech-page min-h-screen bg-background">
       <SiteHeader onPickSymbol={addSymbol} />
 
-      <main id="top" className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 lg:px-6 lg:pb-5 xl:max-w-[1640px] 2xl:max-w-[2200px]">
+      <main id="top" className="mx-auto max-w-[1440px] px-4 pb-24 pt-5 lg:px-6 lg:pb-8 lg:pt-6 xl:max-w-[1640px] 2xl:max-w-[2200px]">
         <div id="market" className="mb-4 flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[13px] text-muted-foreground">
@@ -2578,7 +2578,7 @@ export default function Dashboard() {
               volume={quote?.extended?.volume}
               detailed
             />
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-[12px]">
+            <span className="inline-flex items-center gap-1.5">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   quote?.estimated ? "bg-amber-500" : "bg-positive"
@@ -2612,7 +2612,7 @@ export default function Dashboard() {
         </div>
 
         {breadth && (
-          <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border tech-tile px-3 py-2 text-[12.5px] text-muted-foreground">
+          <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-4 text-[13px] text-muted-foreground">
             <span className="font-medium text-foreground">{t("自选股概览")}</span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-positive" />
@@ -2666,14 +2666,14 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="grid items-start gap-4 md:grid-cols-[290px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)_320px] 2xl:grid-cols-[360px_minmax(0,1fr)_340px]">
+        <div className="grid items-start gap-5 md:grid-cols-[270px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_300px] 2xl:grid-cols-[340px_minmax(0,1fr)_340px]">
           <aside
             id="watchlist"
-            className="scroll-mt-20 overflow-hidden tech-card md:sticky md:top-[68px] md:flex md:max-h-[calc(100vh-88px)] md:flex-col"
+            className="scroll-mt-20 min-w-0 tech-card tech-quiet md:sticky md:top-[68px] md:flex md:max-h-[calc(100vh-88px)] md:flex-col"
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tech-card-head px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 tech-card-head px-2 pb-1.5 pt-1">
               <div className="flex min-w-0 items-center gap-2">
-                <h2 className="whitespace-nowrap text-[14px] font-medium">{t("自选股")}</h2>
+                <h2 className="whitespace-nowrap text-[15px]">{t("自选股")}</h2>
                 <span
                   title={`自选股 ${watchlist.length} / ${MAX_WATCHLIST}`}
                   className={`num shrink-0 whitespace-nowrap rounded-full px-1.5 text-[11.5px] leading-4 ${
@@ -3280,7 +3280,7 @@ export default function Dashboard() {
 
             <div
               ref={watchlistListRef}
-              className={`scroll-thin flex gap-1 p-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto ${
+              className={`scroll-thin flex gap-1 py-1 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto ${
                 watchlistStacked ? "max-h-[62vh] flex-col overflow-y-auto" : "overflow-x-auto"
               }`}
               aria-label={t("自选股列表（可拖动排序）")}
@@ -3451,7 +3451,7 @@ export default function Dashboard() {
                                 ? "z-10 cursor-grabbing border-accent/50 bg-card opacity-70 shadow-[var(--shadow-pop)]"
                                 : `cursor-grab ${
                                     selected === symbol
-                                      ? "border-border bg-muted"
+                                      ? "border-transparent bg-muted"
                                       : "border-transparent hover:bg-hover"
                                   }`
                             } ${isDropTarget ? "border-accent/40 bg-accent-soft/30" : ""}`}
@@ -3605,7 +3605,7 @@ export default function Dashboard() {
 
             {hasGroups && <GroupSummary sections={watchlistSections} quotes={quotes} />}
 
-            <div className="mt-auto hidden items-center justify-between border-t border-border px-4 py-2 text-[12px] text-muted-foreground lg:flex">
+            <div className="mt-auto hidden items-center justify-between px-3 py-2 text-[12px] text-muted-foreground lg:flex">
               <span className="truncate">
                 {sortMode === "manual" ? "Yahoo / Nasdaq" : t(`按${sortWatchlistLabel(sortMode)}`)}
               </span>
@@ -3649,14 +3649,14 @@ export default function Dashboard() {
               )}
             <article className="tech-card">
               <div className="p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[20px] font-medium leading-6 tracking-tight">
+                      <h2 className="text-[20px] font-bold leading-6 tracking-tight">
                         {selected}
                       </h2>
                       {quote?.exchange && (
-                        <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[11.5px] leading-4 text-muted-foreground">
+                        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11.5px] leading-4 text-muted-foreground">
                           {quote.exchange}
                         </span>
                       )}
@@ -3709,12 +3709,12 @@ export default function Dashboard() {
                     </p>
                   </div>
 
-                  <div className="text-right">
-                    <div className="num text-[28px] font-medium leading-none tracking-tight">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+                    <div className="num text-[40px] font-medium leading-none tracking-tight">
                       {quote ? formatPrice(quote.price, quote.currency) : "--"}
                     </div>
                     <div
-                      className={`num mt-2 inline-flex items-center gap-1 text-[14px] ${
+                      className={`num inline-flex items-center gap-1 text-[16px] ${
                         positive ? "text-positive-text" : "text-negative-text"
                       }`}
                     >
@@ -3731,7 +3731,7 @@ export default function Dashboard() {
                       {formatPrice(quote?.change, quote?.currency)}
                       <span className="opacity-75">（{formatPercent(quote?.changePercent)}）</span>
                     </div>
-                    <p className="mt-1.5 text-[12px] text-muted-foreground">
+                    <p className="w-full text-[12px] text-muted-foreground sm:ml-auto sm:w-auto">
                       美东{" "}
                       {quote?.marketTime
                         ? formatTimeInZone(quote.marketTime, "America/New_York", {
@@ -3747,15 +3747,15 @@ export default function Dashboard() {
                   </div>
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                  <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex w-full items-center gap-0.5 rounded-lg bg-muted p-0.5 sm:w-auto">
                     {RANGE_KEYS.map((key) => (
                       <button
                         key={key}
                         type="button"
                         onClick={() => setRange(key)}
                         aria-pressed={range === key}
-                        className={`h-7 rounded-md px-2.5 text-[13px] transition-colors ${
+                        className={`h-7 flex-1 whitespace-nowrap rounded-md px-1 text-[13px] transition-colors sm:flex-none sm:px-2.5 ${
                           range === key
                             ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                             : "text-muted-foreground hover:text-foreground"
@@ -3765,7 +3765,7 @@ export default function Dashboard() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <div
                       className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5"
                       role="group"
@@ -3936,12 +3936,12 @@ export default function Dashboard() {
 
               </div>
 
-              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl border-t border-border bg-border sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-border px-4 py-4 sm:grid-cols-4 sm:px-5">
                 {stats.map((stat) => (
-                  <div key={stat.label} className="bg-card px-4 py-3">
+                  <div key={stat.label} className="min-w-0">
                     <p className="text-[12px] text-muted-foreground">{t(stat.label)}</p>
                     <p
-                      className={`num mt-1 truncate text-[13.5px] ${
+                      className={`num mt-0.5 truncate text-[15px] ${
                         stat.tone === "up"
                           ? "text-positive-text"
                           : stat.tone === "down"
@@ -3990,7 +3990,7 @@ export default function Dashboard() {
 
           <aside
             id="panorama"
-            className="min-w-0 scroll-mt-20 space-y-4 md:col-span-2 xl:col-span-1"
+            className="min-w-0 scroll-mt-20 space-y-6 md:col-span-2 xl:col-span-1"
             aria-label={t("市场全景")}
           >
             <CrossAssetPanel

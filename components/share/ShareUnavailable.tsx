@@ -29,7 +29,7 @@ export default function ShareUnavailable({
         <h1 className="mt-1 text-[19px] font-semibold text-foreground">{message}</h1>
         <Link
           href="/"
-          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
+          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
         >
           {t("返回首页")}
         </Link>

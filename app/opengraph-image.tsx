@@ -24,7 +24,7 @@ export default function OpengraphImage() {
           flexDirection: "column",
           justifyContent: "space-between",
           padding: "72px 80px",
-          background: "linear-gradient(135deg, #0b0b12 0%, #141428 55%, #1d1b3a 100%)",
+          background: "#10303f",
           color: "#f4f4f5",
           fontFamily: "sans-serif",
         }}
@@ -35,7 +35,7 @@ export default function OpengraphImage() {
               width: 68,
               height: 68,
               borderRadius: 18,
-              background: "#6366f1",
+              background: "#1d5f85",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -48,7 +48,7 @@ export default function OpengraphImage() {
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>TideWhale</div>
-            <div style={{ fontSize: 20, color: "#a5b4fc" }}>US equities dashboard</div>
+            <div style={{ fontSize: 20, color: "#a9cfe0" }}>US equities dashboard</div>
           </div>
         </div>
 
@@ -56,20 +56,20 @@ export default function OpengraphImage() {
           <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.1, letterSpacing: -2 }}>
             Quotes, charts &amp; alerts
           </div>
-          <div style={{ fontSize: 30, color: "#a1a1aa", lineHeight: 1.35 }}>
+          <div style={{ fontSize: 30, color: "#c3d5dd", lineHeight: 1.35 }}>
             Multi-timeframe charts · Watchlists · Price alerts · Research &amp; backtests
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 24, color: "#818cf8" }}>offlineinvest.com</div>
+          <div style={{ fontSize: 24, color: "#8cc4e3" }}>offlineinvest.com</div>
           <div
             style={{
               display: "flex",
               alignItems: "center",
               gap: 10,
               fontSize: 22,
-              color: "#71717a",
+              color: "#94b1bf",
             }}
           >
             Yahoo · Nasdaq · Sina · AI

@@ -20,23 +20,23 @@ interface SessionBadgeProps {
 
 const SESSION_TONE: Record<MarketSession, { wrap: string; dot: string }> = {
   pre: {
-    wrap: "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    wrap: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
     dot: "bg-amber-500",
   },
   post: {
-    wrap: "border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-300",
+    wrap: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
     dot: "bg-violet-500",
   },
   overnight: {
-    wrap: "border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    wrap: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
     dot: "bg-sky-500",
   },
   regular: {
-    wrap: "border-positive/35 bg-positive-soft text-positive-text",
+    wrap: "bg-positive-soft text-positive-text",
     dot: "bg-positive live-dot",
   },
   closed: {
-    wrap: "border-border bg-muted text-muted-foreground",
+    wrap: "bg-muted text-muted-foreground",
     dot: "bg-muted-foreground/50",
   },
 };
@@ -75,7 +75,7 @@ export default function SessionBadge({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1 rounded-md border px-1.5 leading-4 ${
+      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 leading-4 ${
         size === "xs" ? "text-[11px]" : "text-[11.5px]"
       } ${tone.wrap} ${className}`}
     >
