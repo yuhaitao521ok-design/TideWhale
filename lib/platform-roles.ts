@@ -84,6 +84,12 @@ export function canManagePlatform(role: EffectiveRole | null | undefined): boole
 
 /* -------------------------------- VIP 等级 --------------------------------- */
 
+/**
+ * 导航里是否显示「AI 选股」入口（顶部导航与移动端底部标签栏共用）。
+ * 目前先隐藏：只影响入口，`/ai-picks` 页面、接口与权限判断都保留；改回 true 即恢复。
+ */
+export const AI_PICKS_NAV_VISIBLE: boolean = false;
+
 /** 「AI 选股」这类会员功能的最低门槛 */
 export const AI_PICKS_MIN_VIP = 1;
 

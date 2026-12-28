@@ -11,6 +11,7 @@ import AuthMenu from "@/components/AuthMenu";
 import NavStyleSwitcher from "@/components/NavStyleSwitcher";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
 import { useI18n } from "@/lib/i18n";
+import { AI_PICKS_NAV_VISIBLE } from "@/lib/platform-roles";
 import { useSessionIdentity } from "@/lib/session-client";
 import { scrollToSectionWithRetry } from "@/lib/scroll";
 
@@ -170,7 +171,9 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
           })}
 
           {/* 会员功能单独一个入口：有权限是渐变徽标，没权限是虚线 + 锁 + VIP 角标 */}
-          <AiPicksNavLink active={pathname === "/ai-picks"} unlocked={identity.canUseAiPicks} />
+          {AI_PICKS_NAV_VISIBLE && (
+            <AiPicksNavLink active={pathname === "/ai-picks"} unlocked={identity.canUseAiPicks} />
+          )}
         </nav>
 
         <div className="order-4 w-full sm:order-none sm:ml-auto sm:w-[240px]">

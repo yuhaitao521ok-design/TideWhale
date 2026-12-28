@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isPublicAuthPath } from "@/lib/auth/guard";
 import { useI18n } from "@/lib/i18n";
 import { NAV_MOBILE_ONLY_CLASS, useNavStyle } from "@/lib/nav-style";
+import { AI_PICKS_NAV_VISIBLE } from "@/lib/platform-roles";
 import { useSessionIdentity } from "@/lib/session-client";
 
-const TABS = [
+const ALL_TABS = [
   { key: "market", href: "/", label: "行情" },
   { key: "news", href: "/news", label: "新闻" },
   { key: "earnings", href: "/earnings", label: "财报站" },
@@ -17,6 +18,8 @@ const TABS = [
   { key: "ai-picks", href: "/ai-picks", label: "AI 选股" },
   { key: "institutions", href: "/institutions", label: "机构持仓" },
 ] as const;
+
+const TABS = ALL_TABS.filter((tab) => tab.key !== "ai-picks" || AI_PICKS_NAV_VISIBLE);
 
 interface Ripple {
   key: string;
