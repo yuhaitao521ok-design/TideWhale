@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 
-import { StepHeading } from "@/components/backtest/BacktestGuide";
 import { useI18n } from "@/lib/i18n";
 import {
   ALL_SYMBOLS_ID,
@@ -42,10 +41,6 @@ interface SymbolLibraryProps {
   /** 整组回测（只在真实分组上可用） */
   onBatchBacktest: (groupId: string) => void;
   batch: { running: boolean; done: number; total: number } | null;
-  /** 嵌进左侧栏的大卡片里（不再自带卡片边框与内边距） */
-  embedded?: boolean;
-  /** 步骤编号（与顶部使用教程对齐） */
-  step?: number;
   /** 从「行情」页的自选股导入 */
   onImportWatchlist?: () => void;
   importingWatchlist?: boolean;
@@ -127,8 +122,6 @@ export default function SymbolLibrary({
   onClear,
   onBatchBacktest,
   batch,
-  embedded = false,
-  step = 2,
   onImportWatchlist,
   importingWatchlist = false,
   importMessage = null,
@@ -256,49 +249,38 @@ export default function SymbolLibrary({
     }`;
 
   return (
-    <section className={embedded ? "min-w-0" : "tech-card p-3"}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        {embedded ? (
-          <StepHeading step={step} title={t("标的库")} />
-        ) : (
-          <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-            {t("标的库")}
-          </p>
-        )}
-        <span className="num flex shrink-0 items-center gap-1.5 rounded bg-muted px-1.5 py-0.5 text-[12.5px] text-muted-foreground">
-          {library.symbols.length}
-          {library.symbols.length > 0 && (
-            <button
-              type="button"
-              onClick={onClear}
-              className="rounded px-0.5 transition-colors hover:bg-hover hover:text-negative-text"
-            >
-              {t("清空")}
-            </button>
-          )}
-        </span>
-      </div>
-
+    <section className="min-w-0">
       {onImportWatchlist && (
         <div className="mb-2">
-          <button
-            type="button"
-            onClick={onImportWatchlist}
-            disabled={importingWatchlist}
-            title={t("导入行情页的自选股，已在库中的会跳过")}
-            className="inline-flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 3v10m0 0 3.5-3.5M12 13 8.5 9.5M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {importingWatchlist ? t("导入中…") : t("导入自选")}
-          </button>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={onImportWatchlist}
+              disabled={importingWatchlist}
+              title={t("导入行情页的自选股，已在库中的会跳过")}
+              className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-2 text-[13px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 3v10m0 0 3.5-3.5M12 13 8.5 9.5M4 16.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2.5"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {importingWatchlist ? t("导入中…") : t("导入自选")}
+            </button>
+            {library.symbols.length > 0 && (
+              <button
+                type="button"
+                onClick={onClear}
+                className="h-7 rounded-md border border-border px-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-negative-soft hover:text-negative-text"
+              >
+                {t("清空")}
+              </button>
+            )}
+          </div>
           {importMessage && (
             <p role="status" className="mt-1 text-[13px] leading-4 text-accent">
               {importMessage}

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { DEFAULT_PARAMS, RISK_CONFIG, stopText, buildSignalMatrix, computeSignalDuties, resolveStrategyParams } from "@/lib/backtest";
-import { STRATEGIES, STRATEGY_MAP, type StrategyParams } from "@/lib/backtest-catalog";
+import { STRATEGIES, STRATEGY_GROUPS, STRATEGY_MAP, type StrategyParams } from "@/lib/backtest-catalog";
 import {
   adxSeries,
   atrSeries,
@@ -249,6 +249,7 @@ test("所有策略和风险控制的文案都有英文翻译", () => {
       ...Object.values(meta.fieldLabels ?? {}),
     ]),
     ...Object.values(RISK_CONFIG).map((item) => item.label),
+    ...STRATEGY_GROUPS.map((item) => item.label),
     stopText("fixed"),
     stopText("trailing"),
   ];

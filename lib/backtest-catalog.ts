@@ -19,7 +19,18 @@ import {
 } from "@/lib/backtest-indicators";
 import type { ChartPoint } from "@/lib/types";
 
+/** 策略分类：选择器按它分页签 */
+export const STRATEGY_GROUPS = [
+  { key: "trend", label: "趋势" },
+  { key: "breakout", label: "突破" },
+  { key: "momentum", label: "动量" },
+  { key: "reversal", label: "反转" },
+] as const;
+
+export type StrategyGroup = (typeof STRATEGY_GROUPS)[number]["key"];
+
 export interface StrategyMeta {
+  group: StrategyGroup;
   key: string;
   label: string;
   /** 一句话说明这条策略在做什么 */
@@ -136,6 +147,7 @@ const lows = priceLows;
 export const STRATEGIES: StrategyMeta[] = [
   {
     key: "ma-cross",
+    group: "trend",
     entryText: "均线金叉",
     exitText: "均线死叉",
     label: "均线交叉",
@@ -150,6 +162,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "ema-cross",
+    group: "trend",
     entryText: "EMA 金叉",
     exitText: "EMA 死叉",
     label: "EMA 交叉",
@@ -164,6 +177,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "macd-cross",
+    group: "trend",
     entryText: "MACD 金叉",
     exitText: "MACD 死叉",
     label: "MACD 金叉",
@@ -184,6 +198,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "ppo-cross",
+    group: "trend",
     entryText: "PPO 金叉",
     exitText: "PPO 死叉",
     label: "PPO 金叉",
@@ -204,6 +219,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "trix-cross",
+    group: "trend",
     entryText: "TRIX 上穿零轴",
     exitText: "TRIX 下穿零轴",
     label: "TRIX 金叉",
@@ -220,6 +236,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "rsi-reversal",
+    group: "reversal",
     entryText: "RSI 超卖",
     exitText: "RSI 超买",
     label: "RSI 反转",
@@ -234,6 +251,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "stoch-reversal",
+    group: "reversal",
     entryText: "KD 超卖",
     exitText: "KD 超买",
     label: "随机指标反转",
@@ -248,6 +266,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "williams-reversal",
+    group: "reversal",
     entryText: "威廉超卖",
     exitText: "威廉超买",
     label: "威廉指标反转",
@@ -266,6 +285,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "cci-reversal",
+    group: "reversal",
     entryText: "CCI 超卖",
     exitText: "CCI 超买",
     label: "CCI 反转",
@@ -280,6 +300,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "boll-breakout",
+    group: "breakout",
     entryText: "突破布林上轨",
     exitText: "跌破布林中轨",
     label: "BOLL 突破",
@@ -305,6 +326,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "boll-meanrev",
+    group: "reversal",
     entryText: "跌破布林下轨",
     exitText: "回归布林中轨",
     label: "BOLL 均值回归",
@@ -330,6 +352,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "keltner-breakout",
+    group: "breakout",
     entryText: "突破肯特纳上轨",
     exitText: "跌破肯特纳中轨",
     label: "凯尔特纳突破",
@@ -359,6 +382,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "donchian",
+    group: "breakout",
     entryText: "突破 N 日高点",
     exitText: "跌破 M 日低点",
     label: "唐奇安突破（海龟）",
@@ -387,6 +411,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "price-vs-sma",
+    group: "trend",
     entryText: "站上均线",
     exitText: "跌破均线",
     label: "价格站上均线",
@@ -406,6 +431,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "dual-momentum",
+    group: "momentum",
     entryText: "动量与趋势共振",
     exitText: "动量或趋势转弱",
     label: "双动量",
@@ -428,6 +454,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "momentum",
+    group: "momentum",
     entryText: "N 日动量达标",
     exitText: "动量不足",
     label: "绝对动量",
@@ -445,6 +472,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "roc-threshold",
+    group: "momentum",
     entryText: "ROC 上穿零轴",
     exitText: "ROC 下穿零轴",
     label: "ROC 变动率",
@@ -460,6 +488,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "adx-trend",
+    group: "trend",
     entryText: "ADX 走强且站上均线",
     exitText: "ADX 转弱或跌破均线",
     label: "ADX 趋势强度",
@@ -483,6 +512,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "consecutive-reversal",
+    group: "reversal",
     entryText: "连跌后抄底",
     exitText: "反弹达标",
     label: "连跌反转",
@@ -522,6 +552,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "volume-breakout",
+    group: "breakout",
     entryText: "放量创新高",
     exitText: "跌破均线",
     label: "量价突破",
@@ -554,6 +585,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "breakout-pullback",
+    group: "breakout",
     entryText: "突破后回踩均线",
     exitText: "跌破均线",
     label: "突破回踩",
@@ -587,6 +619,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "supertrend",
+    group: "trend",
     entryText: "Supertrend 转多",
     exitText: "Supertrend 转空",
     label: "Supertrend",
@@ -605,6 +638,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "rsi2-pullback",
+    group: "reversal",
     entryText: "RSI(2) 回调",
     exitText: "站回短期均线",
     label: "RSI(2) 回调",
@@ -634,6 +668,7 @@ export const STRATEGIES: StrategyMeta[] = [
   },
   {
     key: "monthly-momentum",
+    group: "momentum",
     entryText: "长期动量转正",
     exitText: "长期动量转负",
     label: "12 个月动量",

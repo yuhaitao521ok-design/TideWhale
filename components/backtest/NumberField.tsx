@@ -13,6 +13,7 @@ export default function NumberField({
   max,
   step,
   onChange,
+  className = "h-7 w-[76px] bg-card text-[12px]",
 }: {
   label: string;
   value: number;
@@ -20,6 +21,8 @@ export default function NumberField({
   max: number;
   step: number;
   onChange: (value: number) => void;
+  /** 尺寸与字号 */
+  className?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
@@ -40,7 +43,7 @@ export default function NumberField({
         setDraft(null);
       }}
       aria-label={label}
-      className="num h-7 w-[76px] rounded-md border border-border bg-card px-2 text-right text-[12px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+      className={`num rounded-md border border-border px-2 text-right outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15 ${className}`}
     />
   );
 }
