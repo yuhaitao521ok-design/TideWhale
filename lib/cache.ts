@@ -6,6 +6,8 @@
  * 多实例部署时缓存相互独立，属于「尽力而为」的优化，不影响正确性。
  */
 
+import { shareInflight, type InflightEntry } from "@/lib/shared-inflight";
+
 interface CacheEntry {
   value: unknown;
   freshUntil: number;
@@ -22,7 +24,7 @@ export interface CachedResult<T> {
 
 const MAX_ENTRIES = 200;
 const store = new Map<string, CacheEntry>();
-const inflight = new Map<string, Promise<unknown>>();
+const inflight = new Map<string, InflightEntry>();
 
 function put(key: string, value: unknown, freshSeconds: number, staleSeconds: number) {
   if (store.size >= MAX_ENTRIES) {
@@ -38,20 +40,11 @@ function put(key: string, value: unknown, freshSeconds: number, staleSeconds: nu
 }
 
 function load<T>(key: string, loader: () => Promise<T>, freshSeconds: number, staleSeconds: number) {
-  const existing = inflight.get(key) as Promise<T> | undefined;
-  if (existing) return existing;
-
-  const promise = loader()
-    .then((value) => {
-      put(key, value, freshSeconds, staleSeconds);
-      return value;
-    })
-    .finally(() => {
-      inflight.delete(key);
-    });
-
-  inflight.set(key, promise);
-  return promise;
+  return shareInflight(inflight, key, async () => {
+    const value = await loader();
+    put(key, value, freshSeconds, staleSeconds);
+    return value;
+  });
 }
 
 /**

@@ -172,7 +172,15 @@ export async function requestNasdaq<T>(path: string): Promise<T> {
     }
 
     if (response.status === 404) throw new NasdaqError("Nasdaq 未找到该代码", 404, "not_found");
-    if (!response.ok) throw new NasdaqError(`Nasdaq 接口异常（${response.status}）`);
+    if (!response.ok) {
+      lastError = new NasdaqError(`Nasdaq 接口异常（${response.status}）`);
+      // 5xx（常见 520）多为瞬时故障，重试一次
+      if (response.status >= 500 && attempt === 0) {
+        await sleep(250);
+        continue;
+      }
+      throw lastError;
+    }
 
     const body = (await response.json()) as NasdaqEnvelope<T>;
     if (!body.data) {
