@@ -4,6 +4,8 @@
  * 结果在进程内缓存 30 分钟；被子类模块共用（基本面 / 盘前盘后报价）。
  */
 
+import { shareInflight, type InflightEntry } from "@/lib/shared-inflight";
+
 const HOSTS = ["https://query2.finance.yahoo.com", "https://query1.finance.yahoo.com"];
 const CRUMB_TTL_MS = 30 * 60 * 1000;
 
@@ -21,7 +23,7 @@ export interface YahooAuth {
 }
 
 let authCache: (YahooAuth & { expiresAt: number }) | null = null;
-let authInflight: Promise<YahooAuth> | null = null;
+const authInflight = new Map<string, InflightEntry>();
 
 export function yahooHosts(): string[] {
   return HOSTS;
@@ -61,18 +63,11 @@ export async function yahooAuth(): Promise<YahooAuth> {
   if (authCache && Date.now() < authCache.expiresAt) {
     return { cookie: authCache.cookie, crumb: authCache.crumb };
   }
-  if (authInflight) return authInflight;
-
-  authInflight = fetchYahooAuth()
-    .then((auth) => {
-      authCache = { ...auth, expiresAt: Date.now() + CRUMB_TTL_MS };
-      return auth;
-    })
-    .finally(() => {
-      authInflight = null;
-    });
-
-  return authInflight;
+  return shareInflight(authInflight, "auth", async () => {
+    const auth = await fetchYahooAuth();
+    authCache = { ...auth, expiresAt: Date.now() + CRUMB_TTL_MS };
+    return auth;
+  });
 }
 
 /** 授权失效（401/403）时清掉缓存，下次重新握手 */
@@ -87,45 +82,48 @@ export function resetYahooAuth() {
 /**
  * Yahoo 对同一 IP 的突发请求很敏感（一次页面加载会同时打 spark / v7 / chart /
  * quoteSummary），因此这里做一个全局并发闸门 + 最小间隔，把请求排队发出。
+ *
+ * 名额会过期，排队也有上限：Workers 取消请求时不会执行 finally，名额可能永远不归还；
+ * 等待也只用自己的定时器，不依赖别的请求来唤醒。
  */
 const MAX_CONCURRENT = 2;
 const MIN_INTERVAL_MS = 150;
 
-let activeRequests = 0;
-let lastStartedAt = 0;
-const waiters: Array<() => void> = [];
+const SLOT_LEASE_MS = 12_000;
+const MAX_QUEUE_MS = 3_000;
+const QUEUE_POLL_MS = 50;
+
+const activeSlots = new Map<symbol, number>();
+let nextStartAt = 0;
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function releaseSlot() {
-  activeRequests -= 1;
-  const next = waiters.shift();
-  if (next) next();
-}
-
-async function acquireSlot() {
-  if (activeRequests < MAX_CONCURRENT) {
-    activeRequests += 1;
-    return;
+async function acquireSlot(): Promise<symbol> {
+  const queuedAt = Date.now();
+  for (;;) {
+    const now = Date.now();
+    for (const [slot, startedAt] of activeSlots) {
+      if (now - startedAt > SLOT_LEASE_MS) activeSlots.delete(slot);
+    }
+    if (activeSlots.size < MAX_CONCURRENT || now - queuedAt >= MAX_QUEUE_MS) {
+      const slot = Symbol("yahoo-slot");
+      activeSlots.set(slot, now);
+      return slot;
+    }
+    await delay(QUEUE_POLL_MS);
   }
-
-  await new Promise<void>((resolve) => {
-    waiters.push(() => {
-      activeRequests += 1;
-      resolve();
-    });
-  });
 }
 
 /** 所有 Yahoo 请求都走这里：限制并发并保持最小间隔 */
 export async function yahooFetch(input: string, init?: RequestInit): Promise<Response> {
-  await acquireSlot();
+  const slot = await acquireSlot();
   try {
-    const wait = Math.max(0, lastStartedAt + MIN_INTERVAL_MS - Date.now());
+    const startAt = Math.max(Date.now(), nextStartAt);
+    nextStartAt = startAt + MIN_INTERVAL_MS;
+    const wait = startAt - Date.now();
     if (wait > 0) await delay(wait);
-    lastStartedAt = Date.now();
     return await fetch(input, init);
   } finally {
-    releaseSlot();
+    activeSlots.delete(slot);
   }
 }

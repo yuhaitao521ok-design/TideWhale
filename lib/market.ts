@@ -185,6 +185,14 @@ export async function loadChart(
       } catch (error) {
         console.warn("[market] Nasdaq 走势失败：", (error as Error)?.message);
         if (yahooError instanceof UpstreamError) throw yahooError;
+        // 冷却多由别的接口触发，走势接口未必受影响：Nasdaq 也失败时再试一次 Yahoo
+        if (!shouldTryYahoo) {
+          try {
+            return await yahooChart(symbol, range, interval);
+          } catch (retryError) {
+            console.warn("[market] 冷却期内 Yahoo 走势也失败：", (retryError as Error)?.message);
+          }
+        }
         throw error;
       }
     }

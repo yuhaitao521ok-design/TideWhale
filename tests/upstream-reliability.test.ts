@@ -1,0 +1,119 @@
+import { afterEach, test } from "node:test";
+import assert from "node:assert/strict";
+
+import { clearCache } from "@/lib/cache";
+import { loadChart, startYahooCooldown } from "@/lib/market";
+import { requestNasdaq } from "@/lib/nasdaq";
+import { shareInflight, type InflightEntry } from "@/lib/shared-inflight";
+import { getQuotes } from "@/lib/yahoo";
+import { yahooFetch } from "@/lib/yahoo-auth";
+
+const realFetch = globalThis.fetch;
+const never = () => new Promise<never>(() => {});
+
+function mockFetch(handler: (url: string) => Response | Promise<Response>) {
+  const urls: string[] = [];
+  globalThis.fetch = (async (input: unknown) => {
+    urls.push(String(input));
+    return handler(String(input));
+  }) as typeof fetch;
+  return urls;
+}
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  clearCache();
+});
+
+test("Yahoo 批量报价：每批最多 20 个代码，结果合并", async () => {
+  const symbols = Array.from({ length: 45 }, (_, index) => `T${index}`);
+  const sizes: number[] = [];
+  mockFetch((url) => {
+    if (!url.includes("/spark")) return new Response("", { status: 500 });
+    const batch = (new URL(url).searchParams.get("symbols") ?? "").split(",");
+    sizes.push(batch.length);
+    return Response.json({
+      spark: {
+        result: batch.map((symbol) => ({
+          symbol,
+          response: [
+            {
+              meta: { symbol, regularMarketPrice: 10, chartPreviousClose: 9 },
+              timestamp: [1_790_000_000],
+              indicators: { quote: [{ close: [10] }] },
+            },
+          ],
+        })),
+        error: null,
+      },
+    });
+  });
+  const data = await getQuotes(symbols);
+  assert.deepEqual(sizes.sort((a, b) => b - a), [20, 20, 5]);
+  assert.deepEqual(data.quotes.map((quote) => quote.symbol), symbols);
+});
+
+test("Nasdaq：5xx 重试一次后成功，持续失败仍报错", async () => {
+  let calls = 0;
+  mockFetch(() => {
+    calls += 1;
+    return calls === 1 ? new Response("", { status: 520 }) : Response.json({ data: { ok: true } });
+  });
+  assert.deepEqual(await requestNasdaq("/x"), { ok: true });
+
+  const urls = mockFetch(() => new Response("", { status: 520 }));
+  await assert.rejects(requestNasdaq("/x"), /520/);
+  assert.equal(urls.length, 2);
+});
+
+test("走势：Yahoo 冷却中且 Nasdaq 520 时，仍会改用 Yahoo", async () => {
+  mockFetch((url) => {
+    if (url.includes("nasdaq.com")) return new Response("", { status: 520 });
+    return Response.json({
+      chart: {
+        result: [
+          {
+            meta: { symbol: "NVDA", currency: "USD", regularMarketPrice: 11, chartPreviousClose: 10 },
+            timestamp: [1_790_000_000, 1_790_086_400],
+            indicators: { quote: [{ open: [10, 10], high: [11, 11], low: [9, 9], close: [10, 11], volume: [1, 1] }] },
+          },
+        ],
+        error: null,
+      },
+    });
+  });
+  startYahooCooldown();
+  const chart = await loadChart("NVDA", "1M", "1d");
+  assert.equal(chart.points.length, 2);
+});
+
+test("合并请求：发起方已被取消时由后来者重新加载，正常时只加载一次", async () => {
+  const store = new Map<string, InflightEntry>();
+  store.set("k", { promise: never(), lastBeat: Date.now() - 3_500 });
+  assert.equal(await shareInflight(store, "k", async () => "fresh"), "fresh");
+  assert.equal(store.size, 0);
+
+  let runs = 0;
+  const run = async () => {
+    runs += 1;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return runs;
+  };
+  assert.deepEqual(await Promise.all([shareInflight(store, "k", run), shareInflight(store, "k", run)]), [1, 1]);
+
+  // 失败要传给所有等待者，并允许下次重试
+  const fail = async () => {
+    throw new Error("boom");
+  };
+  const failed = await Promise.allSettled([shareInflight(store, "k", fail), shareInflight(store, "k", fail)]);
+  assert.deepEqual(failed.map((item) => item.status), ["rejected", "rejected"]);
+  assert.equal(store.size, 0);
+});
+
+test("Yahoo 闸门：名额未归还时，后续请求不会永远等待", async () => {
+  mockFetch((url) => (url.includes("hang") ? never() : new Response("ok")));
+  void yahooFetch("https://example.test/hang");
+  void yahooFetch("https://example.test/hang");
+  const response = await yahooFetch("https://example.test/ok");
+  assert.equal(await response.text(), "ok");
+});

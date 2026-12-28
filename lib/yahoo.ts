@@ -259,9 +259,27 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 /*                                  对外 API                                    */
 /* -------------------------------------------------------------------------- */
 
+/** Yahoo 一次最多接受 20 个代码，超过会整批返回 400 */
+const SPARK_MAX_SYMBOLS = 20;
+
 async function fetchSpark(symbols: string[]): Promise<YahooSparkResponse> {
-  const path = `/v7/finance/spark?symbols=${encodeURIComponent(symbols.join(","))}&range=1d&interval=5m&includePrePost=false`;
-  return fetchYahooJson<YahooSparkResponse>(path);
+  const batches: string[][] = [];
+  for (let start = 0; start < symbols.length; start += SPARK_MAX_SYMBOLS) {
+    batches.push(symbols.slice(start, start + SPARK_MAX_SYMBOLS));
+  }
+  const responses = await Promise.all(
+    batches.map((batch) =>
+      fetchYahooJson<YahooSparkResponse>(
+        `/v7/finance/spark?symbols=${encodeURIComponent(batch.join(","))}&range=1d&interval=5m&includePrePost=false`,
+      ),
+    ),
+  );
+  return {
+    spark: {
+      result: responses.flatMap((response) => response.spark?.result ?? []),
+      error: responses.find((response) => response.spark?.error)?.spark?.error ?? null,
+    },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
