@@ -6,6 +6,7 @@ import DrawdownChart from "@/components/backtest/DrawdownChart";
 import EquityChart from "@/components/backtest/EquityChart";
 import BatchResults from "@/components/backtest/BatchResults";
 import BacktestGuide, { StepHeading } from "@/components/backtest/BacktestGuide";
+import NumberField from "@/components/backtest/NumberField";
 import StrategyPicker from "@/components/backtest/StrategyPicker";
 import StrategyCorrelationMatrix from "@/components/backtest/StrategyCorrelationMatrix";
 import SymbolLibrary from "@/components/backtest/SymbolLibrary";
@@ -16,11 +17,15 @@ import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
 import {
   DEFAULT_PARAMS,
   computeSignalDuties,
+  RISK_CONFIG,
+  RISK_FIELDS,
+  parseRisk,
   parseTuning,
   resolveStrategyParams,
   runBacktest,
   serializeTuning,
   setStrategyParam,
+  stopText,
   strategyEntryText,
   strategyExitText,
   type BacktestParams,
@@ -41,6 +46,7 @@ import {
   defaultBacktestInterval,
   estimateBars,
   intervalsForBacktest,
+  barsPerYear,
 } from "@/lib/backtest-frame";
 import {
   ALL_SYMBOLS_ID,
@@ -604,6 +610,7 @@ export default function BacktestDashboard() {
     setParams((prev) => ({
       ...prev,
       ...patch,
+      risk: parseRisk(query),
       ...(strategies.length > 0 ? { strategies } : {}),
       tuning: parseTuning(query, strategies.length > 0 ? strategies : prev.strategies),
       ...(combine === "all" || combine === "any" ? { combineMode: combine } : {}),
@@ -625,6 +632,9 @@ export default function BacktestDashboard() {
     query.set("feeBps", String(params.feeBps));
     // 一律写上 tune（没改过就是空），以便和旧链接的共用参数区分
     query.set("tune", serializeTuning(params.tuning, params.strategies));
+    for (const field of RISK_FIELDS) {
+      if (params.risk[field] > 0) query.set(RISK_CONFIG[field].query, String(params.risk[field]));
+    }
     window.history.replaceState(null, "", `${window.location.pathname}?${query.toString()}`);
   }, [symbol, range, interval, params]);
 
@@ -656,7 +666,7 @@ export default function BacktestDashboard() {
     if (!result) return;
     const label = `${symbol} · ${selectedStrategies[0] ?? ""}${
       selectedStrategies.length > 1 ? ` +${selectedStrategies.length - 1}` : ""
-    }`;
+    }${riskLabels.length > 0 ? ` · ${riskLabels.join(" · ")}` : ""}`;
     const snapshot = buildSnapshot({
       id: `${Date.now()}-${symbol}`,
       label,
@@ -959,20 +969,7 @@ export default function BacktestDashboard() {
   ) => (
     <label key={id} className="flex items-center justify-between gap-2">
       <span className="text-[11px] text-muted-foreground">{t(label)}</span>
-      <input
-        type="number"
-        min={limits.min}
-        max={limits.max}
-        step={limits.step}
-        value={value}
-        onChange={(event) => {
-          const next = Number.parseFloat(event.target.value);
-          if (!Number.isFinite(next)) return;
-          onValue(Math.min(limits.max, Math.max(limits.min, next)));
-        }}
-        aria-label={t(label)}
-        className="num h-7 w-[76px] rounded-md border border-border bg-card px-2 text-right text-[12px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
-      />
+      <NumberField label={t(label)} value={value} {...limits} onChange={onValue} />
     </label>
   );
 
@@ -981,6 +978,7 @@ export default function BacktestDashboard() {
     const meta = STRATEGY_MAP[key];
     if (!meta) return [];
     const values = resolveStrategyParams(meta, params);
+    const needed = meta.minBars?.(values, barsPerYear(interval)) ?? 0;
     return [
       <div key={key} className="space-y-1.5">
         <div className="flex h-5 items-center justify-between gap-2">
@@ -1001,12 +999,25 @@ export default function BacktestDashboard() {
             </button>
           )}
         </div>
+        {points.length > 0 && points.length <= needed && (
+          <p className="text-[11.5px] leading-4 text-negative-text">
+            {t("这条策略要先积累历史数据，当前区间太短，不会触发交易。请选更长的区间")}（
+            <span className="num">
+              {points.length} / {needed}
+            </span>{" "}
+            {t("根 K 线")}）
+          </p>
+        )}
         {meta.fields.map((name) =>
           numberInput(
             `${key}.${name}`,
             meta.fieldLabels?.[name] ?? FIELD_CONFIG[name].label,
             values[name],
-            FIELD_CONFIG[name],
+            {
+              min: FIELD_CONFIG[name].min,
+              max: FIELD_CONFIG[name].max,
+              step: FIELD_CONFIG[name].step,
+            },
             (value) =>
               setParams((prev) => ({
                 ...prev,
@@ -1017,6 +1028,40 @@ export default function BacktestDashboard() {
       </div>,
     ];
   });
+
+  const riskHints = {
+    stopLoss: t("比买入价跌这么多就卖出"),
+    trailingStop: t("比买入后的最高价回落这么多就卖出"),
+    targetVolatility: t("近期波动比目标大就少买，剩下的留现金"),
+  };
+  const riskFields = RISK_FIELDS.map((field) => {
+    const { label, initial, min, max, step } = RISK_CONFIG[field];
+    const value = params.risk[field];
+    const set = (next: number) =>
+      setParams((prev) => ({ ...prev, risk: { ...prev.risk, [field]: next } }));
+    return (
+      <div key={field}>
+        <div className="flex h-7 items-center justify-between gap-2">
+          <label className="flex min-w-0 cursor-pointer items-center gap-2 text-[12px] text-foreground">
+            <input
+              type="checkbox"
+              checked={value > 0}
+              onChange={(event) => set(event.target.checked ? initial : 0)}
+              className="h-3.5 w-3.5 shrink-0 accent-[var(--accent)]"
+            />
+            {t(label)}
+          </label>
+          {value > 0 && (
+            <NumberField label={t(label)} value={value} min={min} max={max} step={step} onChange={set} />
+          )}
+        </div>
+        <p className="pl-[22px] text-[11px] leading-4 text-muted-foreground">{riskHints[field]}</p>
+      </div>
+    );
+  });
+  const riskLabels = RISK_FIELDS.filter((field) => params.risk[field] > 0).map(
+    (field) => `${t(RISK_CONFIG[field].label)} ${params.risk[field]}`,
+  );
 
   const fillNote = result?.dividendsIncluded
     ? t("下一根开盘成交，含手续费和分红")
@@ -1224,6 +1269,20 @@ export default function BacktestDashboard() {
                   (value) => update({ feeBps: value }),
                 )}
               </div>
+              <div className="mt-3 space-y-1.5 border-t border-border pt-2">
+                <p className="text-[12px] font-medium text-foreground">
+                  {t("风险控制")}
+                  <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+                    {t("对所有策略生效")}
+                  </span>
+                </p>
+                {riskFields}
+                {(params.risk.stopLoss > 0 || params.risk.trailingStop > 0) && (
+                  <p className="text-[11px] leading-4 text-muted-foreground">
+                    {t("止损后不会马上买回：要等策略给出新的买入信号，或股价涨过止损前的最高价")}
+                  </p>
+                )}
+              </div>
             </div>
           </section>
 
@@ -1296,6 +1355,11 @@ export default function BacktestDashboard() {
                     className="rounded border border-accent/25 bg-accent-soft px-1.5 py-0.5 text-accent"
                   >
                     {t(label)}
+                  </span>
+                ))}
+                {riskLabels.map((label) => (
+                  <span key={label} className="num rounded border border-border px-1.5 py-0.5">
+                    {label}
                   </span>
                 ))}
                 <span className="num ml-auto inline-flex items-center gap-1.5">
@@ -1552,6 +1616,11 @@ export default function BacktestDashboard() {
                             </td>
                             <td className="num px-3 py-1.5 text-right text-muted-foreground">
                               {formatNumber(trade.shares, 2)}
+                              {params.risk.targetVolatility > 0 && (
+                                <span className="ml-1 text-[11px]" title={t("买入时用了多少比例的资金")}>
+                                  {Math.round(trade.weight)}%
+                                </span>
+                              )}
                             </td>
                             <td
                               className={`num px-3 py-1.5 text-right ${
@@ -1583,6 +1652,7 @@ export default function BacktestDashboard() {
                             </td>
                             <td className="px-3 py-1.5">
                               <span className="rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
+                                {trade.stop && t(stopText(trade.stop))}
                                 {trade.exitKeys
                                   .slice(0, 2)
                                   .map((key) => t(strategyExitText(key)))
@@ -1605,6 +1675,11 @@ export default function BacktestDashboard() {
                             </td>
                             <td className="num px-3 py-1.5 text-right text-muted-foreground">
                               {formatNumber(result.openPosition.shares, 2)}
+                              {params.risk.targetVolatility > 0 && (
+                                <span className="ml-1 text-[11px]" title={t("买入时用了多少比例的资金")}>
+                                  {Math.round(result.openPosition.weight)}%
+                                </span>
+                              )}
                             </td>
                             <td
                               className={`num px-3 py-1.5 text-right ${

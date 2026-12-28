@@ -25,7 +25,7 @@ function makeSeries(count: number, from = Date.UTC(2023, 0, 3) / 1000): ChartPoi
   return points;
 }
 
-test("矩阵规模：21 个策略 + 买入持有，对角为 1 且对称", () => {
+test("矩阵规模：全部策略 + 买入持有，对角为 1 且对称", () => {
   const result = buildStrategyCorrelation(makeSeries(320), DEFAULT_PARAMS, "1d");
 
   assert.equal(result.entries.length, STRATEGIES.length + 1);
