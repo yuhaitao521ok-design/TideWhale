@@ -1,4 +1,5 @@
-import { cached } from "@/lib/cache";
+import { cached, dropCache } from "@/lib/cache";
+import { edgeCached } from "@/lib/edge-cache";
 import { yahooEarningsCalendar, yahooEarningsEps, yahooStatements } from "@/lib/earnings-yahoo";
 import { NasdaqError, requestNasdaq } from "@/lib/nasdaq";
 import { formatCompact, formatNumber, formatPrice } from "@/lib/format";
@@ -59,8 +60,13 @@ export interface EarningsDetail {
     balance: FinancialStatement | null;
     cashflow: FinancialStatement | null;
   };
+  /** 有数据源请求失败、只拿到一部分数据 */
+  partial?: boolean;
   fetchedAt: string;
 }
+
+/** 共享缓存保留旧结果的时间：数据源都失败时先用旧的 */
+const KEEP_SECONDS = 6 * 3600;
 
 /** 支持 "$1,234"、"3.2%" 和会计写法的负数 "($0.10)" */
 export function parseMoney(value: string | number | null | undefined): number | null {
@@ -91,7 +97,7 @@ export async function getEarningsCalendar(date: string): Promise<{
   rows: EarningsCalendarRow[];
   cached: boolean;
 }> {
-  const result = await cached(`earnings:calendar:${date}`, 600, 3600, async () => {
+  const load = async () => {
     let data: { rows?: Array<Record<string, string>> | null };
     try {
       data = await requestNasdaq<typeof data>(`/calendar/earnings?date=${encodeURIComponent(date)}`);
@@ -119,7 +125,9 @@ export async function getEarningsCalendar(date: string): Promise<{
     });
 
     return { date, rows };
-  });
+  };
+  const key = `earnings:calendar:${date}`;
+  const result = await cached(key, 600, 3600, () => edgeCached(key, 600, KEEP_SECONDS, load));
 
   return { ...result.value, cached: result.cached };
 }
@@ -178,6 +186,7 @@ async function fillFromYahoo(detail: EarningsDetail): Promise<EarningsDetail> {
     forecast:
       detail.forecast.length > 0 || eps.status === "rejected" ? detail.forecast : eps.value.forecast,
     statements: statements.status === "rejected" ? detail.statements : statements.value,
+    partial: eps.status === "rejected" || statements.status === "rejected",
   };
   const empty =
     filled.surprise.length === 0 &&
@@ -193,7 +202,7 @@ async function fillFromYahoo(detail: EarningsDetail): Promise<EarningsDetail> {
 export async function getEarningsDetail(
   symbol: string,
 ): Promise<EarningsDetail & { cached: boolean }> {
-  const result = await cached(`earnings:detail:${symbol}`, 1800, 7200, async () => {
+  const load = async () => {
     let failed = false;
     const onError = (error: unknown) => {
       if (unreachable(error)) failed = true;
@@ -247,7 +256,12 @@ export async function getEarningsDetail(
       fetchedAt: new Date().toISOString(),
     };
     return failed ? fillFromYahoo(detail) : detail;
-  });
+  };
+  const key = `earnings:detail:${symbol}`;
+  const result = await cached(key, 1800, 7200, () =>
+    edgeCached(key, 1800, KEEP_SECONDS, load, (value) => !value.partial),
+  );
+  if (result.value.partial) dropCache(key); // 不完整的结果不留着，下次再取
 
   return { ...result.value, cached: result.cached };
 }

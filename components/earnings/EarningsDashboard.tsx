@@ -282,7 +282,7 @@ export default function EarningsDashboard() {
                     {t("EPS 实际 vs 预期")}
                   </h2>
                   {detail.surprise.length === 0 ? (
-                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
+                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{detail.partial ? t("这部分数据暂时取不到，请稍后再试") : t("暂无数据")}</p>
                   ) : (
                     <table className="w-full text-[13px]">
                       <thead>
@@ -324,7 +324,7 @@ export default function EarningsDashboard() {
                     {t("未来季度 EPS 预期")}
                   </h2>
                   {detail.forecast.length === 0 ? (
-                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
+                    <p className="px-4 py-4 text-[13px] text-muted-foreground">{detail.partial ? t("这部分数据暂时取不到，请稍后再试") : t("暂无数据")}</p>
                   ) : (
                     <table className="w-full text-[13px]">
                       <thead>
@@ -389,7 +389,7 @@ export default function EarningsDashboard() {
                   if (!statement) {
                     return (
                       <p className="px-4 py-4 text-[13px] text-muted-foreground">
-                        {t("暂无数据")}
+                        {detail.partial ? t("这部分数据暂时取不到，请稍后再试") : t("暂无数据")}
                       </p>
                     );
                   }

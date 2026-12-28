@@ -1,9 +1,10 @@
 /**
  * Yahoo Finance 的 crumb 授权：先访问 https://fc.yahoo.com 拿 A3 Cookie，
  * 再用它换 crumb。`quoteSummary` 与 `v7/finance/quote` 都需要它。
- * 结果在进程内缓存 30 分钟；被子类模块共用（基本面 / 盘前盘后报价）。
+ * 结果在进程内缓存 30 分钟，并通过 lib/edge-cache.ts 给其他 Worker 实例共用；被子类模块共用（基本面 / 盘前盘后报价）。
  */
 
+import { readEdge, writeEdge } from "@/lib/edge-cache";
 import { shareInflight, type InflightEntry } from "@/lib/shared-inflight";
 
 const HOSTS = ["https://query2.finance.yahoo.com", "https://query1.finance.yahoo.com"];
@@ -26,6 +27,9 @@ export interface YahooAuth {
 
 let authCache: (YahooAuth & { expiresAt: number }) | null = null;
 let authBlockedUntil = 0;
+/** 已被 Yahoo 拒绝的 crumb：共享缓存里还是它时不再使用 */
+let rejectedCrumb: string | null = null;
+const EDGE_AUTH_KEY = "yahoo-auth";
 const authInflight = new Map<string, InflightEntry>();
 
 export function yahooHosts(): string[] {
@@ -72,16 +76,23 @@ export async function yahooAuth(): Promise<YahooAuth> {
   if (authCache && Date.now() < authCache.expiresAt) {
     return { cookie: authCache.cookie, crumb: authCache.crumb };
   }
-  if (yahooAuthBlocked()) throw new Error("Yahoo 授权限流冷却中");
   return shareInflight(authInflight, "auth", async () => {
+    const shared = await readEdge<YahooAuth & { expiresAt: number }>(EDGE_AUTH_KEY);
+    if (shared && Date.now() < shared.expiresAt && shared.crumb !== rejectedCrumb) {
+      authCache = shared;
+      return { cookie: shared.cookie, crumb: shared.crumb };
+    }
+    if (yahooAuthBlocked()) throw new Error("Yahoo 授权限流冷却中");
     const auth = await fetchYahooAuth();
     authCache = { ...auth, expiresAt: Date.now() + CRUMB_TTL_MS };
+    await writeEdge(EDGE_AUTH_KEY, authCache, CRUMB_TTL_MS / 1000);
     return auth;
   });
 }
 
 /** 授权失效（401/403）时清掉缓存，下次重新握手 */
 export function resetYahooAuth() {
+  rejectedCrumb = authCache?.crumb ?? null;
   authCache = null;
   authBlockedUntil = 0;
 }
