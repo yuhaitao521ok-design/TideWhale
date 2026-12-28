@@ -134,7 +134,7 @@ const OPENROUTER_ENV: Record<string, string | undefined> = {
 };
 
 /** 用假的 fetch 跑一次 chat()，返回结果（或抛出的错误）与实际发出的请求 */
-async function runChat(status: number, body: unknown) {
+async function runChat(status: number, body: unknown, next?: { status: number; body: unknown }) {
   const originalFetch = globalThis.fetch;
   const backup = Object.fromEntries(Object.keys(OPENROUTER_ENV).map((key) => [key, process.env[key]]));
   const apply = (vars: Record<string, string | undefined>) => {
@@ -144,18 +144,21 @@ async function runChat(status: number, body: unknown) {
     }
   };
   let sent: Record<string, unknown> = {};
+  const models: unknown[] = [];
   let url = "";
   apply(OPENROUTER_ENV);
   globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
     url = String(input);
     sent = JSON.parse(String(init?.body));
-    return Response.json(body, { status });
+    models.push(sent.model);
+    const reply = models.length > 1 && next ? next : { status, body };
+    return Response.json(reply.body, { status: reply.status });
   }) as typeof fetch;
   try {
     const result = await chat("insight", [{ role: "user", content: "hi" }], { maxTokens: 700 });
-    return { result, error: null, sent, url };
+    return { result, error: null, sent, url, models };
   } catch (error) {
-    return { result: null, error: error as LlmError, sent, url };
+    return { result: null, error: error as LlmError, sent, url, models };
   } finally {
     globalThis.fetch = originalFetch;
     apply(backup);
@@ -174,13 +177,13 @@ test("openrouter：专用 Key 不会泄给 quote 用途的 deepseek", () => {
   });
 });
 
-test("openrouter：带备用模型、低强度思考与预留 token，并返回实际作答的模型", async () => {
+test("openrouter：低强度思考与预留 token，并返回实际作答的模型", async () => {
   const { result, sent, url } = await runChat(200, {
     model: "google/gemma-4-31b-it:free",
     choices: [{ message: { content: "ok" } }],
   });
   assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
-  assert.deepEqual(sent.models, ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free"]);
+  assert.equal(sent.model, "z-ai/glm-5.3:free");
   assert.deepEqual(sent.reasoning, { effort: "low", exclude: true });
   assert.equal(sent.max_tokens, 3700);
   assert.equal(result?.model, "google/gemma-4-31b-it:free");
@@ -211,10 +214,49 @@ test("openrouter：限流时日志记录真实原因，且不含密钥和提示�
     console.warn = originalWarn;
   }
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /"status":429/);
+  assert.match(lines[0], /"model":"z-ai\/glm-5.3:free","status":429/);
   assert.match(lines[0], /free-models-per-day/);
   assert.match(lines[0], /Decart/);
   assert.doesNotMatch(lines[0], /or-test|"hi"/);
+});
+
+test("openrouter：主模型拥挤、下线或返回空内容时切换到备用模型", async () => {
+  const ok = { status: 200, body: { choices: [{ message: { content: "ok" } }] } };
+  for (const [status, body] of [
+    [429, { error: { code: 429, message: "Provider returned error" } }],
+    [400, { error: { code: 400, message: "not a valid model ID" } }],
+    [403, { error: { code: 403, message: "region" } }],
+    [404, { error: { code: 404, message: "No endpoints found" } }],
+    [503, { error: { code: 503, message: "down" } }],
+    [200, { choices: [{ message: { content: "" } }] }],
+  ] as const) {
+    const { result, models } = await runChat(status, body, ok);
+    assert.deepEqual(models, ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free"]);
+    assert.equal(result?.content, "ok");
+    assert.equal(result?.model, "google/gemma-4-31b-it:free");
+  }
+});
+
+test("openrouter：账户级限制或密钥错误时不再尝试其他模型", async () => {
+  for (const [status, message] of [
+    [402, "credits"],
+    [429, "Rate limit exceeded: free-models-per-day"],
+    [401, "bad key"],
+  ] as const) {
+    const { models } = await runChat(status, { error: { code: status, message } });
+    assert.equal(models.length, 1);
+  }
+});
+
+test("openrouter：主模型限流、备用模型不可用时仍提示稍后再试", async () => {
+  const { error, models } = await runChat(
+    429,
+    { error: { code: 429, message: "busy" } },
+    { status: 404, body: { error: { code: 404, message: "No endpoints found" } } },
+  );
+  assert.equal(models.length, 2);
+  assert.equal(error?.status, 429);
+  assert.equal(error?.message, LLM_QUOTA_MESSAGE);
 });
 
 test("上游 401 不会原样透传成「未登录」", async () => {

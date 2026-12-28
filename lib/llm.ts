@@ -99,8 +99,10 @@ export interface LlmConfig {
 /** OpenRouter 的思考 token 也计入 max_tokens，需在正文上限之外预留，否则会返回空内容 */
 const OPENROUTER_REASONING_HEADROOM = 3000;
 const DEFAULT_TIMEOUT_MS = 35_000;
-/** 免费模型排队更久 */
+/** 免费模型排队更久；这是含切换备用模型在内的总时长 */
 const OPENROUTER_TIMEOUT_MS = 60_000;
+/** 剩余时间低于此值就不再切换，避免发出注定超时又占次数的请求 */
+const MIN_ATTEMPT_MS = 5_000;
 
 function readEnv(...names: string[]): string {
   for (const name of names) {
@@ -176,7 +178,24 @@ interface ChatCompletionResponse {
   error?: UpstreamError;
 }
 
-/** 发起一次 chat completions 请求，返回正文与（Perplexity 的）引用来源 */
+/** 带上「换个模型是否可能成功」的内部错误；对外仍是 LlmError */
+class AttemptError extends LlmError {
+  constructor(
+    message: string,
+    status: number,
+    code: LlmError["code"],
+    readonly tryNextModel: boolean,
+  ) {
+    super(message, status, code);
+  }
+}
+
+/**
+ * 发起 chat completions 请求，返回正文与（Perplexity 的）引用来源。
+ *
+ * openrouter 配了备用模型时逐个尝试，而不是用它的 `models` 参数：后者全部失败时只返回
+ * 一个错误，看不出其余模型是拥挤、下线，还是被账户的隐私设置排除。
+ */
 export async function chat(
   role: LlmRole,
   messages: ChatMessage[],
@@ -194,10 +213,37 @@ export async function chat(
     throw new LlmError("custom 模型未配置 LLM_BASE_URL（OpenAI 兼容的 chat completions 地址）", 501, "invalid_request");
   }
 
+  const deadline =
+    Date.now() + (config.provider === "openrouter" ? OPENROUTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+  const errors: LlmError[] = [];
+  for (const model of [config.model, ...config.fallbackModels]) {
+    const remaining = deadline - Date.now();
+    if (errors.length > 0 && remaining < MIN_ATTEMPT_MS) break;
+    try {
+      return await requestModel(config, model, messages, options, remaining);
+    } catch (error) {
+      if (!(error instanceof AttemptError)) throw error;
+      errors.push(error);
+      if (!error.tryNextModel) break;
+    }
+  }
+  // 只要有一个模型是限流，「稍后再试」就是对用户最有用的提示
+  throw errors.find((error) => error.code === "rate_limited") ?? errors[0];
+}
+
+/** 向指定模型发一次请求 */
+async function requestModel(
+  config: LlmConfig,
+  model: string,
+  messages: ChatMessage[],
+  options: LlmChatOptions,
+  timeoutMs: number,
+): Promise<LlmChatResult> {
   const isOpenRouter = config.provider === "openrouter";
   const maxTokens = options.maxTokens ?? 800;
 
   let response: Response;
+  let text: string;
   try {
     response = await fetch(config.endpoint, {
       method: "POST",
@@ -206,9 +252,7 @@ export async function chat(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        ...(config.fallbackModels.length > 0
-          ? { models: [config.model, ...config.fallbackModels] }
-          : { model: config.model }),
+        model,
         messages,
         temperature: options.temperature ?? 0.2,
         max_tokens: isOpenRouter ? maxTokens + OPENROUTER_REASONING_HEADROOM : maxTokens,
@@ -218,13 +262,14 @@ export async function chat(
           : {}),
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(isOpenRouter ? OPENROUTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
+    text = await response.text();
   } catch {
-    throw new LlmError("连接 AI 服务超时或网络异常", 504);
+    if (isOpenRouter) console.warn("[llm] openrouter 超时或网络异常", JSON.stringify({ model }));
+    throw new AttemptError("连接 AI 服务超时或网络异常", 504, "perplexity_error", true);
   }
 
-  const text = await response.text();
   let data: ChatCompletionResponse | null = null;
   try {
     data = JSON.parse(text) as ChatCompletionResponse;
@@ -236,14 +281,17 @@ export async function chat(
   const upstreamError = data?.error ?? data?.choices?.[0]?.error;
   if (!response.ok || upstreamError) {
     const status = response.ok ? Number(upstreamError?.code) || 502 : response.status;
-    if (status === 429 || status === 402) {
-      // 用户文案是统一的，真实原因（每日次数 / 上游拥挤 / 余额）只能从日志区分；不记录密钥与提示词
+    const detail = upstreamError?.message || text.slice(0, 200) || `HTTP ${status}`;
+    const limited = status === 429 || status === 402;
+    if (isOpenRouter || limited) {
+      // 用户文案是统一的，真实原因（每日次数 / 上游拥挤 / 余额 / 隐私设置）只能从日志区分；不记录密钥与提示词
       const meta = upstreamError?.metadata;
       console.warn(
-        `[llm] ${config.provider} 额度或限流`,
+        `[llm] ${config.provider} 请求被拒绝`,
         JSON.stringify({
+          model,
           status,
-          message: upstreamError?.message?.slice(0, 200),
+          message: detail.slice(0, 200),
           type: meta?.error_type,
           source: meta?.limit_source,
           upstream: meta?.provider_name,
@@ -253,19 +301,27 @@ export async function chat(
           reset: response.headers.get("x-ratelimit-reset") ?? undefined,
         }),
       );
-      throw new LlmError(LLM_QUOTA_MESSAGE, 429, "rate_limited");
     }
-    const detail = upstreamError?.message || text.slice(0, 200) || `HTTP ${status}`;
+    if (limited) {
+      // 余额不足、账户级免费次数（free-models-per-day / -min）用完时，换模型也没用
+      const accountLimit = status === 402 || detail.includes("free-models-per");
+      throw new AttemptError(LLM_QUOTA_MESSAGE, 429, "rate_limited", !accountLimit);
+    }
     // 上游的 401 / 403 是服务端密钥问题，不能让用户误以为自己没登录
-    throw new LlmError(
+    const authFailed = status === 401 || status === 403;
+    throw new AttemptError(
       `${config.provider} 请求失败：${detail}`,
-      status === 401 || status === 403 ? 502 : status,
+      authFailed ? 502 : status,
+      "perplexity_error",
+      // 下架（400/404）、地区限制（403）、故障（5xx）都只影响单个模型；密钥无效则换谁都没用
+      status !== 401,
     );
   }
 
   const content = data?.choices?.[0]?.message?.content?.trim();
   if (!content) {
-    throw new LlmError("AI 服务返回了空内容");
+    if (isOpenRouter) console.warn("[llm] openrouter 返回空内容", JSON.stringify({ model }));
+    throw new AttemptError("AI 服务返回了空内容", 502, "perplexity_error", true);
   }
 
   const citations: { title: string; url: string }[] = [];
@@ -284,7 +340,7 @@ export async function chat(
     content,
     citations: citations.slice(0, 6),
     // 可能由备用模型作答，如实返回实际使用的模型
-    model: (isOpenRouter && data?.model) || config.model,
+    model: (isOpenRouter && data?.model) || model,
     provider: config.provider,
   };
 }
