@@ -4,6 +4,7 @@ import { createRouteSupabase } from "@/lib/auth/route";
 import { loadChart } from "@/lib/market";
 import { cached } from "@/lib/cache";
 import { hasInsightLlm, insightModel, insightProvider, llmInsight } from "@/lib/ai";
+import { insightModelChoices } from "@/lib/llm";
 import { errorStatus, jsonError } from "@/lib/http";
 import { rateLimitResponse } from "@/lib/rate-limit";
 import { RANGE_CONFIG, isRangeKey, isValidSymbol, normalizeSymbol } from "@/lib/types";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 const MAX_POINTS_FOR_EXTREMES = 2000;
 
 /**
- * GET /api/insight?symbol=AAPL&range=1M — AI 解读。
+ * GET /api/insight?symbol=AAPL&range=1M[&model=…] — AI 解读。
+ * model 只接受 /api/ai/models 列出的模型；不传则自动选择。
  *
  * 每次未命中缓存都会消耗模型额度，因此启用登录时必须先登录，并按用户限流；
  * 匿名模式（AUTH_ENABLED=0，本地开发）不校验登录，按 IP 限流。
@@ -46,6 +48,11 @@ async function handleInsight(request: NextRequest, userId: string | null): Promi
       501,
       "missing_perplexity_key",
     );
+  }
+
+  const pickedModel = params.get("model") || undefined;
+  if (pickedModel && !insightModelChoices().includes(pickedModel)) {
+    return jsonError("不支持的模型，请重新选择", 400, "invalid_request");
   }
 
   const limited = rateLimitResponse(request, {
@@ -83,8 +90,8 @@ async function handleInsight(request: NextRequest, userId: string | null): Promi
     };
 
     // 缓存 key 带上 provider/model，切换模型后不会命中旧缓存
-    const cacheKey = `insight:${symbol}:${range}:${insightProvider()}:${insightModel()}`;
-    const result = await cached(cacheKey, 600, 3600, () => llmInsight(context));
+    const cacheKey = `insight:${symbol}:${range}:${insightProvider()}:${pickedModel ?? `auto:${insightModel()}`}`;
+    const result = await cached(cacheKey, 600, 3600, () => llmInsight(context, pickedModel));
 
     return NextResponse.json(
       { ...result.value, cached: result.cached },

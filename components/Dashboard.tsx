@@ -1809,12 +1809,14 @@ export default function Dashboard() {
       .catch(() => setAiEnabled(false));
   }, []);
 
-  const requestInsight = useCallback(async () => {
+  const requestInsight = useCallback(async (model: string) => {
     setInsightLoading(true);
     setInsightError(null);
     try {
       const response = await fetch(
-        `/api/insight?symbol=${encodeURIComponent(selected)}&range=${range}`,
+        `/api/insight?symbol=${encodeURIComponent(selected)}&range=${range}${
+          model ? `&model=${encodeURIComponent(model)}` : ""
+        }`,
         { cache: "no-store" },
       );
       if (!response.ok) throw new Error(await readError(response, "生成 AI 解读失败"));

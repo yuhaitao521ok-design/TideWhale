@@ -160,7 +160,10 @@ interface RawInsightJson {
   risks?: unknown;
 }
 
-export async function llmInsight(context: InsightContext): Promise<InsightResponse> {
+export async function llmInsight(
+  context: InsightContext,
+  pickedModel?: string,
+): Promise<InsightResponse> {
   const {
     symbol,
     name,
@@ -210,7 +213,12 @@ export async function llmInsight(context: InsightContext): Promise<InsightRespon
           '"sentiment":"bullish|neutral|bearish","risks":["1-3 条需要关注的风险"]}',
       },
     ],
-    { maxTokens: 700, temperature: 0.2, recency: config.webSearch ? "week" : undefined },
+    {
+      maxTokens: 700,
+      temperature: 0.2,
+      recency: config.webSearch ? "week" : undefined,
+      model: pickedModel,
+    },
   );
 
   const parsed = extractJson<RawInsightJson>(content);

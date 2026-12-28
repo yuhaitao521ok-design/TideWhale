@@ -2,7 +2,22 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { extractJson } from "@/lib/ai";
-import { chat, hasLlmConfig, LLM_QUOTA_MESSAGE, resolveConfig, type LlmError } from "@/lib/llm";
+import {
+  chat,
+  hasLlmConfig,
+  insightModelChoices,
+  LLM_MODEL_UNAVAILABLE_MESSAGE,
+  LLM_QUOTA_MESSAGE,
+  resolveConfig,
+  type LlmError,
+} from "@/lib/llm";
+import {
+  clearModelOutcomes,
+  parsePublicState,
+  preferHealthyModels,
+  recordModelOutcome,
+  resolveModelStatus,
+} from "@/lib/llm-status";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void) {
   const backup: Record<string, string | undefined> = {};
@@ -134,7 +149,13 @@ const OPENROUTER_ENV: Record<string, string | undefined> = {
 };
 
 /** 用假的 fetch 跑一次 chat()，返回结果（或抛出的错误）与实际发出的请求 */
-async function runChat(status: number, body: unknown, next?: { status: number; body: unknown }) {
+async function runChat(
+  status: number,
+  body: unknown,
+  next?: { status: number; body: unknown },
+  model?: string,
+) {
+  clearModelOutcomes();
   const originalFetch = globalThis.fetch;
   const backup = Object.fromEntries(Object.keys(OPENROUTER_ENV).map((key) => [key, process.env[key]]));
   const apply = (vars: Record<string, string | undefined>) => {
@@ -155,7 +176,7 @@ async function runChat(status: number, body: unknown, next?: { status: number; b
     return Response.json(reply.body, { status: reply.status });
   }) as typeof fetch;
   try {
-    const result = await chat("insight", [{ role: "user", content: "hi" }], { maxTokens: 700 });
+    const result = await chat("insight", [{ role: "user", content: "hi" }], { maxTokens: 700, model });
     return { result, error: null, sent, url, models };
   } catch (error) {
     return { result: null, error: error as LlmError, sent, url, models };
@@ -169,7 +190,7 @@ test("openrouter：专用 Key 不会泄给 quote 用途的 deepseek", () => {
   withEnv(OPENROUTER_ENV, () => {
     const insight = resolveConfig("insight");
     assert.equal(insight.endpoint, "https://openrouter.ai/api/v1/chat/completions");
-    assert.equal(insight.model, "z-ai/glm-5.3:free");
+    assert.equal(insight.model, "prime-intellect/intellect-4:free");
     assert.equal(insight.webSearch, false);
     assert.equal(hasLlmConfig("insight"), true);
     assert.equal(resolveConfig("quote").apiKey, "");
@@ -183,7 +204,7 @@ test("openrouter：低强度思考与预留 token，并返回实际作答的模�
     choices: [{ message: { content: "ok" } }],
   });
   assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
-  assert.equal(sent.model, "z-ai/glm-5.3:free");
+  assert.equal(sent.model, "prime-intellect/intellect-4:free");
   assert.deepEqual(sent.reasoning, { effort: "low", exclude: true });
   assert.equal(sent.max_tokens, 3700);
   assert.equal(result?.model, "google/gemma-4-31b-it:free");
@@ -214,7 +235,7 @@ test("openrouter：限流时日志记录真实原因，且不含密钥和提示�
     console.warn = originalWarn;
   }
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /"model":"z-ai\/glm-5.3:free","status":429/);
+  assert.match(lines[0], /"model":"prime-intellect\/intellect-4:free","status":429/);
   assert.match(lines[0], /free-models-per-day/);
   assert.match(lines[0], /Decart/);
   assert.doesNotMatch(lines[0], /or-test|"hi"/);
@@ -231,7 +252,7 @@ test("openrouter：主模型拥挤、下线或返回空内容时切换到备用�
     [200, { choices: [{ message: { content: "" } }] }],
   ] as const) {
     const { result, models } = await runChat(status, body, ok);
-    assert.deepEqual(models, ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free"]);
+    assert.deepEqual(models, ["prime-intellect/intellect-4:free", "google/gemma-4-31b-it:free"]);
     assert.equal(result?.content, "ok");
     assert.equal(result?.model, "google/gemma-4-31b-it:free");
   }
@@ -262,4 +283,52 @@ test("openrouter：主模型限流、备用模型不可用时仍提示稍后再�
 test("上游 401 不会原样透传成「未登录」", async () => {
   const { error } = await runChat(401, { error: { code: 401, message: "bad key" } });
   assert.equal(error?.status, 502);
+});
+
+test("openrouter：用户指定模型时只用该模型，失败给出换模型的提示", async () => {
+  const picked = "google/gemma-4-31b-it:free";
+  const { error, models } = await runChat(429, { error: { code: 429, message: "busy" } }, undefined, picked);
+  assert.deepEqual(models, [picked]);
+  assert.equal(error?.status, 429);
+  assert.equal(error?.message, LLM_MODEL_UNAVAILABLE_MESSAGE);
+  assert.equal(resolveModelStatus(picked, { name: null, online: true }), "busy");
+
+  // 账户额度用完时换模型没用，不能建议用户换
+  const account = await runChat(402, { error: { code: 402, message: "credits" } }, undefined, picked);
+  assert.equal(account.error?.message, LLM_QUOTA_MESSAGE);
+  assert.equal(resolveModelStatus(picked, { name: null, online: true }), "online");
+});
+
+test("可选模型：仅 openrouter 提供，主模型在前", () => {
+  withEnv(OPENROUTER_ENV, () => {
+    assert.deepEqual(insightModelChoices(), ["prime-intellect/intellect-4:free", "google/gemma-4-31b-it:free"]);
+  });
+  withEnv(CLEAN_ENV, () => assert.deepEqual(insightModelChoices(), []));
+});
+
+test("模型状态：真实调用结果优先于公开状态，过期后失效", () => {
+  clearModelOutcomes();
+  const online = { name: null, online: true };
+  assert.equal(resolveModelStatus("m", null), "unknown");
+  assert.equal(resolveModelStatus("m", online), "online");
+  assert.equal(resolveModelStatus("m", { name: null, online: false }), "unavailable");
+  recordModelOutcome("m", "ok", 0);
+  assert.equal(resolveModelStatus("m", online, 1_000), "available");
+  recordModelOutcome("m", "busy", 0);
+  assert.equal(resolveModelStatus("m", online, 1_000), "busy");
+  assert.deepEqual(preferHealthyModels(["m", "n"], 1_000), ["n", "m"]);
+  assert.equal(resolveModelStatus("m", online, 11 * 60_000), "online");
+  assert.deepEqual(preferHealthyModels(["m", "n"], 11 * 60_000), ["m", "n"]);
+  clearModelOutcomes();
+});
+
+test("模型公开状态：解析名称，在线率优先于 status", () => {
+  const parse = (endpoints: unknown[]) =>
+    parsePublicState({ data: { name: "Prime Intellect: INTELLECT-4 (free)", endpoints } });
+  assert.deepEqual(parse([{ status: 0, uptime_last_30m: 100 }]), { name: "INTELLECT-4", online: true });
+  assert.equal(parse([{ status: -2, uptime_last_30m: 100 }]).online, true);
+  assert.equal(parse([{ status: -5, uptime_last_30m: 0 }]).online, false);
+  assert.equal(parse([{ status: 0, uptime_last_30m: null }]).online, true);
+  assert.equal(parse([]).online, false);
+  assert.deepEqual(parsePublicState(null), { name: null, online: false });
 });
