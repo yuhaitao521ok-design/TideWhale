@@ -49,7 +49,7 @@
 ### 数据源与 AI
 
 - **多数据源自动降级**：Yahoo → Nasdaq →（可选）大模型兜底报价，页面明确标注来源
-- **AI 解读（可选）**：配置 `LLM_API_KEY`（或 `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY`）后才会显示入口与面板；默认 Perplexity `sonar` 联网检索生成中文解读、要点、风险与引用链接。provider 可配：`LLM_PROVIDER`（AI 解读，默认 perplexity）、`QUOTE_LLM_PROVIDER`（报价兜底，默认 deepseek），也支持任意 OpenAI 兼容服务（如小米 MiMo，配 `LLM_BASE_URL`）
+- **AI 解读（可选）**：配置 `LLM_API_KEY`（或 `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY` / `OPENROUTER_API_KEY`）后才会显示入口与面板；默认 Perplexity `sonar` 联网检索生成中文解读、要点、风险与引用链接。provider 可配：`LLM_PROVIDER`（AI 解读，默认 perplexity）、`QUOTE_LLM_PROVIDER`（报价兜底，默认 deepseek），线上 AI 解读使用 OpenRouter 免费模型（不联网、无引用，每天次数有限），也支持任意 OpenAI 兼容服务（如小米 MiMo，配 `LLM_BASE_URL`）
 
 ### 新闻聚合
 
@@ -82,11 +82,13 @@ npm run build && npm start
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `LLM_API_KEY` | 否 | 通用大模型 Key，对所有 provider 生效；不填时才回退到各 provider 的专用 Key |
-| `LLM_PROVIDER` | 否 | AI 解读 provider：`perplexity`（默认）/ `deepseek` / `custom` |
-| `LLM_MODEL` | 否 | AI 解读模型，默认 `sonar`（deepseek 默认 `deepseek-flash`） |
+| `LLM_PROVIDER` | 否 | AI 解读 provider：`perplexity`（默认）/ `deepseek` / `openrouter`（线上在用）/ `custom` |
+| `LLM_MODEL` | 否 | AI 解读模型，默认 `sonar`（deepseek 默认 `deepseek-flash`，openrouter 默认 `z-ai/glm-5.3:free`） |
+| `LLM_FALLBACK_MODELS` | 否 | 仅 `openrouter`：备用模型，逗号分隔，主模型不可用时依次尝试 |
 | `LLM_BASE_URL` | 否 | OpenAI 兼容的 chat completions 地址；`custom` 必填，也可覆盖内置端点 |
 | `PERPLEXITY_API_KEY` | 否 | Perplexity 专用 Key（`LLM_API_KEY` 未设置时使用） |
 | `DEEPSEEK_API_KEY` | 否 | DeepSeek 专用 Key |
+| `OPENROUTER_API_KEY` | 否 | OpenRouter 专用 Key |
 | `CUSTOM_LLM_API_KEY` | 否 | 自定义 OpenAI 兼容服务的 Key |
 | `QUOTE_LLM_PROVIDER` | 否 | 报价兜底 provider，默认 `deepseek` |
 | `QUOTE_LLM_MODEL` | 否 | 报价兜底模型，默认 `deepseek-flash` |
@@ -297,7 +299,7 @@ open-next.config.ts                 OpenNext 适配器配置
 | `GET /api/news?q=Nvidia` | 新闻聚合：美国大公司与国际市场快讯 + SEC 8-K 快讯；`q` 走跨源搜索（Google News 7 天 + SEC 全文检索），`lang=zh-Hans/zh-Hant` 翻译标题与摘要，`refresh=1` 强制刷新；缓存 90s / 宽限 15 分钟 |
 | `GET /api/search?q=英伟达` | 代码 / 公司名搜索（Yahoo 不可用时回退到内置热门列表） |
 | `GET /api/fundamentals?symbol=AAPL` | 基本面指标（Yahoo `quoteSummary`，失败时退到 Nasdaq summary + dividends；缓存 10 分钟） |
-| `GET /api/insight?symbol=AAPL&range=1M` | AI 解读（默认 Perplexity，provider 可切换；未配置 Key 返回 501） |
+| `GET /api/insight?symbol=AAPL&range=1M` | AI 解读（默认 Perplexity，provider 可切换；未配置 Key 返回 501）；启用登录时需登录，每用户 10 分钟 6 次 |
 | `GET /api/config` | 前端探测 AI 功能是否可用 |
 | `GET /api/batch-chart?symbols=AAPL,MSFT&range=1Y` | 批量日线（研究页按 8 只一批，最多 16 个；带 `adjClose`，按区间 + 代码缓存） |
 | `GET /api/earnings/calendar?date=2026-02-20` | 财报日历（不传 `date` 用默认窗口），Nasdaq 公开接口 |

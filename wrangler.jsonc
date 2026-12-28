@@ -21,8 +21,10 @@
     "AUTH_ENABLED": "1",
     "SUPABASE_URL": "https://wosopgzeikqyfgvhdyzw.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_n5Rq7DuyQSk3_4sjLA_Rbg_Y-NKOhR3",
-    "LLM_PROVIDER": "perplexity",
-    "LLM_MODEL": "sonar",
+    // OpenRouter 免费模型；密钥 OPENROUTER_API_KEY 用 `wrangler secret put` 配置，未配置时 AI 入口不显示
+    "LLM_PROVIDER": "openrouter",
+    "LLM_MODEL": "z-ai/glm-5.3:free",
+    "LLM_FALLBACK_MODELS": "google/gemma-4-31b-it:free",
     "QUOTE_LLM_PROVIDER": "deepseek",
     "QUOTE_LLM_MODEL": "deepseek-flash"
   },

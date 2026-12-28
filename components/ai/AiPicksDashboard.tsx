@@ -22,6 +22,7 @@ const ERROR_TEXT: Record<string, string> = {
   vip_required: "AI 选股是 VIP 1 专属功能",
   llm_unavailable: "未配置 AI 服务密钥，AI 选股暂不可用",
   rate_limited: "请求过于频繁，请稍后再试",
+  llm_quota: "AI 额度暂时用完或请求过多，请稍后再试",
   invalid_model_output: "模型返回格式异常，请重新生成",
   insufficient_market_data: "行情数据不足，暂时无法生成榜单",
   ai_picks_failed: "AI 选股生成失败，请稍后重试",

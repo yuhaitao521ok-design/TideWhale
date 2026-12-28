@@ -47,11 +47,13 @@
 | 变量 | 类型 | 说明 |
 | --- | --- | --- |
 | `LLM_API_KEY` | Secret | 可选，通用大模型 Key（对所有 provider 生效） |
-| `LLM_PROVIDER` | Text | 可选，AI 解读 provider：`perplexity`（默认）/ `deepseek` / `custom` |
+| `LLM_PROVIDER` | Text | 可选，AI 解读 provider：`perplexity`（默认）/ `deepseek` / `openrouter`（线上在用）/ `custom` |
 | `LLM_MODEL` | Text | 可选，AI 解读模型，默认 `sonar` |
+| `LLM_FALLBACK_MODELS` | Text | 可选，仅 `openrouter`：备用模型，逗号分隔 |
 | `LLM_BASE_URL` | Text | 可选，OpenAI 兼容地址；`custom` 必填 |
 | `PERPLEXITY_API_KEY` | Secret | 可选，Perplexity 专用 Key |
 | `DEEPSEEK_API_KEY` | Secret | 可选，DeepSeek 专用 Key |
+| `OPENROUTER_API_KEY` | Secret | 可选，OpenRouter 专用 Key；不要改用 `LLM_API_KEY`，否则报价兜底会把它发给 DeepSeek |
 | `CUSTOM_LLM_API_KEY` | Secret | 可选，自定义 OpenAI 兼容服务 Key |
 | `QUOTE_LLM_PROVIDER` | Text | 可选，报价兜底 provider，默认 `deepseek` |
 | `QUOTE_LLM_MODEL` | Text | 可选，报价兜底模型，默认 `deepseek-flash` |

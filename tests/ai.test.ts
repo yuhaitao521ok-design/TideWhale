@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { extractJson } from "@/lib/ai";
-import { hasLlmConfig, resolveConfig } from "@/lib/llm";
+import { chat, hasLlmConfig, LLM_QUOTA_MESSAGE, resolveConfig, type LlmError } from "@/lib/llm";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void) {
   const backup: Record<string, string | undefined> = {};
@@ -42,6 +42,8 @@ const CLEAN_ENV: Record<string, string | undefined> = {
   DEEPSEEK_API_KEY: undefined,
   PERPLEXITY_API_KEY: undefined,
   CUSTOM_LLM_API_KEY: undefined,
+  OPENROUTER_API_KEY: undefined,
+  LLM_FALLBACK_MODELS: undefined,
 };
 
 test("默认配置：insight 用 perplexity，quote 用 deepseek", () => {
@@ -122,4 +124,82 @@ test("custom provider 必须给出 LLM_BASE_URL 才算可用", () => {
       assert.equal(hasLlmConfig("quote"), true);
     },
   );
+});
+
+const OPENROUTER_ENV: Record<string, string | undefined> = {
+  ...CLEAN_ENV,
+  LLM_FALLBACK_MODELS: "google/gemma-4-31b-it:free",
+  LLM_PROVIDER: "openrouter",
+  OPENROUTER_API_KEY: "or-test",
+};
+
+/** 用假的 fetch 跑一次 chat()，返回结果（或抛出的错误）与实际发出的请求 */
+async function runChat(status: number, body: unknown) {
+  const originalFetch = globalThis.fetch;
+  const backup = Object.fromEntries(Object.keys(OPENROUTER_ENV).map((key) => [key, process.env[key]]));
+  const apply = (vars: Record<string, string | undefined>) => {
+    for (const [key, value] of Object.entries(vars)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  let sent: Record<string, unknown> = {};
+  let url = "";
+  apply(OPENROUTER_ENV);
+  globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+    url = String(input);
+    sent = JSON.parse(String(init?.body));
+    return Response.json(body, { status });
+  }) as typeof fetch;
+  try {
+    const result = await chat("insight", [{ role: "user", content: "hi" }], { maxTokens: 700 });
+    return { result, error: null, sent, url };
+  } catch (error) {
+    return { result: null, error: error as LlmError, sent, url };
+  } finally {
+    globalThis.fetch = originalFetch;
+    apply(backup);
+  }
+}
+
+test("openrouter：专用 Key 不会泄给 quote 用途的 deepseek", () => {
+  withEnv(OPENROUTER_ENV, () => {
+    const insight = resolveConfig("insight");
+    assert.equal(insight.endpoint, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(insight.model, "z-ai/glm-5.3:free");
+    assert.equal(insight.webSearch, false);
+    assert.equal(hasLlmConfig("insight"), true);
+    assert.equal(resolveConfig("quote").apiKey, "");
+    assert.equal(hasLlmConfig("quote"), false);
+  });
+});
+
+test("openrouter：带备用模型、低强度思考与预留 token，并返回实际作答的模型", async () => {
+  const { result, sent, url } = await runChat(200, {
+    model: "google/gemma-4-31b-it:free",
+    choices: [{ message: { content: "ok" } }],
+  });
+  assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.deepEqual(sent.models, ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free"]);
+  assert.deepEqual(sent.reasoning, { effort: "low", exclude: true });
+  assert.equal(sent.max_tokens, 3700);
+  assert.equal(result?.model, "google/gemma-4-31b-it:free");
+});
+
+test("openrouter：额度用完（含 HTTP 200 里的错误）统一为 429 rate_limited", async () => {
+  for (const [status, body] of [
+    [429, { error: { code: 429, message: "limit" } }],
+    [402, { error: { code: 402, message: "credits" } }],
+    [200, { choices: [{ message: { content: "半截" }, error: { code: 429, message: "limit" } }] }],
+  ] as const) {
+    const { error } = await runChat(status, body);
+    assert.equal(error?.status, 429);
+    assert.equal(error?.code, "rate_limited");
+    assert.equal(error?.message, LLM_QUOTA_MESSAGE);
+  }
+});
+
+test("上游 401 不会原样透传成「未登录」", async () => {
+  const { error } = await runChat(401, { error: { code: 401, message: "bad key" } });
+  assert.equal(error?.status, 502);
 });
