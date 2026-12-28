@@ -89,9 +89,15 @@ test("走势：Yahoo 冷却中且 Nasdaq 520 时，仍会改用 Yahoo", async ()
 
 test("合并请求：发起方已被取消时由后来者重新加载，正常时只加载一次", async () => {
   const store = new Map<string, InflightEntry>();
-  store.set("k", { promise: never(), lastBeat: Date.now() - 3_500 });
+  store.set("k", { promise: never(), lastBeat: Date.now() - 3_500, settled: false });
   assert.equal(await shareInflight(store, "k", async () => "fresh"), "fresh");
   assert.equal(store.size, 0);
+
+  // Workers 也可能让等待者直接报错，而不是一直等
+  const ended = Promise.reject(new Error("created by a request that has since ended"));
+  ended.catch(() => {});
+  store.set("k", { promise: ended, lastBeat: Date.now(), settled: false });
+  assert.equal(await shareInflight(store, "k", async () => "fresh"), "fresh");
 
   let runs = 0;
   const run = async () => {
