@@ -746,15 +746,17 @@ npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
 
 ### 协作流程（每次改动必须遵守）
 
-**每一次修改都必须有 issue 与 pull request 记录**，不允许只推送代码没有留痕：
+> 权威版本是 [.github/copilot-instructions.md](.github/copilot-instructions.md) 的「Workflow (mandatory)」一节，这里是摘要；两边不一致时以它为准。
 
-1. **先建 issue**：描述问题 / 需求与验收标准（bug 用 `bug(...)`、功能用 `feat(...)`、文档用 `docs(...)` 前缀）
-2. **从 `main` 开分支**：命名 `cline/<简短描述>`（如 `cline/llm-provider`）
-3. **本地先过闸门**：`npm run typecheck` + `npm test` + `npm run check:i18n`；涉及界面或构建产物时再加 `npm run build`（Cloudflare / OpenNext 相关用 `npm run build:cf`）
-4. **提交 PR**：正文写清变更点与验证证据（上面几条命令的结果），并用 `Closes #N` 关联 issue
-5. **自己合并**：PR 开出且本地闸门通过后，直接 `gh pr merge <n> --merge --delete-branch`（仓库用 merge commit），不要把手上的任务挂在 open PR 上
-6. **合并后删除分支**（仓库已开启自动删除），Cloudflare / Vercel 会自动构建并部署 `main`
-7. **收尾核对**：`git pull` 后确认 `HEAD == origin/main` 且工作区干净
+**不直接推送 `main`，每次修改都走分支 + PR**：
+
+1. **issue 按需建**：小的文档 / 代码改动不用先建；需要讨论、跨多个 PR，或值得跟踪的 bug 才建，并在 PR 正文用 `Closes #N` 关联
+2. **从最新的 `main` 开分支**：`feat/<简短描述>`、`fix/…`、`chore/…` 或 `docs/…`（旧的 `cline/…` 也可以）
+3. **本地先过闸门**：`npm run typecheck` + `npm test` + `npm run check:i18n`；涉及路由、metadata 或界面时再加 `npm run build`（Cloudflare / OpenNext 相关用 `npm run build:cf`）
+4. **提交 PR**：正文写清变更点与验证证据（上面几条命令的结果）
+5. **等 CI 变绿后自己合并**：`gh pr merge <n> --squash --delete-branch`（仓库用 squash 合并），不要把手上的任务挂在 open PR 上；PR 上 `Workers Builds` 的失败不阻塞合并
+6. **合并后** Cloudflare / Vercel 会自动构建并部署 `main`
+7. **收尾核对**：`git fetch --prune origin && git checkout main && git pull --ff-only`，确认 `HEAD == origin/main` 且工作区干净，再按 [git-hygiene.md](docs/operations/git-hygiene.md) 清理
 
 **以下情况才把 merge 交回人工判断：**
 
@@ -784,37 +786,37 @@ npm run build       # 或 npm run build:cf（要部署 Cloudflare 时）
 
    同名功能 / 页面优先在 `origin/main` 的文件和最近的 PR 里找，别急着新建文件。
 
-3. **本地跑通 ≠ 交付完成**：完成的定义是 issue → 分支 → PR → 合并 → 线上验证。只在本地 commit（甚至没 push）等于没做。`gh pr create` 之后要用 `gh pr list --head <branch>` 确认 PR 真的建出来了（命令失败可能被终端吞掉，这次就漏过一次）。
+3. **本地跑通 ≠ 交付完成**：完成的定义是分支 → PR → CI 通过 → 合并 → 线上验证。只在本地 commit（甚至没 push）等于没做。`gh pr create` 之后要用 `gh pr list --head <branch>` 确认 PR 真的建出来了（命令失败可能被终端吞掉，这次就漏过一次）。
 
 4. **合并前先切回 main**，避免 `--delete-branch` 删掉当前分支：
 
    ```bash
    git checkout main
-   gh pr merge <n> --merge --delete-branch
+   gh pr merge <n> --squash --delete-branch
    git pull --ff-only
    git rev-parse HEAD; git rev-parse origin/main   # 两者必须一致
    ```
 
    > 两个常见副作用：`gh pr merge` 内部会 fetch，紧接着执行 `git pull` 可能报 `cannot lock ref 'refs/remotes/origin/main'`（**合并其实已经成功**，重跑 `git fetch origin --prune` + `git merge --ff-only origin/main` 即可）；`--delete-branch` 只保证删除远程分支，本地同名分支可能残留，用 `git branch -D <branch>` 收尾。
 
-5. **删分支前确认已被吸收**：`git branch --merged main`；未推送的实验分支要确认内容已被后续实现覆盖再删。
+5. **删分支前确认已被吸收**：squash 合并的分支不会出现在 `git branch --merged main` 里，用 `gh pr list --state merged --head <branch>` 确认 PR 已合并，再 `git branch -D <branch>`；未推送的实验分支要确认内容已被后续实现覆盖再删。
 
 6. **清理与验证必须串行**：同一个工具调用里的多条命令可能并行执行，验证会读到清理前的快照（这次出现「分支已删但 `git branch` 还显示」的假象）。把清理和最终校验放进同一条命令按顺序跑。
 
 ### Git Graph 里多出来的分支名（远端分支已删，本地引用没清）
 
-**症状**：PR 合并后 GitHub 已经自动删掉 head branch，但 VS Code Git Graph / GitLens 里那个分支名（例如 `cline/f49r36sr`）还挂在一个提交旁边，看起来像「本地还有分支 / 还有没提交的东西」；而 `git status` 其实是 `nothing to commit, working tree clean`。
+**症状**：PR 合并后远端的 head branch 已经删掉（`--delete-branch`），但 VS Code Git Graph / GitLens 里那个分支名（例如 `cline/f49r36sr`）还挂在一个提交旁边，看起来像「本地还有分支 / 还有没提交的东西」；而 `git status` 其实是 `nothing to commit, working tree clean`。
 
 **原因**：`refs/remotes/origin/*` 只是上一次 `git fetch` 留下的本地快照，GitHub 删远端分支不会通知你的仓库。Git Graph 画标签读的是 `git for-each-ref refs/remotes refs/heads`，所以过期的远端跟踪引用（stale remote-tracking ref）会继续标在它指向的那个提交上；图里省掉 `origin/` 前缀，看着就像本地分支。
 
-**代码没有丢**：那个提交是合并提交（merge commit）的第二个父提交，已经进入 `main` 历史，`git log` 照样能看到；需要清掉的只是这条引用。
+**代码没有丢**：squash 合并会把分支内容压成 `main` 上的一个新提交，原提交本身不在 `main` 历史里，但改动都在；用 merge commit 合并的分支，原提交也在 `main` 历史里。需要清掉的只是这条引用。
 
 先确认没有真实的本地分支和未提交改动：
 
 ```powershell
 git status -sb                                                  # ## main...origin/main = 干净
 git for-each-ref --format='%(refname) %(objectname:short)' refs/remotes refs/heads
-git branch -a --contains <commit>                               # 只列出 main / origin/main 即可
+gh pr list --state merged --head <branch>                       # 能查到对应 PR = 已合并
 ```
 
 清理引用：
@@ -826,7 +828,7 @@ git fetch --all --prune
 输出里会出现一行 `- [deleted] (none) -> origin/cline/xxx`，刷新 Git Graph 后那个标签就消失了。
 
 - **根治**：`git config --global fetch.prune true`，之后每次 fetch（含 VS Code 自动 fetch）都会顺手清理已删除的远端分支引用。
-- **别做**：不要为了它 `git branch -D`（本来就没有本地分支），更不要 reset / rebase 去「去掉」那个提交 —— 它已经在 `main` 历史里。
+- **别做**：不要为了它 `git branch -D`（本来就没有本地分支），更不要 reset / rebase `main` 去「去掉」那个提交。
 - **顺带**：Git Graph 顶部的 `Working Changes` 只是分组标题，不代表有改动；判断有没有未提交内容只看 `git status`。
 
 ### Cline 检查点不是分支（GitLens 里那一堆线）
