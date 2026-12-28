@@ -251,7 +251,7 @@ export default function SymbolLibrary({
   const tabClass = (active: boolean) =>
     `inline-flex max-w-[136px] items-center gap-1 rounded-md border px-1.5 py-0.5 text-[12.5px] transition-colors ${
       active
-        ? "border-accent/50 bg-accent-soft font-medium text-accent"
+        ? "border-transparent bg-accent-soft font-medium text-accent"
         : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
     }`;
 
@@ -524,7 +524,7 @@ export default function SymbolLibrary({
               <div
                 key={symbol}
                 className={`rounded-md border transition-colors ${
-                  active ? "border-accent/50 bg-accent-soft/40" : "border-transparent"
+                  active ? "border-transparent bg-accent-soft" : "border-transparent"
                 }`}
               >
                 <div className="flex items-center gap-1 px-1.5 py-0.5">

@@ -190,8 +190,8 @@ export default function NewsDashboard() {
                 aria-pressed={active}
                 className={`shrink-0 rounded-full border px-2.5 py-1 text-[13px] transition-colors ${
                   active
-                    ? "border-accent/40 bg-accent-soft font-medium text-accent"
-                    : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
+                    ? "border-transparent bg-accent-soft font-medium text-accent"
+                    : "border-transparent text-muted-foreground hover:bg-hover hover:text-foreground"
                 }`}
               >
                 {t(item.label)}
@@ -253,7 +253,7 @@ export default function NewsDashboard() {
               {[0, 1, 2, 3, 4].map((index) => (
                 <div
                   key={index}
-                  className="h-[92px] animate-pulse tech-card/60"
+                  className="h-[92px] animate-pulse rounded-xl bg-muted/60"
                 />
               ))}
             </div>
@@ -296,7 +296,7 @@ export default function NewsDashboard() {
             [0, 1, 2].map((index) => (
               <div
                 key={index}
-                className="h-28 animate-pulse tech-card/60"
+                className="h-28 animate-pulse rounded-xl bg-muted/60"
               />
             ))
           )}
@@ -321,11 +321,7 @@ function LeadCard({
 
   return (
     <article
-      className={`relative overflow-hidden rounded-xl border p-4 ${
-        breaking
-          ? "border-negative/25 bg-gradient-to-br from-negative-soft via-card to-card"
-          : "border-accent/25 bg-gradient-to-br from-accent-soft via-card to-card"
-      }`}
+      className="tech-card p-5"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
@@ -347,7 +343,7 @@ function LeadCard({
         </span>
       </div>
 
-      <h2 className="mt-2 text-[19px] font-medium leading-[1.4] tracking-[-0.01em]">
+      <h2 className="mt-2.5 text-[22px] font-bold leading-[1.35] tracking-[-0.01em]">
         <a
           href={item.url}
           target="_blank"
@@ -360,7 +356,7 @@ function LeadCard({
       </h2>
 
       {item.summary && (
-        <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-5 text-muted-foreground">
+        <p className="mt-2 line-clamp-2 max-w-[104ch] text-[14.5px] leading-6 text-muted-foreground">
           {item.summary}
         </p>
       )}
@@ -371,7 +367,7 @@ function LeadCard({
             key={ticker}
             type="button"
             onClick={() => onPickTicker(ticker)}
-            className="rounded-md border border-border bg-card/80 px-1.5 py-[1px] font-mono text-[12px] transition-colors hover:border-accent/40 hover:text-accent"
+            className="rounded-md border border-border bg-card/80 px-1.5 py-[1px] num text-[12px] transition-colors hover:border-accent/40 hover:text-accent"
             title={t("查看该标的行情")}
           >
             {ticker}

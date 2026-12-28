@@ -59,51 +59,31 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="tech-page min-h-screen bg-background lg:grid lg:grid-cols-[1.02fr_minmax(0,0.98fr)]">
       {/* ---------------------------- 左：品牌海报 ---------------------------- */}
-      <aside className="relative hidden overflow-hidden bg-[#070a14] text-white lg:flex lg:flex-col lg:justify-between lg:px-10 lg:py-9 xl:px-14">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_8%_-10%,#312e81_0%,#111634_42%,#070a14_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 top-1/4 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle_at_center,rgba(129,140,248,0.32),transparent_68%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-28 -left-16 h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle_at_center,rgba(52,223,170,0.22),transparent_66%)]"
-        />
-        {/* 细网格：像行情软件的坐标纸，压到几乎看不见，只提供质感 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:52px_52px] [mask-image:radial-gradient(120%_90%_at_20%_0%,black,transparent_78%)]"
-        />
-
+      <aside className="relative hidden overflow-hidden bg-[#10303f] text-white lg:flex lg:flex-col lg:justify-between lg:px-10 lg:py-9 xl:px-14">
         <div className="relative">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
-              <BrandMark size={24} eye="#0b1020" />
+            <span className="flex h-9 w-9 items-center justify-center">
+              <BrandMark size={34} eye="#10303f" />
             </span>
             <div className="leading-tight">
               <p className="text-[15px] font-medium tracking-tight">TideWhale</p>
-              <p className="text-[11.5px] text-indigo-200/70">{t("潮鲸 · 美股研究台")}</p>
+              <p className="text-[12px] text-[#a9c3cf]">{t("潮鲸 · 美股研究台")}</p>
             </div>
           </div>
 
-          <h1 className="mt-12 max-w-[15ch] text-[30px] font-semibold leading-[1.25] tracking-tight xl:text-[34px]">
+          <h1 className="mt-12 text-[36px] font-bold leading-[1.25] tracking-tight xl:text-[42px]">
             {t("把美股的潮起潮落，")}
             <br />
-            <span className="bg-[linear-gradient(92deg,#c7d2fe_0%,#a5b4fc_38%,#5eead4_100%)] bg-clip-text text-transparent">
-              {t("读成可执行的信号")}
-            </span>
+            {t("读成可执行的信号")}
           </h1>
-          <p className="mt-3.5 max-w-[34ch] text-[13.5px] leading-6 text-indigo-100/65">
+          <p className="mt-3.5 max-w-[34ch] text-[13.5px] leading-6 text-[#c3d5dd]">
             {t("行情、研究、回测三件事放在一个入口里：登录之后，自选股与策略参数跟着账号走。")}
           </p>
 
           <ul className="mt-9 space-y-4">
             {FEATURES.map((item) => (
               <li key={item.key} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.05] text-indigo-200">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center text-[#a9cfe0]">
                   <svg
                     width="16"
                     height="16"
@@ -122,7 +102,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
                   <span className="block text-[13.5px] font-medium text-white/90">
                     {t(item.title)}
                   </span>
-                  <span className="mt-0.5 block text-[12.5px] leading-5 text-indigo-100/60">
+                  <span className="mt-0.5 block text-[12.5px] leading-5 text-[#a9c3cf]">
                     {t(item.desc)}
                   </span>
                 </span>
@@ -132,7 +112,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="relative mt-10">
-          <p className="text-[11.5px] leading-5 text-indigo-200/45">
+          <p className="text-[11.5px] leading-5 text-[#94b1bf]">
             {t("所有指标都在浏览器本地计算，行情来自公开数据源，可能存在延迟。")}
           </p>
           {/* 潮汐曲线：两层波峰错开，缓慢横移（reduced-motion 下静止） */}
@@ -147,13 +127,13 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
                   fill="none"
                 >
                   <path
-                    d="M0 44c60 0 90-18 150-18s90 18 150 18 90-18 150-18 90 18 150 18 90-18 150-18 90 18 150 18 60-8 100-12"
-                    stroke="rgba(165,180,252,0.55)"
+                    d="M0 44C75 44 75 26 150 26S225 44 300 44S375 26 450 26S525 44 600 44S675 26 750 26S825 44 900 44S975 26 1050 26S1125 44 1200 44"
+                    stroke="rgba(140,196,227,0.7)"
                     strokeWidth="1.4"
                   />
                   <path
-                    d="M0 56c70 0 100-10 170-10s100 10 170 10 100-10 170-10 100 10 170 10 100-10 170-10 90 6 140 6"
-                    stroke="rgba(94,234,212,0.32)"
+                    d="M0 56C100 56 100 46 200 46S300 56 400 56S500 46 600 46S700 56 800 56S900 46 1000 46S1100 56 1200 56"
+                    stroke="rgba(140,196,227,0.35)"
                     strokeWidth="1.2"
                   />
                 </svg>
@@ -171,7 +151,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
             aria-label="TideWhale"
             className="flex items-center gap-2 lg:pointer-events-none lg:invisible"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-foreground">
+            <span className="flex h-8 w-8 items-center justify-center text-foreground">
               <BrandMark />
             </span>
             <span className="text-[15px] font-medium tracking-tight">TideWhale</span>

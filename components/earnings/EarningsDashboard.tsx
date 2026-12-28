@@ -216,7 +216,7 @@ export default function EarningsDashboard() {
                             row.session === "pre"
                               ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
                               : row.session === "post"
-                                ? "bg-violet-500/10 text-violet-600 dark:text-violet-400"
+                                ? "bg-accent-soft text-accent"
                                 : "bg-muted text-muted-foreground"
                           }`}
                         >
@@ -278,7 +278,7 @@ export default function EarningsDashboard() {
             <>
               <div className="grid gap-4 lg:grid-cols-2">
                 <article className="overflow-hidden tech-card">
-                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[15px] font-bold">
                     {t("EPS 实际 vs 预期")}
                   </h2>
                   {detail.surprise.length === 0 ? (
@@ -320,7 +320,7 @@ export default function EarningsDashboard() {
                 </article>
 
                 <article className="overflow-hidden tech-card">
-                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[15px] font-bold">
                     {t("未来季度 EPS 预期")}
                   </h2>
                   {detail.forecast.length === 0 ? (
@@ -360,7 +360,7 @@ export default function EarningsDashboard() {
 
               <article className="overflow-hidden tech-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium">{t("三大报表")}</h2>
+                  <h2 className="text-[15px] font-bold">{t("三大报表")}</h2>
                   <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
                     {([
                       { key: "income", label: t("利润表") },

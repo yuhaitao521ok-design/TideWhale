@@ -92,11 +92,11 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
 
   return (
     <section
-      className="overflow-hidden tech-card"
+      className="tech-card tech-quiet"
       aria-label={t("恐惧贪婪指数")}
     >
-      <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
-        <h2 className="text-[13px] font-medium">{t("恐惧贪婪指数")}</h2>
+      <div className="flex items-center justify-between gap-2 tech-card-head px-2 pb-1.5 pt-1">
+        <h2 className="text-[15px]">{t("恐惧贪婪指数")}</h2>
         <a
           href="https://www.cnn.com/markets/fear-and-greed"
           target="_blank"
@@ -108,7 +108,7 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
       </div>
 
       {error && !data ? (
-        <div className="space-y-2 px-3 py-3">
+        <div className="space-y-2 px-2 py-2">
           <p className="truncate text-[12px] text-negative-text" title={error}>
             {t("加载失败，请重试")}
           </p>
@@ -121,7 +121,7 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
           </button>
         </div>
       ) : !data ? (
-        <div className="space-y-2 px-3 py-3">
+        <div className="space-y-2 px-2 py-2">
           <div className="skeleton h-8 w-24 rounded-md" />
           <div className="skeleton h-2.5 rounded-full" />
           <div className="skeleton h-9 rounded-md" />
@@ -130,7 +130,7 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5 px-3 py-3">
+        <div className="space-y-2.5 px-2 py-2">
           <div className="flex items-end justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
@@ -189,7 +189,7 @@ export default function FearGreedCard({ autoRefresh = true }: FearGreedCardProps
             ].map((item) => {
               const delta = item.value === null ? null : data.score - item.value;
               return (
-                <div key={item.key} className="rounded-lg bg-muted/50 px-2 py-1.5">
+                <div key={item.key} className="rounded-lg bg-muted/60 px-2.5 py-2">
                   <p className="text-[11px] text-muted-foreground">{item.label}</p>
                   <div className="flex items-baseline justify-between gap-1">
                     <span className="num text-[13px] text-foreground">

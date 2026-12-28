@@ -31,7 +31,7 @@ function HorizonPanel({ view, label }: { view: HorizonView; label: string }) {
   const barLeft = view.score >= 0 ? 50 : 50 - barWidth;
 
   return (
-    <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
+    <div className="rounded-lg bg-muted/50 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] text-muted-foreground">{t(label)}</span>
         <span
@@ -71,9 +71,9 @@ export default function TechnicalSummaryCard({
 
   return (
     <article className="overflow-hidden tech-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-[14px] font-medium">{t("技术面")}</h3>
+          <h3 className="text-[15px] font-bold">{t("技术面")}</h3>
           <span className="text-[11.5px] text-muted-foreground">
             {t(RANGE_CONFIG[range].label)} · {INTERVAL_CONFIG[interval].short}
           </span>
@@ -92,11 +92,11 @@ export default function TechnicalSummaryCard({
       </div>
 
       {!summary.enough ? (
-        <p className="px-4 py-3 text-[12.5px] leading-5 text-muted-foreground">
+        <p className="px-5 pb-5 pt-2 text-[13px] leading-5 text-muted-foreground">
           {t("当前周期数据点不足（需要 ≥ 60 根），切换到更长周期即可查看技术面摘要")}
         </p>
       ) : (
-        <div className="px-4 py-3">
+        <div className="px-5 pb-5 pt-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <HorizonPanel view={summary.shortTerm} label="短期（1–4 周）" />
             <HorizonPanel view={summary.longTerm} label="长期（3–6 月）" />

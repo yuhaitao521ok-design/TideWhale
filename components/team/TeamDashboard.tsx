@@ -322,7 +322,7 @@ export default function TeamDashboard() {
           <p className="text-[13.5px] text-negative-text">{workspacesError}</p>
           <Link
             href="/login?next=/team"
-            className="mt-2 inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-white"
+            className="mt-2 inline-flex h-8 items-center rounded-lg bg-accent px-3 text-[13px] font-medium text-accent-foreground"
           >
             {t("去登录")}
           </Link>
@@ -377,7 +377,7 @@ export default function TeamDashboard() {
             <div className="grid gap-4 lg:grid-cols-2">
               <section className="tech-card">
                 <header className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium text-foreground">
+                  <h2 className="text-[15px] font-bold text-foreground">
                     {t("成员")}{" "}
                     <span className="num text-[12.5px] text-muted-foreground">
                       {team.members.length}
@@ -447,7 +447,7 @@ export default function TeamDashboard() {
 
               <section className="tech-card">
                 <header className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium text-foreground">
+                  <h2 className="text-[15px] font-bold text-foreground">
                     {t("待接受邀请")}{" "}
                     <span className="num text-[12.5px] text-muted-foreground">
                       {team.invites.filter((invite) => invite.status === "pending").length}
@@ -572,7 +572,7 @@ export default function TeamDashboard() {
 
               <section className="tech-card lg:col-span-2">
                 <header className="tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium text-foreground">{t("审计日志")}</h2>
+                  <h2 className="text-[15px] font-bold text-foreground">{t("审计日志")}</h2>
                 </header>
                 {!team.canManage ? (
                   <p className="px-4 py-3 text-[13px] text-muted-foreground">

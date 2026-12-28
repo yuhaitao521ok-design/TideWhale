@@ -20,7 +20,7 @@ export default function DisclaimerNotice({ variant = "footer" }: { variant?: "fo
 
   return (
     <section aria-label={t("免责声明")} className={CONTAINER[variant]}>
-      <div className="flex items-start gap-2.5 rounded-lg border border-[color:var(--tech-ring)] bg-muted/40 px-3.5 py-3">
+      <div className="flex items-start gap-2.5 rounded-xl bg-muted/60 px-4 py-3.5">
         <svg
           width="15"
           height="15"

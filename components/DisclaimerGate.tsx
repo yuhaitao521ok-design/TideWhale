@@ -169,7 +169,7 @@ export default function DisclaimerGate() {
             ref={confirmRef}
             type="button"
             onClick={acknowledge}
-            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
           >
             {t("我已阅读并知晓")}
           </button>

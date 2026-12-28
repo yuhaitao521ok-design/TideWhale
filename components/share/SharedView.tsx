@@ -189,7 +189,7 @@ export default function SharedView({ snapshot }: { snapshot: ShareSnapshot }) {
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border pt-4">
           <Link
             href="/"
-            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
           >
             {t("打开 TideWhale")}
           </Link>

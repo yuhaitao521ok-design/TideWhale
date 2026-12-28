@@ -63,7 +63,7 @@ export function AdminDenied({
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Link
             href={reason === "login" ? "/login?next=/admin" : "/"}
-            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
           >
             {reason === "login" ? t("去登录") : t("回到首页")}
           </Link>
@@ -158,7 +158,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       )}
 
       <section className="mb-4">
-        <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("服务状态")}</h2>
+        <h2 className="mb-1.5 text-[15px] font-bold text-foreground">{t("服务状态")}</h2>
         <div className="grid gap-2 sm:grid-cols-3">
           <div className="tech-card px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -218,7 +218,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
 
       <section className="mb-4">
-        <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("配置")}</h2>
+        <h2 className="mb-1.5 text-[15px] font-bold text-foreground">{t("配置")}</h2>
         <div className="flex flex-wrap gap-1.5">
           {[
             { label: t("登录功能"), ok: config.authEnabled },
@@ -241,7 +241,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       </section>
 
       <section className="mb-4">
-        <h2 className="mb-1.5 text-[13.5px] font-medium text-foreground">{t("数据总览")}</h2>
+        <h2 className="mb-1.5 text-[15px] font-bold text-foreground">{t("数据总览")}</h2>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <StatCard label={t("用户")} value={String(counts.users ?? "—")} />
           <StatCard label={t("工作区")} value={String(counts.workspaces ?? "—")} />
@@ -283,7 +283,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近审计")}</h2>
+            <h2 className="text-[15px] font-bold text-foreground">{t("最近审计")}</h2>
           </header>
           {recent.audit.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
@@ -307,7 +307,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
         <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近分享")}</h2>
+            <h2 className="text-[15px] font-bold text-foreground">{t("最近分享")}</h2>
           </header>
           {recent.shares.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
@@ -344,7 +344,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
         <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近任务")}</h2>
+            <h2 className="text-[15px] font-bold text-foreground">{t("最近任务")}</h2>
           </header>
           {recent.jobs.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
@@ -375,7 +375,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
         <section className="tech-card">
           <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[13.5px] font-medium text-foreground">{t("最近注册")}</h2>
+            <h2 className="text-[15px] font-bold text-foreground">{t("最近注册")}</h2>
           </header>
           {recent.users.length === 0 ? (
             <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>

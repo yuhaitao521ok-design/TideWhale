@@ -47,145 +47,117 @@
 }
 
 /* -------------------------------------------------------------------------- */
-/*  设计 token：沿用 OpenRouter 的中性灰 + 靛紫主色，light / dark 双主题        */
+/*  设计 token：带一点海水冷调的中性灰 + 深海蓝主色，light / dark 双主题       */
 /* -------------------------------------------------------------------------- */
 
 :root {
   color-scheme: light;
 
-  --background: #ffffff;
-  --foreground: #0a0a0b;
+  --background: #f4f6f7;
+  --foreground: #14191c;
   --card: #ffffff;
   --popover: #ffffff;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
+  --muted: #ebeff1;
+  --muted-foreground: #5a666c;
 
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
+  --border: #dfe5e8;
+  --border-strong: #c3cdd2;
 
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
+  --accent: #1d5f85;
+  --accent-hover: #174d6c;
   --accent-foreground: #ffffff;
-  --accent-soft: rgba(99, 102, 241, 0.08);
+  --accent-soft: rgba(29, 95, 133, 0.1);
 
   --positive: #00bf6f;
   --positive-text: #007544;
-  --positive-soft: rgba(0, 191, 111, 0.08);
+  --positive-soft: rgba(0, 191, 111, 0.1);
   --negative: #ff2d55;
   --negative-text: #bf0024;
   --negative-soft: rgba(255, 45, 85, 0.08);
 
-  --overlay: rgba(9, 9, 11, 0.04);
-  --hover: rgba(9, 9, 11, 0.065);
+  --overlay: rgba(20, 25, 28, 0.04);
+  --hover: rgba(20, 25, 28, 0.055);
 
-  --chart-grid: rgba(9, 9, 11, 0.07);
-  --chart-label: #71717a;
-  --chart-crosshair: rgba(9, 9, 11, 0.35);
-  --chart-reference: rgba(9, 9, 11, 0.25);
-  --chart-series-1: #6366f1;
+  --chart-grid: rgba(20, 25, 28, 0.07);
+  --chart-label: #5a666c;
+  --chart-crosshair: rgba(20, 25, 28, 0.35);
+  --chart-reference: rgba(20, 25, 28, 0.25);
+  --chart-series-1: #1d6f9f;
   --chart-series-2: #d97706;
   --chart-series-3: #8b5cf6;
   --chart-series-4: #0ea5e9;
   --chart-series-5: #ec4899;
   --chart-series-6: #14b8a6;
-  --chart-band: rgba(99, 102, 241, 0.08);
-  --bt-strategy: #4f46e5;
+  --chart-band: rgba(29, 95, 133, 0.08);
+  --bt-strategy: #1d6f9f;
   --bt-benchmark: #64748b;
   --bt-price: #ea8a1f;
   --bt-price-soft: rgba(234, 138, 31, 0.16);
-  --chart-extended: rgba(9, 9, 11, 0.04);
+  --chart-extended: rgba(20, 25, 28, 0.04);
 
-  --shadow-pop: 0 8px 24px -8px rgba(9, 9, 11, 0.16), 0 2px 6px rgba(9, 9, 11, 0.06);
-  --ring: rgba(99, 102, 241, 0.35);
-
+  --shadow-pop: 0 12px 32px -12px rgba(20, 35, 43, 0.22), 0 2px 6px rgba(20, 35, 43, 0.06);
+  --ring: rgba(29, 95, 133, 0.35);
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #0a0a0b;
-  --foreground: #e4e4e7;
-  --card: #0f0f11;
-  --popover: #141417;
-  --muted: #202027;
-  --muted-foreground: #a1a1aa;
+  --background: #13181d;
+  --foreground: #e6ebed;
+  --card: #1a2127;
+  --popover: #212930;
+  --muted: #273038;
+  --muted-foreground: #9ba7ad;
 
-  --border: #26262b;
-  --border-strong: #3f3f46;
+  --border: #2b353d;
+  --border-strong: #45525d;
 
-  --accent: #818cf8;
-  --accent-hover: #a5b4fc;
-  --accent-foreground: #0a0a0b;
-  --accent-soft: rgba(129, 140, 248, 0.12);
+  --accent: #8cc4e3;
+  --accent-hover: #a9d4ec;
+  --accent-foreground: #10181c;
+  --accent-soft: rgba(140, 196, 227, 0.13);
 
   --positive: #34dfaa;
   --positive-text: #34dfaa;
   --positive-soft: rgba(52, 223, 170, 0.1);
-  --negative: #ff2d55;
-  --negative-text: #ff6b87;
-  --negative-soft: rgba(255, 45, 85, 0.1);
+  --negative: #ff4d6d;
+  --negative-text: #ff7d95;
+  --negative-soft: rgba(255, 77, 109, 0.12);
 
-  --overlay: rgba(255, 255, 255, 0.06);
-  --hover: rgba(255, 255, 255, 0.11);
+  --overlay: rgba(255, 255, 255, 0.07);
+  --hover: rgba(255, 255, 255, 0.06);
 
   --chart-grid: rgba(255, 255, 255, 0.06);
-  --chart-label: #8b8b93;
+  --chart-label: #95a1a7;
   --chart-crosshair: rgba(255, 255, 255, 0.32);
   --chart-reference: rgba(255, 255, 255, 0.22);
-  --chart-series-1: #818cf8;
+  --chart-series-1: #7dbfe3;
   --chart-series-2: #fbbf24;
   --chart-series-3: #a78bfa;
   --chart-series-4: #38bdf8;
   --chart-series-5: #f472b6;
   --chart-series-6: #2dd4bf;
-  --chart-band: rgba(129, 140, 248, 0.1);
-  --bt-strategy: #a5b4fc;
+  --chart-band: rgba(140, 196, 227, 0.1);
+  --bt-strategy: #8cc4e3;
   --bt-benchmark: #94a3b8;
   --bt-price: #fbbf24;
   --bt-price-soft: rgba(251, 191, 36, 0.18);
   --chart-extended: rgba(255, 255, 255, 0.05);
 
-  --shadow-pop: 0 12px 32px -12px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --ring: rgba(129, 140, 248, 0.4);
+  --shadow-pop: 0 16px 40px -14px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --ring: rgba(140, 196, 227, 0.4);
 }
 
-/* 科技感令牌：深浅两套主题各自覆盖，工具类只引用变量 */
+/*
+ * 面与描边的别名：只引用上面的令牌，不另起颜色，
+ * 这样「自定义配色」写到 <html> 的变量能一路带到卡片、按钮和导航。
+ */
 :root,
 .dark {
-  --cyan: #06b6d4;
-  --tech-gradient: linear-gradient(120deg, #6366f1 0%, #22d3ee 100%);
-  --tech-gradient-soft: linear-gradient(120deg, rgba(99, 102, 241, 0.14) 0%, rgba(34, 211, 238, 0.12) 100%);
-}
-
-:root {
-  --surface: linear-gradient(180deg, #ffffff 0%, #fbfbfd 100%);
-  --surface-flat: #ffffff;
-  --tech-ring: rgba(15, 23, 42, 0.09);
-  --tech-ring-strong: rgba(99, 102, 241, 0.28);
-  --tech-highlight: rgba(255, 255, 255, 0.9);
-  --tech-shadow: 0 1px 2px rgba(9, 9, 11, 0.04), 0 18px 40px -28px rgba(15, 23, 42, 0.35);
-  --tech-shadow-hover: 0 2px 4px rgba(9, 9, 11, 0.05), 0 26px 50px -30px rgba(79, 70, 229, 0.45);
-  --tech-glow: rgba(99, 102, 241, 0.16);
-  --grid-line: rgba(15, 23, 42, 0.045);
-  --tech-body-glow-1: rgba(99, 102, 241, 0.10);
-  --tech-body-glow-2: rgba(34, 211, 238, 0.08);
-}
-
-.dark {
-  --cyan: #22d3ee;
-  --tech-gradient: linear-gradient(120deg, #818cf8 0%, #22d3ee 100%);
-  --tech-gradient-soft: linear-gradient(120deg, rgba(129, 140, 248, 0.16) 0%, rgba(34, 211, 238, 0.12) 100%);
-  --surface: linear-gradient(180deg, #12131a 0%, #0e0f15 100%);
-  --surface-flat: #12131a;
-  --tech-ring: rgba(148, 163, 184, 0.16);
-  --tech-ring-strong: rgba(129, 140, 248, 0.42);
-  --tech-highlight: rgba(255, 255, 255, 0.06);
-  --tech-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 22px 44px -30px rgba(0, 0, 0, 0.85);
-  --tech-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.5), 0 30px 60px -32px rgba(99, 102, 241, 0.55);
-  --tech-glow: rgba(129, 140, 248, 0.22);
-  --grid-line: rgba(148, 163, 184, 0.06);
-  --tech-body-glow-1: rgba(79, 70, 229, 0.22);
-  --tech-body-glow-2: rgba(14, 116, 144, 0.18);
+  --surface: var(--card);
+  --surface-flat: var(--card);
+  --tech-ring: var(--border);
+  --tech-ring-strong: var(--border-strong);
 }
 
 @theme inline {
@@ -221,8 +193,13 @@
 /*  基础样式                                                                    */
 /* -------------------------------------------------------------------------- */
 
-* {
-  border-color: var(--border);
+/* 必须放进 base layer：无层级的规则会盖掉所有 border-* 颜色工具类（透明边框、警示边框都会失效） */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
 }
 
 html {
@@ -241,7 +218,7 @@ body {
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 :focus-visible {
@@ -256,9 +233,9 @@ body {
   }
 }
 
-/* 等宽数字：价格、涨跌幅、指标统一用 Roboto Mono */
+/* 数字：用正文字体的等宽数字，列能对齐，又不会像终端输出 */
 .num {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
@@ -343,80 +320,23 @@ body {
 
 
 /* -------------------------------------------------------------------------- */
-/*  移动端底部导航：按钮与页面融为一体                                          */
-/*  不画框：无边框 / 无棱线 / 无投影，只有渐隐的毛玻璃蒙版 + 水晶按钮            */
+/*  移动端底部导航：贴底一条，选中项只有一层浅色底                              */
 /* -------------------------------------------------------------------------- */
 
-/* 渐隐蒙版：顶部完全透明，mask 让背景与毛玻璃一起淡出，和页面无缝衔接 */
 .tab-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.35) 34%,
-    rgba(255, 255, 255, 0.72) 100%
-  );
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+  background: color-mix(in srgb, var(--background) 97%, transparent);
+  border-top: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
-.dark .tab-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(12, 12, 16, 0) 0%,
-    rgba(12, 12, 16, 0.45) 34%,
-    rgba(10, 10, 13, 0.82) 100%
-  );
-}
-/* 滑动的水晶指示块：白色玻璃 + 主题色折射 + 双层内高光 */
+/* 滑动的指示块：一层浅色底，不加高光和投影 */
 .tab-tile {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.95),
-      rgba(255, 255, 255, 0.45) 45%,
-      rgba(255, 255, 255, 0.22)
-    ),
-    linear-gradient(180deg, rgba(99, 102, 241, 0.26), rgba(99, 102, 241, 0.14));
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0 rgba(99, 102, 241, 0.18),
-    0 4px 12px -4px rgba(99, 102, 241, 0.45),
-    0 1px 2px rgba(9, 9, 11, 0.08);
+  background: var(--accent-soft);
 }
 
-.dark .tab-tile {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.16),
-      rgba(255, 255, 255, 0.07) 45%,
-      rgba(255, 255, 255, 0.03)
-    ),
-    linear-gradient(180deg, rgba(129, 140, 248, 0.36), rgba(129, 140, 248, 0.16));
-  border-color: rgba(255, 255, 255, 0.2);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(129, 140, 248, 0.28),
-    0 6px 16px -6px rgba(99, 102, 241, 0.55);
-}
-
-/* 按下：水晶被压紧，高光变深 */
 .tab-tile-pressed {
   transform: scale(0.955);
-  box-shadow:
-    inset 0 2px 8px rgba(99, 102, 241, 0.35),
-    inset 0 -1px 0 rgba(99, 102, 241, 0.25),
-    0 1px 2px rgba(9, 9, 11, 0.12);
-}
-
-.dark .tab-tile-pressed {
-  box-shadow:
-    inset 0 2px 8px rgba(0, 0, 0, 0.45),
-    inset 0 -1px 0 rgba(129, 140, 248, 0.3),
-    0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 /* 按下 → 松开的水波纹 */
@@ -447,69 +367,27 @@ body {
 
 /* -------------------------------------------------------------------------- */
 /*  底部导航风格 B：胶囊徽标                                                     */
-/*  悬浮胶囊容器 + 圆角方形图标徽标 + 渐变高亮                                   */
+/*  悬浮胶囊容器，选中项一层浅色底                                              */
 /* -------------------------------------------------------------------------- */
 
 .tab-capsule {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.78),
-    rgba(255, 255, 255, 0.62)
-  );
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    0 12px 32px -14px rgba(9, 9, 11, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
 }
 
-.dark .tab-capsule {
-  background: linear-gradient(
-    180deg,
-    rgba(34, 34, 40, 0.92),
-    rgba(22, 22, 27, 0.92)
-  );
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 14px 36px -14px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* 选中项的大圆角高亮 */
 .tab-pill-active {
-  background: rgba(99, 102, 241, 0.1);
+  background: var(--accent-soft);
 }
 
-.dark .tab-pill-active {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-/* 图标徽标：默认磨砂方块 */
 .tab-badge {
-  background: rgba(99, 102, 241, 0.07);
-  border: 1px solid rgba(99, 102, 241, 0.14);
+  background: transparent;
 }
 
-.dark .tab-badge {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-
-/* 选中：渐变徽标 + 白色图标 */
 .tab-badge-active {
-  background: linear-gradient(150deg, var(--accent) 0%, #4f46e5 100%);
-  border-color: transparent;
-  box-shadow:
-    0 6px 14px -6px rgba(99, 102, 241, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.dark .tab-badge-active {
-  background: linear-gradient(150deg, #818cf8 0%, #6366f1 100%);
-  box-shadow:
-    0 8px 18px -6px rgba(99, 102, 241, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  color: var(--accent);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -573,81 +451,46 @@ body {
 
 
 /* -------------------------------------------------------------------------- */
-/*  科技感设计系统                                                              */
-/*  目标：卡片像「浮在星云上的玻璃」，强调色统一走 靛蓝→青 双色渐变              */
-/*  做法：① 令牌（上面 :root / .dark）② 语义类（tech-*）③ 页面底纹                 */
-/*  组件里只保留 1 个语义类 + 布局工具类，换肤时只改这里                          */
+/*  共用外观                                                                    */
+/*  一页里只有「主角」用浮起的白 / 亮面板（tech-card），                          */
+/*  配角面板用 tech-card tech-quiet：不描边、不填色，直接铺在页面上。             */
+/*  层次靠留白和字重，不靠渐变、光晕和投影。换肤时只改这里。                       */
 /* -------------------------------------------------------------------------- */
 
 @layer components {
-  /* ------------------------------- 页面底纹 -------------------------------- */
   .tech-page {
     position: relative;
     isolation: isolate;
   }
 
-  /* 两团固定的星云光斑：左上靛蓝、右上青 */
-  .tech-page::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background:
-      radial-gradient(1100px 620px at 8% -14%, var(--tech-body-glow-1), transparent 62%),
-      radial-gradient(900px 560px at 92% 2%, var(--tech-body-glow-2), transparent 58%);
-  }
-
-  /* 极细坐标纸：只在上半部分出现，往下淡出，避免整页发花 */
-  .tech-page::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(120% 80% at 50% -10%, #000 0%, transparent 70%);
-    mask-image: radial-gradient(120% 80% at 50% -10%, #000 0%, transparent 70%);
-  }
-
   /* -------------------------------- 卡片 ---------------------------------- */
   .tech-card {
     position: relative;
-    border-radius: 12px;
-    border: 1px solid var(--tech-ring);
-    background: var(--surface);
-    box-shadow: var(--tech-shadow), inset 0 1px 0 var(--tech-highlight);
-    transition:
-      border-color 0.25s ease,
-      box-shadow 0.25s ease;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
   }
 
-  .tech-card:hover {
-    border-color: var(--tech-ring-strong);
-    box-shadow: var(--tech-shadow-hover), inset 0 1px 0 var(--tech-highlight);
-  }
-
-  /* 卡片头：极淡的渐变 + 细分割线，比纯灰线更有层次 */
   .tech-card-head {
-    border-bottom: 1px solid var(--tech-ring);
-    background: linear-gradient(180deg, rgba(99, 102, 241, 0.05), transparent);
+    border-bottom: 1px solid var(--border);
   }
 
-  .dark .tech-card-head {
-    background: linear-gradient(180deg, rgba(129, 140, 248, 0.08), transparent);
+  .tech-card-head h2,
+  .tech-card-head h3 {
+    font-weight: 700;
   }
 
-  /* 统计格 / 表头这类「贴边的小块」：悬停时浮出双色渐变的极淡底 */
+  .tech-quiet {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .tech-quiet .tech-card-head {
+    border-bottom-color: transparent;
+  }
+
   .tech-tile {
-    background: var(--surface-flat);
-    transition: background 0.2s ease;
-  }
-
-  .tech-tile:hover {
-    background-image: var(--tech-gradient-soft);
+    background: var(--card);
   }
 
   /* -------------------------------- 按钮 ---------------------------------- */
@@ -657,29 +500,25 @@ body {
     justify-content: center;
     gap: 0.3rem;
     border-radius: 8px;
-    border: 1px solid var(--tech-ring);
-    background: var(--surface-flat);
+    border: 1px solid var(--border);
+    background: var(--card);
     color: var(--muted-foreground);
     font-weight: 500;
     transition:
-      color 0.2s ease,
-      border-color 0.2s ease,
-      box-shadow 0.2s ease,
-      background 0.2s ease;
+      color 0.15s ease,
+      border-color 0.15s ease,
+      background-color 0.15s ease;
   }
 
   .tech-btn:hover {
     color: var(--foreground);
-    border-color: var(--tech-ring-strong);
-    box-shadow: 0 8px 18px -14px var(--tech-glow);
+    border-color: var(--border-strong);
   }
 
   .tech-btn:disabled {
     opacity: 0.4;
-    box-shadow: none;
   }
 
-  /* 主按钮：双色渐变 + 内高光 + 柔和投影 */
   .tech-btn-primary {
     display: inline-flex;
     align-items: center;
@@ -687,145 +526,54 @@ body {
     gap: 0.35rem;
     border-radius: 8px;
     border: 1px solid transparent;
-    background-image: var(--tech-gradient);
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-foreground);
     font-weight: 500;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.35),
-      0 10px 24px -14px rgba(79, 70, 229, 0.9);
-    transition:
-      filter 0.2s ease,
-      transform 0.12s ease,
-      box-shadow 0.2s ease;
+    transition: background-color 0.15s ease;
   }
 
   .tech-btn-primary:hover {
-    filter: brightness(1.06);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.4),
-      0 14px 28px -14px rgba(79, 70, 229, 0.95);
+    background: var(--accent-hover);
   }
 
-  .tech-btn-primary:active {
-    transform: translateY(1px);
-  }
-
-  /* -------------------------------- 标题 ---------------------------------- */
-  /* 渐变标题：用于页面主标题的强调片段 */
-  .tech-title {
-    background-image: var(--tech-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
-  /* 页面标题前的双色小竖条 */
-  .tech-title-bar::before {
-    content: "";
-    display: inline-block;
-    width: 3px;
-    height: 16px;
-    margin-right: 8px;
-    border-radius: 999px;
-    vertical-align: -2px;
-    background-image: var(--tech-gradient);
-    box-shadow: 0 0 10px -1px var(--tech-glow);
-  }
-
-  /* ------------------------------ 顶部导航玻璃 ------------------------------ */
+  /* ------------------------------ 顶部导航 -------------------------------- */
   .tech-header {
-    position: relative;
-    border-bottom: 1px solid var(--tech-ring);
-    background: color-mix(in srgb, var(--background) 80%, transparent);
-    backdrop-filter: blur(16px) saturate(1.25);
-    -webkit-backdrop-filter: blur(16px) saturate(1.25);
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--background) 97%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
-  /* 底边一条中间亮、两头淡的双色发丝，滚动时也有「接缝感」 */
-  .tech-header::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: -1px;
-    height: 1px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, var(--tech-ring-strong), transparent);
-    opacity: 0.55;
-  }
-
-  /* 导航项：选中态是双色渐变胶囊 + 内描边，而不是一块灰底 */
   .tech-nav-active {
-    background-image: var(--tech-gradient-soft);
-    box-shadow: inset 0 0 0 1px var(--tech-ring-strong);
+    background: var(--muted);
     color: var(--foreground);
   }
 
-  .tech-nav-underline {
-    background-image: var(--tech-gradient);
-  }
-
-  /* 小徽标（VIP / 状态） */
+  /* 小徽标（状态） */
   .tech-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
     border-radius: 6px;
-    border: 1px solid var(--tech-ring);
-    background: var(--surface-flat);
+    background: var(--muted);
     padding: 1px 6px;
     font-size: 11px;
     color: var(--muted-foreground);
   }
 
-  /*
-   * 主按钮（bg-accent + 按钮高度的元素）：只加内高光与柔和投影，不改颜色。
-   * 这样亮/暗两套主题下文字对比度都不受影响（改渐变会踩到白字/深字的对比度坑）。
-   */
-  .bg-accent.h-7,
-  .bg-accent.h-8,
-  .bg-accent.h-9,
-  .bg-accent.h-10 {
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      0 10px 22px -16px var(--tech-glow);
-  }
-
-  /* 卡片标题自动带一根双色小竖条 —— 不用逐页改 <h2> 就能统一风格 */
-  .tech-card-head h2::before,
-  .tech-card-head h3::before {
-    content: "";
-    display: inline-block;
-    width: 3px;
-    height: 11px;
-    margin-right: 7px;
-    border-radius: 999px;
-    vertical-align: -1px;
-    background-image: var(--tech-gradient);
-    box-shadow: 0 0 8px -2px var(--tech-glow);
-  }
-
-  /*
-   * 兼容既有写法：站点里成百上千个小按钮都是 `rounded-md border border-border …`，
-   * 在这里统一补上描边过渡与悬停高亮，避免逐一改 className（也避免布局风险）。
-   */
+  /* 站点里大量小按钮都是 `rounded-md border border-border …`，统一补上过渡与悬停描边 */
   .rounded-md.border.border-border,
   .rounded-lg.border.border-border {
     transition:
-      border-color 0.2s ease,
-      box-shadow 0.2s ease,
-      color 0.2s ease,
-      background-color 0.2s ease;
-  }
-
-  .rounded-md.border.border-border:hover,
-  .rounded-lg.border.border-border:hover {
-    border-color: var(--tech-ring-strong);
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
   }
 }
 
 /* ------------------------------ 基础元素统一 ------------------------------ */
 
-/* 表单控件：聚焦时一圈冷色光晕 + 双色描边，全站生效，无需逐页改 */
+/* 表单控件：聚焦时一圈主题色，全站生效；透明输入框（搜索栏）由外层容器画圈 */
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 select,
 textarea {
@@ -839,19 +587,17 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visib
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  border-color: var(--tech-ring-strong);
-  box-shadow: 0 0 0 4px var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-::selection {
-  background: rgba(99, 102, 241, 0.22);
+input.bg-transparent:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visible {
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tech-card,
   .tech-btn,
-  .tech-btn-primary,
-  .tech-tile {
+  .tech-btn-primary {
     transition: none;
   }
 }

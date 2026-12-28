@@ -488,7 +488,7 @@ function AggregatedChangeList({
     <div className="overflow-hidden tech-card">
       <div className="flex items-center justify-between gap-2 tech-card-head px-3 py-2">
         <h2
-          className={`text-[13px] font-medium ${
+          className={`text-[15px] font-bold ${
             tone === "positive" ? "text-positive-text" : "text-negative-text"
           }`}
         >
@@ -1143,7 +1143,7 @@ export default function InstitutionsDashboard() {
       title={t("机构持仓")}
       description={t("名人 13F 季度持仓 · 机构持股 · 内部人交易")}
       actions={
-        <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
+        <div className="flex max-w-full items-center overflow-x-auto gap-0.5 rounded-lg bg-muted p-0.5">
           {([
             { key: "overview", label: t("调仓总览") },
             { key: "correlation", label: t("名人相关性") },
@@ -1155,7 +1155,7 @@ export default function InstitutionsDashboard() {
               type="button"
               onClick={() => setTab(item.key)}
               aria-pressed={tab === item.key}
-              className={`h-7 rounded-md px-2.5 text-[13px] transition-colors ${
+              className={`h-7 shrink-0 whitespace-nowrap rounded-md px-2.5 text-[13px] transition-colors ${
                 tab === item.key
                   ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
                   : "text-muted-foreground hover:text-foreground"
@@ -1229,7 +1229,7 @@ export default function InstitutionsDashboard() {
                   aria-pressed={overviewQuarter === item}
                   className={`inline-flex h-6 items-center rounded-md border px-2 text-[12px] transition-colors ${
                     overviewQuarter === item
-                      ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                      ? "border-transparent bg-accent-soft font-medium text-accent"
                       : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
                   }`}
                 >
@@ -1245,7 +1245,7 @@ export default function InstitutionsDashboard() {
             </div>
           </section>
 
-          <section className="grid gap-3 lg:grid-cols-2">
+          <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <AggregatedChangeList
               title={t("机构加仓 Top 10")}
               tone="positive"
@@ -1274,7 +1274,7 @@ export default function InstitutionsDashboard() {
                 aria-pressed={overviewFilter === item.key}
                 className={`h-6 rounded-md border px-2 text-[12px] transition-colors ${
                   overviewFilter === item.key
-                    ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                    ? "border-transparent bg-accent-soft font-medium text-accent"
                     : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
                 }`}
               >
@@ -1294,7 +1294,7 @@ export default function InstitutionsDashboard() {
                 aria-pressed={overviewSort === item.key}
                 className={`h-6 rounded-md border px-2 text-[12px] transition-colors ${
                   overviewSort === item.key
-                    ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                    ? "border-transparent bg-accent-soft font-medium text-accent"
                     : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
                 }`}
               >
@@ -1308,7 +1308,7 @@ export default function InstitutionsDashboard() {
               {t("暂无数据")}
             </p>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {overviewRows.map(({ investor: item, entry }) => (
                 <OverviewCard
                   key={item.id}
@@ -1408,7 +1408,7 @@ export default function InstitutionsDashboard() {
                 "用最近 8 个季度 13F 反推的组合收益计算两两 Pearson 相关系数（−1 ~ +1），衡量涨跌是否同步，不是持仓重叠度。",
               )}
             </p>
-            <div className="mt-2 grid gap-2 md:grid-cols-3">
+            <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
               <div className="rounded-lg border border-positive/20 bg-positive-soft px-2.5 py-2">
                 <p className="text-[12px] font-medium text-positive-text">
                   {t("+0.6 以上 · 高度同步")}
@@ -1450,7 +1450,7 @@ export default function InstitutionsDashboard() {
 
           <section className="overflow-hidden tech-card">
             <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-              <h2 className="text-[14px] font-medium">{t("相关性矩阵")}</h2>
+              <h2 className="text-[15px] font-bold">{t("相关性矩阵")}</h2>
               <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <span>−1</span>
                 <span className="h-2.5 w-5 rounded-sm bg-negative/80" />
@@ -1554,7 +1554,7 @@ export default function InstitutionsDashboard() {
           </section>
           <section className="overflow-hidden tech-card">
             <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
-              <h2 className="text-[14px] font-medium">{t("相关性排行")}</h2>
+              <h2 className="text-[15px] font-bold">{t("相关性排行")}</h2>
               <select
                 value={corrFocusId}
                 onChange={(event) => setCorrFocusId(event.target.value)}
@@ -1568,7 +1568,7 @@ export default function InstitutionsDashboard() {
                 ))}
               </select>
             </div>
-            <div className="grid gap-3 p-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
               <CorrelationRankList
                 title={t("正相关 Top 5")}
                 tone="positive"
@@ -1585,7 +1585,7 @@ export default function InstitutionsDashboard() {
           </section>
         </div>
       ) : tab === "investors" ? (
-        <div className="grid gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="min-w-0 self-start overflow-hidden tech-card xl:sticky xl:top-3">
             <div className="flex items-center justify-between tech-card-head px-3 py-2">
               <p className="text-[12.5px] font-medium text-muted-foreground">
@@ -1781,13 +1781,13 @@ export default function InstitutionsDashboard() {
                 ) : (
                 <section className="overflow-hidden tech-card">
                   <div className="flex items-center justify-between tech-card-head px-4 py-2.5">
-                    <h2 className="text-[14px] font-medium">{t("前十大持仓")}</h2>
+                    <h2 className="text-[15px] font-bold">{t("前十大持仓")}</h2>
                     <span className="num text-[11.5px] text-muted-foreground">
                       {t("市值")} ↓
                     </span>
                   </div>
                   {filingLoading && !filing ? (
-                    <div className="grid gap-2 px-4 py-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 px-4 py-3 md:grid-cols-2">
                       {Array.from({ length: 6 }).map((_, index) => (
                         <div key={index} className="skeleton h-7 rounded-md" />
                       ))}
@@ -1795,7 +1795,7 @@ export default function InstitutionsDashboard() {
                   ) : topHoldings.length === 0 ? (
                     <p className="px-4 py-5 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
                   ) : (
-                    <ol className="grid gap-x-6 gap-y-2.5 px-4 py-3 md:grid-cols-2">
+                    <ol className="grid grid-cols-1 gap-x-6 gap-y-2.5 px-4 py-3 md:grid-cols-2">
                       {topHoldings.map((item) => (
                         <li key={`${item.cusip}-${item.rank}`} className="flex items-center gap-2">
                           <span
@@ -1841,7 +1841,7 @@ export default function InstitutionsDashboard() {
 
                 <section className="overflow-hidden tech-card">
                   <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-                    <h2 className="text-[14px] font-medium">{t("近期调仓")}</h2>
+                    <h2 className="text-[15px] font-bold">{t("近期调仓")}</h2>
                     <span className="text-[11.5px] text-muted-foreground">
                       {isCongress
                         ? t("按交易日期所在季度汇总 · 金额取区间中值")
@@ -1925,7 +1925,7 @@ export default function InstitutionsDashboard() {
                               </span>
                             </span>
                           </div>
-                          <div className="mt-2 grid gap-2 md:grid-cols-2">
+                          <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
                             <ChangeList
                               title={isCongress ? t("买入") : t("加仓")}
                               tone="positive"
@@ -1953,7 +1953,7 @@ export default function InstitutionsDashboard() {
                 {!isCongress && (
                 <section className="overflow-hidden tech-card">
                   <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
-                    <h2 className="text-[14px] font-medium">{t("持仓明细")}</h2>
+                    <h2 className="text-[15px] font-bold">{t("持仓明细")}</h2>
                     <span className="num rounded bg-muted px-1.5 py-0.5 text-[11.5px] text-muted-foreground">
                       {rows.length}
                     </span>
@@ -2121,7 +2121,7 @@ export default function InstitutionsDashboard() {
                     aria-pressed={draft.trim().toUpperCase() === item}
                     className={`num rounded-md border px-1.5 py-0.5 text-[12px] transition-colors ${
                       draft.trim().toUpperCase() === item
-                        ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                        ? "border-transparent bg-accent-soft font-medium text-accent"
                         : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
                     }`}
                   >
@@ -2145,7 +2145,7 @@ export default function InstitutionsDashboard() {
             </div>
           ) : (
             <>
-              <section className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
+              <section className="tech-card grid grid-cols-1 p-1.5 sm:grid-cols-3">
                 {[
                   {
                     label: t("机构持股比例"),
@@ -2173,9 +2173,9 @@ export default function InstitutionsDashboard() {
                 ))}
               </section>
 
-              <div className="grid gap-3 xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
                 <section className="overflow-hidden tech-card">
-                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[15px] font-bold">
                     {t("持仓变动统计")}
                   </h2>
                   <table className="w-full text-[13px]">
@@ -2204,7 +2204,7 @@ export default function InstitutionsDashboard() {
                 </section>
 
                 <section className="overflow-hidden tech-card">
-                  <h2 className="tech-card-head px-4 py-2.5 text-[14px] font-medium">
+                  <h2 className="tech-card-head px-4 py-2.5 text-[15px] font-bold">
                     {t("内部人交易")}
                   </h2>
                   {ownership.insider.length === 0 ? (

@@ -23,7 +23,7 @@ export function InviteUnavailable({ reason }: { reason: "invalid" | "unavailable
         </h1>
         <Link
           href="/"
-          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90"
+          className="mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90"
         >
           {t("回到首页")}
         </Link>
@@ -130,7 +130,7 @@ export default function InviteAccept({
               type="button"
               onClick={() => void onAccept()}
               disabled={loading}
-              className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-[13.5px] font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {loading ? t("正在接受…") : t("接受邀请")}
             </button>

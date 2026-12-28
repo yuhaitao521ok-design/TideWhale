@@ -38,7 +38,7 @@ export default function FactorGuide({ highlight, open, onToggle }: FactorGuidePr
         >
           <span className="min-w-0">
             <span className="flex flex-wrap items-baseline gap-x-1.5">
-              <span className="text-[14px] font-medium text-foreground">{t("因子说明")}</span>
+              <span className="text-[15px] font-bold text-foreground">{t("因子说明")}</span>
               {!open && (
                 <span className="text-[11.5px] font-normal text-muted-foreground">
                   {t("（点击展开说明）")}

@@ -86,12 +86,11 @@ export default function NewsFeed({ items, hues, onPickTicker }: NewsFeedProps) {
     <div className="space-y-4">
       {groups.map((group) => (
         <section key={group.key} aria-label={group.label}>
-          <h2 className="mb-1.5 flex items-center gap-2 text-[13px] font-medium text-muted-foreground">
+          <h2 className="flex items-baseline gap-2 pt-3 text-[15px] font-bold">
             <span>{group.label}</span>
-            <span className="h-px flex-1 bg-border" aria-hidden="true" />
-            <span className="font-mono text-[11.5px]">{group.items.length}</span>
+            <span className="num text-[12px] font-normal text-muted-foreground">{group.items.length}</span>
           </h2>
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {group.items.map((item) => (
               <NewsCard
                 key={item.id}
@@ -122,12 +121,7 @@ function NewsCard({
   const dateLabel = shortDateFormatter(locale).format(new Date(item.publishedAt));
 
   return (
-    <article className="group relative overflow-hidden tech-card px-3.5 py-3 transition-colors hover:border-border-strong">
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-[2.5px] opacity-70"
-        style={{ background: `hsl(${hue} 65% 52%)` }}
-      />
+    <article className="py-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
         <span
           className="news-source-chip rounded-md px-1.5 py-[1px] font-medium"
@@ -154,7 +148,7 @@ function NewsCard({
         )}
       </div>
 
-      <h3 className="mt-1.5 text-[15.5px] font-medium leading-[1.45] tracking-[-0.01em]">
+      <h3 className="mt-1.5 text-[16px] font-medium leading-[1.45] tracking-[-0.01em]">
         <a
           href={item.url}
           target="_blank"
@@ -179,7 +173,7 @@ function NewsCard({
         </div>
       ) : (
         item.summary && (
-          <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-muted-foreground">
+          <p className="mt-1 line-clamp-2 max-w-[110ch] text-[13.5px] leading-[1.6] text-muted-foreground">
             {item.summary}
           </p>
         )
@@ -191,7 +185,7 @@ function NewsCard({
             key={ticker}
             type="button"
             onClick={() => onPickTicker(ticker)}
-            className="rounded-md border border-border px-1.5 py-[1px] font-mono text-[12px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent"
+            className="rounded-md border border-border px-1.5 py-[1px] num text-[12px] text-muted-foreground transition-colors hover:border-accent/40 hover:bg-accent-soft hover:text-accent"
             title={t("查看该标的行情")}
           >
             {ticker}

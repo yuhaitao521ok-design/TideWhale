@@ -1053,7 +1053,7 @@ export default function BacktestDashboard() {
 
           {/* 标的与区间 / 标的库 / 初始资金 / 策略：四步放在同一张卡里，
               用分隔线 + 数字编号串起来，新用户顺着 1→4 从上到下填即可 */}
-          <section className="overflow-hidden tech-card shadow-[0_1px_2px_rgba(9,9,11,0.04)]">
+          <section className="overflow-hidden tech-card">
             <div className="p-3">
               <StepHeading
                 step={1}
@@ -1083,7 +1083,7 @@ export default function BacktestDashboard() {
                         aria-pressed={range === item}
                         className={`num h-7 flex-1 rounded-md border text-[12px] transition-colors ${
                           range === item
-                            ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                            ? "border-transparent bg-accent-soft font-medium text-accent"
                             : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
                         }`}
                       >
@@ -1109,7 +1109,7 @@ export default function BacktestDashboard() {
                         aria-pressed={interval === item}
                         className={`h-7 flex-1 rounded-md border text-[12px] transition-colors ${
                           interval === item
-                            ? "border-accent/50 bg-accent-soft font-medium text-accent"
+                            ? "border-transparent bg-accent-soft font-medium text-accent"
                             : "border-border text-muted-foreground hover:border-accent/30 hover:bg-hover hover:text-foreground"
                         }`}
                       >
@@ -1179,7 +1179,7 @@ export default function BacktestDashboard() {
                     onClick={() => update({ initialCapital: value })}
                     className={`num flex-1 rounded border px-1 py-1 text-[12px] transition-colors ${
                       params.initialCapital === value
-                        ? "border-accent/40 bg-accent-soft text-accent"
+                        ? "border-transparent bg-accent-soft font-medium text-accent"
                         : "border-border text-muted-foreground hover:bg-hover hover:text-foreground"
                     }`}
                   >
@@ -1286,7 +1286,7 @@ export default function BacktestDashboard() {
                 </span>
               </div>
 
-              <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+              <section className="tech-card grid grid-cols-2 p-1.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {[
                   { label: t("最终市值"), value: result.stats.finalValue === null ? "--" : formatPrice(result.stats.finalValue, currency), tone: (result.stats.profit ?? 0) >= 0 },
                   { label: t("盈亏"), value: result.stats.profit === null ? "--" : formatPrice(result.stats.profit, currency), tone: (result.stats.profit ?? 0) >= 0 },
@@ -1310,11 +1310,11 @@ export default function BacktestDashboard() {
                 ].map((item) => (
                   <div
                     key={item.label}
-                    className="tech-tile px-3.5 py-2.5 transition-colors hover:bg-muted/50"
+                    className="px-3 py-2.5"
                   >
                     <p className="text-[12px] text-muted-foreground">{item.label}</p>
                     <p
-                      className={`num mt-0.5 text-[14.5px] font-medium ${
+                      className={`num mt-0.5 text-[16px] font-medium ${
                         item.tone === null
                           ? "text-foreground"
                           : item.tone
@@ -1330,7 +1330,7 @@ export default function BacktestDashboard() {
 
               <section className="overflow-hidden tech-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium">{t("净值曲线")}</h2>
+                  <h2 className="text-[15px] font-bold">{t("净值曲线")}</h2>
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -1355,7 +1355,7 @@ export default function BacktestDashboard() {
                           key={item.id}
                           className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] transition-colors ${
                             active
-                              ? "border-accent/50 bg-accent-soft text-accent"
+                              ? "border-transparent bg-accent-soft font-medium text-accent"
                               : "border-border text-muted-foreground hover:bg-hover"
                           }`}
                         >
@@ -1449,7 +1449,7 @@ export default function BacktestDashboard() {
 
               <section className="overflow-hidden tech-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium">{t("回撤水下图")}</h2>
+                  <h2 className="text-[15px] font-bold">{t("回撤水下图")}</h2>
                   <span className="num text-[11.5px] text-muted-foreground">
                     {t("最长回撤")}{" "}
                     {result.stats.maxDrawdownDays === null
@@ -1481,7 +1481,7 @@ export default function BacktestDashboard() {
 
               <section className="overflow-hidden tech-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
-                  <h2 className="text-[14px] font-medium">
+                  <h2 className="text-[15px] font-bold">
                     {t("交易明细")}
                     <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-normal text-muted-foreground">
                       {result.trades.length}

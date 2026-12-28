@@ -97,8 +97,8 @@ export type AdminTheme = "light" | "dark";
 /** 站点默认配色（「跟随站点」时什么都不输出，这里只用于起手式和预设回退）。 */
 export function sitePalette(theme: AdminTheme): AdminPalette {
   return theme === "dark"
-    ? { page: "#0a0a0b", card: "#0f0f11", accent: "#818cf8" }
-    : { page: "#ffffff", card: "#ffffff", accent: "#6366f1" };
+    ? { page: "#13181d", card: "#1a2127", accent: "#8cc4e3" }
+    : { page: "#f4f6f7", card: "#ffffff", accent: "#1d5f85" };
 }
 
 /** 预设方案：每组都已经调过三个色槽的关系，点一下就是一套完整主题。 */

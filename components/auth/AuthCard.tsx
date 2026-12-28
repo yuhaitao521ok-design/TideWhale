@@ -15,12 +15,12 @@ export const authInputClass =
   "h-10 w-full rounded-lg border border-border bg-background px-3 text-[14px] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/60 focus:border-accent focus:ring-4 focus:ring-accent/10 disabled:opacity-60";
 
 export const authButtonClass =
-  "flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[14px] font-medium text-accent-foreground shadow-[0_1px_2px_rgba(9,9,11,0.12)] transition-[opacity,transform] hover:opacity-90 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[14px] font-medium text-accent-foreground transition-[opacity,transform] hover:opacity-90 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50";
 
-/** 卡片：轻投影 + 细边框，亮暗两套主题下都能「浮」起来 */
+/** 卡片：细边框 + 面板底色，和站内主卡片一致 */
 export default function AuthCard({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-6 shadow-[0_1px_2px_rgba(9,9,11,0.04),0_24px_48px_-28px_rgba(9,9,11,0.35)] sm:p-7">
+    <div className="rounded-2xl border border-border bg-card p-6 sm:p-7">
       {children}
     </div>
   );
@@ -30,7 +30,7 @@ export default function AuthCard({ children }: { children: ReactNode }) {
 export function AuthHeading({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className="mb-5">
-      <h2 className="text-[21px] font-medium leading-tight tracking-tight text-foreground">
+      <h2 className="text-[24px] font-bold leading-tight tracking-tight text-foreground">
         {title}
       </h2>
       {subtitle ? (

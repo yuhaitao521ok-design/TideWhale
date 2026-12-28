@@ -71,7 +71,7 @@ export default function BacktestGuide() {
         onBlur={() => setOpen(false)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-accent/30 bg-accent-soft px-3 py-2 text-left transition-colors hover:border-accent/50"
+        className="flex w-full items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-left"
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-[11.5px] font-semibold text-accent-foreground">
