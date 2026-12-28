@@ -199,6 +199,24 @@ test("openrouter：额度用完（含 HTTP 200 里的错误）统一为 429 rate
   }
 });
 
+test("openrouter：限流时日志记录真实原因，且不含密钥和提示词", async () => {
+  const originalWarn = console.warn;
+  const lines: string[] = [];
+  console.warn = (...args: unknown[]) => void lines.push(args.join(" "));
+  try {
+    await runChat(429, {
+      error: { code: 429, message: "free-models-per-day", metadata: { provider_name: "Decart" } },
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /"status":429/);
+  assert.match(lines[0], /free-models-per-day/);
+  assert.match(lines[0], /Decart/);
+  assert.doesNotMatch(lines[0], /or-test|"hi"/);
+});
+
 test("上游 401 不会原样透传成「未登录」", async () => {
   const { error } = await runChat(401, { error: { code: 401, message: "bad key" } });
   assert.equal(error?.status, 502);
