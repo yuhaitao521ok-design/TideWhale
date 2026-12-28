@@ -24,6 +24,64 @@ export { STRATEGIES };
 /** 策略 key → 用户改过的参数 */
 export type StrategyTuning = Record<string, Partial<StrategyParams>>;
 
+/** 风险控制，对所有策略通用；0 = 关闭 */
+export interface RiskSettings {
+  /** 比买入价跌这么多就卖出（%） */
+  stopLoss: number;
+  /** 比买入后的最高价回落这么多就卖出（%） */
+  trailingStop: number;
+  /** 目标年化波动（%）：近期波动比它大就少买，剩下的留现金；不加杠杆 */
+  targetVolatility: number;
+}
+
+export type RiskField = keyof RiskSettings;
+
+export const NO_RISK: RiskSettings = { stopLoss: 0, trailingStop: 0, targetVolatility: 0 };
+
+/** `initial` 是打开开关时填入的值，`query` 是分享链接里的参数名 */
+export const RISK_CONFIG: Record<
+  RiskField,
+  { label: string; query: string; initial: number; min: number; max: number; step: number }
+> = {
+  stopLoss: { label: "止损 %", query: "stop", initial: 8, min: 1, max: 50, step: 0.5 },
+  trailingStop: { label: "移动止损 %", query: "trail", initial: 15, min: 1, max: 50, step: 0.5 },
+  targetVolatility: { label: "目标波动 %", query: "vol", initial: 15, min: 1, max: 100, step: 1 },
+};
+
+export const RISK_FIELDS = Object.keys(RISK_CONFIG) as RiskField[];
+
+/** 从链接读风险控制；没写或无效的视为关闭 */
+export function parseRisk(query: URLSearchParams): RiskSettings {
+  const risk = { ...NO_RISK };
+  for (const field of RISK_FIELDS) {
+    const { query: name, min, max } = RISK_CONFIG[field];
+    const value = Number.parseFloat(query.get(name) ?? "");
+    if (Number.isFinite(value) && value > 0) risk[field] = Math.min(max, Math.max(min, value));
+  }
+  return risk;
+}
+
+/** 计算近期波动用多少根 K 线 */
+const VOLATILITY_BARS = 20;
+
+/** 截至 `index` 收盘的近期年化波动（%）；数据不足返回 null */
+function recentVolatility(
+  points: ChartPoint[],
+  index: number,
+  periodsPerYear: number,
+): number | null {
+  if (index < VOLATILITY_BARS) return null;
+  const returns: number[] = [];
+  for (let cursor = index - VOLATILITY_BARS + 1; cursor <= index; cursor += 1) {
+    returns.push(points[cursor].close / points[cursor - 1].close - 1);
+  }
+  const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
+  const variance =
+    returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (returns.length - 1);
+  const annualised = Math.sqrt(variance * periodsPerYear) * 100;
+  return Number.isFinite(annualised) ? annualised : null;
+}
+
 export interface BacktestParams {
   /** 启用的策略（至少一个） */
   strategies: StrategyKey[];
@@ -34,6 +92,7 @@ export interface BacktestParams {
   tuning: StrategyTuning;
   /** 手续费，单位 bp（万分之） */
   feeBps: number;
+  risk: RiskSettings;
 }
 
 export const DEFAULT_PARAMS: BacktestParams = {
@@ -42,6 +101,7 @@ export const DEFAULT_PARAMS: BacktestParams = {
   initialCapital: 10_000,
   tuning: {},
   feeBps: 5,
+  risk: NO_RISK,
 };
 
 export interface Trade {
@@ -51,6 +111,8 @@ export interface Trade {
   exitPrice: number;
   /** 买入股数 */
   shares: number;
+  /** 买入时用了多少比例的资金（%） */
+  weight: number;
   /** 盈亏金额（已扣买卖两次手续费，含持有期间的分红） */
   pnl: number;
   /** 百分比 */
@@ -61,8 +123,10 @@ export interface Trade {
   bars: number;
   /** 进场策略 key（多策略联动时可能多个） */
   entryKeys: string[];
-  /** 出场策略 key（多策略联动时可能多个） */
+  /** 出场策略 key（多策略联动时可能多个）；止损离场时为空 */
   exitKeys: string[];
+  /** 被哪种止损卖出；策略正常离场为 null */
+  stop: "fixed" | "trailing" | null;
   /** 出场原因（语义化文本，已拼装，兼容旧展示） */
   reason: string;
 }
@@ -74,6 +138,8 @@ export interface OpenPosition {
   lastDate: number;
   lastPrice: number;
   shares: number;
+  /** 买入时用了多少比例的资金（%） */
+  weight: number;
   pnl: number;
   pnlPercent: number;
   days: number;
@@ -182,7 +248,7 @@ export function parseTuning(query: URLSearchParams, strategies: string[]): Strat
   const tune = query.get("tune");
   if (tune !== null) {
     for (const part of tune.split(",")) {
-      const match = /^([a-z-]+)\.([a-zA-Z]+):([\d.]+)$/.exec(part);
+      const match = /^([a-z0-9-]+)\.([a-zA-Z]+):([\d.]+)$/.exec(part);
       if (match) {
         tuning = setStrategyParam(tuning, match[1], match[2] as StrategyField, Number(match[3]));
       }
@@ -308,7 +374,11 @@ function attribution(
     )
     .map((item) => item.key);
   if (flipped.length > 0) return flipped;
-  // 罕见：这一根没有策略翻转（数据缺口 / 首根），退化为全部策略
+  // 没有策略翻转：止损后买回时，算在正看多的策略头上；其余（数据缺口 / 首根）退化为全部
+  if (direction === "entry") {
+    const bullish = matrix.filter((item) => item.series[index] === 1).map((item) => item.key);
+    if (bullish.length > 0) return bullish;
+  }
   return matrix.map((item) => item.key);
 }
 
@@ -341,6 +411,11 @@ export function strategyExitText(key: string): string {
 
 export function strategyLabel(key: StrategyKey): string {
   return STRATEGY_MAP[key]?.label ?? key;
+}
+
+/** 止损离场的文案（渲染时走 t()） */
+export function stopText(stop: "fixed" | "trailing"): string {
+  return stop === "fixed" ? "触发止损" : "触发移动止损";
 }
 
 /** 出场原因展示：最多列 2 个策略，多于 2 个时折叠 */
@@ -426,9 +501,14 @@ export function totalReturnSeries(points: ChartPoint[]): { t: number; value: num
 }
 
 /**
- * 执行回测：全仓进出，买卖各收一次手续费。
+ * 执行回测：默认全仓进出，买卖各收一次手续费。
  *  - 收盘后才知道信号，所以在**下一根 K 线的开盘价**成交；最后一根的信号没有下一根，不成交
  *  - 分红按再投资计入，成交价仍是当时的真实股价
+ *  - 止损在盘中触发：按止损价成交，开盘已经跌破则按开盘价；
+ *    之后要等策略给出新的买入信号，或收盘价涨过止损前的最高价，才会重新买入
+ *    （长线策略的信号可能几年不断，只等新信号就再也买不回来）
+ *  - 移动止损只用**之前**各根的最高价，因为同一根里先涨还是先跌无从得知
+ *  - 波动仓位只在买入时定一次，持有期间不调整
  * `interval` 决定年化 / 夏普的换算口径（默认日线）。
  */
 export function runBacktest(
@@ -469,6 +549,8 @@ export function runBacktest(
   const signals = combineSignals(matrix, params.combineMode, points.length);
   const dividends = dividendFactors(points);
 
+  const risk = params.risk;
+
   let cash = initial;
   let shares = 0;
   /** 买入时的股数（之后分红再投资会让 shares 变多） */
@@ -478,6 +560,11 @@ export function runBacktest(
   let entryPrice = 0;
   let entryDate = 0;
   let entryIndex = 0;
+  let entryWeight = 1;
+  /** 买入以来的最高价（不含当前这根） */
+  let peakPrice = 0;
+  /** 被止损后先不买回，记下止损前的最高价；null = 没有这个限制 */
+  let stoppedPeak: number | null = null;
   let entryAttributionKeys: string[] = [];
   let heldDays = 0;
   const equitySeries: { t: number; value: number }[] = [];
@@ -494,38 +581,65 @@ export function runBacktest(
 
     if (shares > 0) shares *= dividends.factors[index] / dividends.factors[index - 1];
 
-    if (signal === 1 && shares === 0) {
-      // 全仓买入（扣手续费）
-      entryCost = cash;
-      shares = (cash * (1 - fee)) / fill;
-      boughtShares = shares;
-      cash = 0;
-      entryPrice = fill;
-      entryDate = point.t;
-      entryIndex = index;
-      entryAttributionKeys = entryAttribution(matrix, index - 1, params.combineMode);
-    } else if (signal === 0 && shares > 0) {
-      cash = shares * fill * (1 - fee);
-      const pnl = cash - entryCost;
-      const exitKeys = exitAttribution(matrix, index - 1, params.combineMode);
+    const sell = (price: number, exitKeys: string[], stop: Trade["stop"]) => {
+      const proceeds = shares * price * (1 - fee);
+      const pnl = proceeds - entryCost;
+      cash += proceeds;
+      shares = 0;
       trades.push({
         entryDate,
         entryPrice,
         exitDate: point.t,
-        exitPrice: fill,
+        exitPrice: price,
         shares: Number(boughtShares.toFixed(4)),
+        weight: entryWeight * 100,
         pnl: Number(pnl.toFixed(2)),
         pnlPercent: (pnl / entryCost) * 100,
         days: Math.max(1, Math.round((point.t - entryDate) / 86_400)),
         bars: index - entryIndex,
         entryKeys: entryAttributionKeys,
         exitKeys,
-        reason: formatExitReason(exitKeys.map(strategyExitText)),
+        stop,
+        reason:
+          stop === null
+            ? formatExitReason(exitKeys.map(strategyExitText))
+            : stopText(stop),
       });
-      shares = 0;
+    };
+
+    if (signal === 0 || (stoppedPeak !== null && points[index - 1].close > stoppedPeak)) {
+      stoppedPeak = null;
+    }
+    if (signal === 1 && shares === 0 && stoppedPeak === null) {
+      const volatility =
+        risk.targetVolatility > 0 ? recentVolatility(points, index - 1, periodsPerYear) : null;
+      entryWeight =
+        volatility !== null && volatility > 0 ? Math.min(1, risk.targetVolatility / volatility) : 1;
+      entryCost = cash * entryWeight;
+      shares = (entryCost * (1 - fee)) / fill;
+      boughtShares = shares;
+      cash -= entryCost;
+      entryPrice = fill;
+      peakPrice = fill;
+      entryDate = point.t;
+      entryIndex = index;
+      entryAttributionKeys = entryAttribution(matrix, index - 1, params.combineMode);
+    } else if (signal === 0 && shares > 0) {
+      sell(fill, exitAttribution(matrix, index - 1, params.combineMode), null);
     }
 
-    if (shares > 0) heldDays += 1;
+    if (shares > 0) {
+      heldDays += 1;
+      const fixedStop = risk.stopLoss > 0 ? entryPrice * (1 - risk.stopLoss / 100) : 0;
+      const trailingStop = risk.trailingStop > 0 ? peakPrice * (1 - risk.trailingStop / 100) : 0;
+      const stopPrice = Math.max(fixedStop, trailingStop);
+      if (stopPrice > 0 && Math.min(point.low ?? point.close, point.close) <= stopPrice) {
+        sell(Math.min(fill, stopPrice), [], trailingStop > fixedStop ? "trailing" : "fixed");
+        stoppedPeak = peakPrice;
+      } else {
+        peakPrice = Math.max(peakPrice, point.high ?? point.close);
+      }
+    }
     const equity = cash + shares * point.close;
     equitySeries.push({ t: point.t, value: Number(equity.toFixed(2)) });
     priceSeries.push({ t: point.t, value: point.close });
@@ -549,6 +663,7 @@ export function runBacktest(
       lastDate: last.t,
       lastPrice: last.close,
       shares: Number(boughtShares.toFixed(4)),
+      weight: entryWeight * 100,
       pnl: Number(pnl.toFixed(2)),
       pnlPercent: (pnl / entryCost) * 100,
       days: Math.max(0, Math.round((last.t - entryDate) / 86_400)),

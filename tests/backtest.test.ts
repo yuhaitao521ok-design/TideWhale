@@ -9,6 +9,8 @@ import {
   entryAttribution,
   exitAttribution,
   resolveStrategyParams,
+  NO_RISK,
+  parseRisk,
   parseTuning,
   runBacktest,
   serializeTuning,
@@ -399,4 +401,124 @@ test("多策略回测：每笔交易的归因 = 出场那根刚翻空的策略�
       assert.equal(trade.exitKeys.includes(item.key), flipped);
     }
   }
+});
+
+/* ------------------------------ 风险控制 ------------------------------ */
+
+/** 40 根平盘 → 站上均线买入，之后按给定的几根走；信号由 price-vs-sma(30) 给出 */
+function stopSeries(after: Array<Partial<ChartPoint> & { close: number }>): ChartPoint[] {
+  const base = openCloseSeries([...Array.from({ length: 40 }, () => 100), 110]);
+  return [
+    ...base,
+    ...after.map((bar, index) => ({
+      open: bar.close,
+      high: bar.close,
+      low: bar.close,
+      volume: 1_000,
+      ...bar,
+      t: 1_600_000_000 + (41 + index) * 86_400,
+    })),
+  ];
+}
+const withRisk = (risk: Partial<typeof NO_RISK>) => ({
+  ...smaParams,
+  feeBps: 0,
+  risk: { ...NO_RISK, ...risk },
+});
+
+test("止损：盘中跌到止损价按止损价成交，没有新信号、也没涨过前高就不买回", () => {
+  const points = stopSeries([
+    { open: 200, high: 201, low: 199, close: 200 },
+    { open: 195, high: 196, low: 175, close: 190 },
+    { open: 190, high: 200, low: 189, close: 198 },
+    { open: 198, high: 201, low: 195, close: 200 },
+  ]);
+  const result = runBacktest(points, withRisk({ stopLoss: 10 }));
+  assert.equal(result.stats.tradeCount, 1);
+  assert.equal(result.trades[0].entryPrice, 200);
+  assert.equal(result.trades[0].exitPrice, 180);
+  assert.equal(result.trades[0].stop, "fixed");
+  assert.deepEqual(result.trades[0].exitKeys, []);
+  assert.ok(Math.abs(result.trades[0].pnlPercent + 10) < 1e-9);
+  assert.equal(result.openPosition, null);
+});
+
+test("止损：开盘已经跌破止损价，按开盘价成交", () => {
+  const points = stopSeries([
+    { open: 200, high: 201, low: 199, close: 200 },
+    { open: 170, high: 178, low: 165, close: 175 },
+  ]);
+  assert.equal(runBacktest(points, withRisk({ stopLoss: 10 })).trades[0].exitPrice, 170);
+});
+
+test("移动止损：跟着之前的最高价上移，不用同一根的最高价", () => {
+  const points = stopSeries([
+    { open: 200, high: 200, low: 200, close: 200 },
+    // 最高 300、最低 210：按 300 算会触发，但这一根里先后顺序未知，不触发
+    { open: 210, high: 300, low: 210, close: 290 },
+    { open: 290, high: 295, low: 260, close: 265 },
+  ]);
+  const [trade] = runBacktest(points, withRisk({ trailingStop: 10 })).trades;
+  assert.equal(trade.exitDate, points[43].t);
+  assert.equal(trade.exitPrice, 270);
+  assert.equal(trade.stop, "trailing");
+});
+
+test("止损之后，策略离场再给出新信号才重新买入", () => {
+  const points = stopSeries([
+    { open: 200, high: 200, low: 200, close: 200 },
+    { open: 190, high: 190, low: 170, close: 185 },
+    { close: 90 },
+    { close: 250 },
+    { close: 260 },
+  ]);
+  const result = runBacktest(points, withRisk({ stopLoss: 10 }));
+  assert.equal(result.trades.length, 1);
+  assert.equal(result.openPosition?.entryDate, points[45].t);
+});
+
+test("止损之后，信号一直没断，但收盘涨过止损前的最高价就买回", () => {
+  const points = stopSeries([
+    { open: 200, high: 210, low: 199, close: 205 },
+    { open: 200, high: 200, low: 170, close: 195 },
+    { open: 195, high: 209, low: 195, close: 209 },
+    { open: 209, high: 212, low: 208, close: 211 },
+    { open: 212, high: 214, low: 211, close: 213 },
+  ]);
+  const result = runBacktest(points, withRisk({ stopLoss: 10 }));
+  assert.equal(result.trades.length, 1);
+  // 第 44 根收盘 211 才超过 210，第 45 根开盘买回
+  assert.equal(result.openPosition?.entryDate, points[45].t);
+  assert.equal(result.openPosition?.entryPrice, 212);
+});
+
+test("波动仓位：波动大时少买、剩余留现金，不加杠杆；逐笔盈亏之和等于总盈亏", () => {
+  const wild = openCloseSeries(
+    Array.from({ length: 90 }, (_, i) => 100 + i + (i % 2 === 0 ? 4 : -4)),
+  );
+  const full = runBacktest(wild, { ...smaParams, feeBps: 10 });
+  const sized = runBacktest(wild, { ...withRisk({ targetVolatility: 10 }), feeBps: 10 });
+  const first = sized.trades[0] ?? sized.openPosition;
+  assert.ok(first && first.weight > 0 && first.weight < 50, `${first?.weight}`);
+  assert.ok(Math.abs(sized.stats.maxDrawdown!) < Math.abs(full.stats.maxDrawdown!));
+  const sum = sized.trades.reduce((total, item) => total + item.pnl, 0) + (sized.openPosition?.pnl ?? 0);
+  assert.ok(Math.abs(sum - sized.stats.profit!) < 0.1);
+  // 目标远高于实际波动时就是满仓
+  const loose = runBacktest(openCloseSeries(RISE_FALL), withRisk({ targetVolatility: 100 }));
+  assert.equal(loose.trades[0].weight, 100);
+});
+
+test("风险控制：链接里没写就是关闭，超出范围会夹住", () => {
+  assert.deepEqual(parseRisk(new URLSearchParams("")), NO_RISK);
+  assert.deepEqual(parseRisk(new URLSearchParams("stop=8&trail=999&vol=-3")), {
+    stopLoss: 8,
+    trailingStop: 50,
+    targetVolatility: 0,
+  });
+});
+
+test("策略名里带数字也能写进链接", () => {
+  const tuning = setStrategyParam({}, "rsi2-pullback", "oversold", 5);
+  const tune = serializeTuning(tuning, ["rsi2-pullback"]);
+  assert.deepEqual(parseTuning(new URLSearchParams({ tune }), ["rsi2-pullback"]), tuning);
 });

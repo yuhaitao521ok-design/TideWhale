@@ -13,6 +13,7 @@ import {
   rocSeries,
   smaSeries,
   stochasticK,
+  supertrendDirection,
   trixSeries,
   williamsR,
 } from "@/lib/backtest-indicators";
@@ -36,6 +37,8 @@ export interface StrategyMeta {
   /** 出场语义（如「MACD 死叉」） */
   exitText: string;
   signal: (points: ChartPoint[], params: StrategyParams) => number[];
+  /** 需要很长历史才会出信号的策略：至少要多少根 K 线（用于页面提示） */
+  minBars?: (params: StrategyParams, barsPerYear: number) => number;
 }
 
 export interface StrategyParams {
@@ -578,6 +581,87 @@ export const STRATEGIES: StrategyMeta[] = [
         } else if (holding && avg !== null && point.close < avg * 0.97) {
           holding = 0;
         }
+        return holding;
+      });
+    },
+  },
+  {
+    key: "supertrend",
+    entryText: "Supertrend 转多",
+    exitText: "Supertrend 转空",
+    label: "Supertrend",
+    summary: "用 ATR 画一条跟随价格的趋势线，收盘站上时持有，跌破就离场。",
+    pros: "离场线会随涨势上移，自带移动止损的效果，趋势里拿得住。",
+    cons: "横盘时会反复翻转，连续小亏。",
+    fields: ["slow", "multiplier"],
+    fieldLabels: { slow: "计算周期", multiplier: "ATR 倍数" },
+    defaults: { slow: 10, multiplier: 3 },
+    signal: (points, params) =>
+      supertrendDirection(
+        points,
+        Math.max(2, Math.round(params.slow)),
+        Math.max(0.5, params.multiplier),
+      ).map((direction) => (direction === 1 ? 1 : 0)),
+  },
+  {
+    key: "rsi2-pullback",
+    entryText: "RSI(2) 回调",
+    exitText: "站回短期均线",
+    label: "RSI(2) 回调",
+    summary: "价格在长期均线上方、2 日 RSI 跌到很低时买入，站回短期均线就卖出。",
+    pros: "只在上升趋势里买回调，持有时间短，胜率通常较高。",
+    cons: "单笔赚得少，遇到突然转跌时一次亏损可能抵掉多次盈利。",
+    fields: ["slow", "oversold", "fast"],
+    fieldLabels: { slow: "趋势均线", fast: "离场均线" },
+    defaults: { slow: 200, oversold: 10, fast: 5 },
+    minBars: (params) => Math.round(params.slow),
+    signal: (points, params) => {
+      const c = closes(points);
+      const strength = rsi(c, 2);
+      const trend = smaSeries(c, Math.max(2, Math.round(params.slow)));
+      const exitLine = smaSeries(c, Math.max(2, Math.round(params.fast)));
+      let holding = 0;
+      return c.map((close, index) => {
+        const value = strength[index];
+        const average = trend[index];
+        const exit = exitLine[index];
+        if (value === null || average === null || exit === null) return holding;
+        if (!holding && close > average && value < params.oversold) holding = 1;
+        else if (holding && close > exit) holding = 0;
+        return holding;
+      });
+    },
+  },
+  {
+    key: "monthly-momentum",
+    entryText: "长期动量转正",
+    exitText: "长期动量转负",
+    label: "12 个月动量",
+    summary: "每月初看一次：比 12 个月前涨了就持有，跌了就空仓。",
+    pros: "一年只判断 12 次，交易少，能避开大部分长期熊市。",
+    cons: "反应很慢，急跌和快速反弹都跟不上。",
+    fields: ["slow"],
+    fieldLabels: { slow: "回看月数" },
+    defaults: { slow: 12 },
+    minBars: (params, barsPerYear) => Math.ceil((params.slow / 12) * barsPerYear) + 1,
+    signal: (points, params) => {
+      const months = Math.max(1, Math.round(params.slow));
+      const monthOf = (seconds: number) => {
+        const date = new Date(seconds * 1000);
+        return date.getUTCFullYear() * 12 + date.getUTCMonth();
+      };
+      let holding = 0;
+      let cursor = -1;
+      return points.map((point, index) => {
+        // 只在每月第一根 K 线收盘后判断一次
+        if (index === 0 || monthOf(point.t) === monthOf(points[index - 1].t)) return holding;
+        const past = new Date(point.t * 1000);
+        past.setUTCMonth(past.getUTCMonth() - months);
+        // 半天容差：避免夏令时让月线的时间戳差一小时而错过对应那根
+        const limit = past.getTime() / 1000 + 43_200;
+        while (cursor + 1 < index && points[cursor + 1].t <= limit) cursor += 1;
+        if (cursor < 0) return holding;
+        holding = point.close > points[cursor].close ? 1 : 0;
         return holding;
       });
     },

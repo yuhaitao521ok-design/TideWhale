@@ -60,6 +60,55 @@ export function atrSeries(points: ChartPoint[], rawPeriod: number): (number | nu
   return output;
 }
 
+/** ATR 的 Wilder 平滑版（Supertrend 的通行算法） */
+export function wilderAtrSeries(points: ChartPoint[], rawPeriod: number): (number | null)[] {
+  const period = normalizePeriod(rawPeriod, 10);
+  const ranges = atrSeries(points, 1).map((value) => value ?? 0);
+  const output: (number | null)[] = new Array(points.length).fill(null);
+  if (points.length < period) return output;
+  let current = ranges.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+  output[period - 1] = current;
+  for (let index = period; index < points.length; index += 1) {
+    current = (current * (period - 1) + ranges[index]) / period;
+    output[index] = current;
+  }
+  return output;
+}
+
+/** Supertrend 方向：1 = 上升趋势，-1 = 下降趋势，null = 数据不足 */
+export function supertrendDirection(
+  points: ChartPoint[],
+  period: number,
+  multiplier: number,
+): (1 | -1 | null)[] {
+  const atr = wilderAtrSeries(points, period);
+  const middle = hl2(points);
+  let upper = 0;
+  let lower = 0;
+  let direction: 1 | -1 | null = null;
+  return points.map((point, index) => {
+    const range = atr[index];
+    if (range === null) return null;
+    const basicUpper = middle[index] + multiplier * range;
+    const basicLower = middle[index] - multiplier * range;
+    if (direction === null) {
+      upper = basicUpper;
+      lower = basicLower;
+      direction = -1;
+      return direction;
+    }
+    // 上轨只降不升、下轨只升不降，直到上一根收盘已经越过它
+    const previousClose = points[index - 1].close;
+    const previousUpper = upper;
+    const previousLower = lower;
+    upper = basicUpper < previousUpper || previousClose > previousUpper ? basicUpper : previousUpper;
+    lower = basicLower > previousLower || previousClose < previousLower ? basicLower : previousLower;
+    if (direction === -1 && point.close > upper) direction = 1;
+    else if (direction === 1 && point.close < lower) direction = -1;
+    return direction;
+  });
+}
+
 /** 随机指标 %K */
 export function stochasticK(points: ChartPoint[], rawPeriod: number): (number | null)[] {
   const period = normalizePeriod(rawPeriod, 14);
