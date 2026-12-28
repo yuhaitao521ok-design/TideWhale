@@ -7,17 +7,15 @@
  *  - 用户「点一只股票」的动作本来就在这里（批量结果点行 = 切换当前标的）。
  *
  * 口径：
- *  - 每个策略都用**同一份行情点 + 同一套其它参数**单独跑一遍（只替换 `strategies: [key]`），
- *    所以差异只来自策略本身，不来自参数漂移；
- *  - 相关性算的是**净值日收益**的皮尔逊系数，按 UTC 交易日对齐（复用 lib/quant）；
+ *  - 每个策略都用**同一份行情点**、各自的参数单独跑一遍（只替换 `strategies: [key]`）；
+ *  - 相关性算的是**净值日收益**的皮尔逊系数，按 K 线时间戳对齐；
  *  - 「买入持有」也作为一条序列参与，方便直接看出「这个策略是不是只是另一种持股」。
  */
 
 import { STRATEGIES } from "@/lib/backtest-catalog";
-import { runBacktest, type BacktestParams } from "@/lib/backtest";
+import { runBacktest, totalReturnSeries, type BacktestParams } from "@/lib/backtest";
 import { MIN_BACKTEST_BARS } from "@/lib/backtest-frame";
 import {
-  alignReturns,
   correlation,
   fisherAverageCorrelation,
   seriateCorrelation,
@@ -98,6 +96,22 @@ function equityReturns(series: { t: number; value: number }[]): TimedReturn[] {
 }
 
 /**
+ * 同一只股票的各条序列来自同一份 K 线，直接按时间戳对齐。
+ * 不能按「天」对齐：小时线一天有 7 根，会只剩最后一根。
+ */
+function alignExact(a: TimedReturn[], b: TimedReturn[]): { a: number[]; b: number[] } {
+  const right = new Map(b.map((item) => [item.t, item.r]));
+  const out: { a: number[]; b: number[] } = { a: [], b: [] };
+  for (const item of a) {
+    const other = right.get(item.t);
+    if (other === undefined) continue;
+    out.a.push(item.r);
+    out.b.push(other);
+  }
+  return out;
+}
+
+/**
  * 计算单只股票的策略相关性矩阵。
  * 行情点不足（< MIN_BACKTEST_BARS）时返回空结构，界面据此显示提示。
  */
@@ -110,10 +124,8 @@ export function buildStrategyCorrelation(
 
   const entries: StrategyCorrEntry[] = [];
 
-  // 第 0 条：买入持有（收盘价归一化，与回测里的 benchmark 同口径）
-  const closes: { t: number; value: number }[] = points
-    .filter((point) => point.close > 0)
-    .map((point) => ({ t: point.t, value: point.close }));
+  // 第 0 条：买入持有（含分红，与回测里的 benchmark 同口径）
+  const closes = totalReturnSeries(points.filter((point) => point.close > 0));
   if (closes.length >= 2) {
     const base = closes[0].value;
     const last = closes[closes.length - 1].value;
@@ -166,7 +178,7 @@ export function buildStrategyCorrelation(
     matrix[i][i] = 1;
     samples[i][i] = entries[i].timed.length;
     for (let j = i + 1; j < count; j += 1) {
-      const aligned = alignReturns(entries[i].timed, entries[j].timed);
+      const aligned = alignExact(entries[i].timed, entries[j].timed);
       const sampleCount = aligned.a.length;
       const value =
         sampleCount >= MIN_CORR_SAMPLES ? correlation(aligned.a, aligned.b) : null;

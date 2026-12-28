@@ -16,16 +16,21 @@ import { formatNumber, formatPercent, formatPrice } from "@/lib/format";
 import {
   DEFAULT_PARAMS,
   computeSignalDuties,
+  parseTuning,
+  resolveStrategyParams,
   runBacktest,
+  serializeTuning,
+  setStrategyParam,
   strategyEntryText,
   strategyExitText,
   type BacktestParams,
 } from "@/lib/backtest";
-import { STRATEGY_MAP } from "@/lib/backtest-catalog";
+import { FIELD_CONFIG, STRATEGY_MAP } from "@/lib/backtest-catalog";
 import { buildStrategyCorrelation } from "@/lib/backtest-corr";
 import {
   addSnapshot,
   buildSnapshot,
+  isLegacySnapshot,
   loadSnapshots,
   removeSnapshot,
   MAX_COMPARE,
@@ -97,6 +102,8 @@ function normalizeLibrarySymbol(value: unknown): string {
   return SYMBOL_RE.test(cleaned) ? cleaned : "";
 }
 
+const NO_POINTS: ChartPoint[] = [];
+
 const CAPITALS = [1_000, 10_000, 100_000];
 
 export default function BacktestDashboard() {
@@ -123,7 +130,10 @@ export default function BacktestDashboard() {
   const [range, setRange] = useState<RangeKey>("5Y");
   const [interval, setIntervalKey] = useState<IntervalKey>(defaultBacktestInterval("5Y"));
   const [params, setParams] = useState<BacktestParams>(DEFAULT_PARAMS);
-  const [points, setPoints] = useState<ChartPoint[]>([]);
+  /** 行情连同它属于哪个「代码 + 区间 + 周期」一起存，切换后旧行情不会顶着新名字显示 */
+  const [loaded, setLoaded] = useState<{ key: string; points: ChartPoint[] } | null>(null);
+  const chartKey = `${symbol}|${range}|${interval}`;
+  const points = loaded?.key === chartKey ? loaded.points : NO_POINTS;
   const [currency, setCurrency] = useState("USD");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -504,11 +514,14 @@ export default function BacktestDashboard() {
         }
         const data = (await response.json()) as { points: ChartPoint[]; currency: string };
         if (requestId !== requestRef.current) return;
-        setPoints(data.points ?? []);
+        setLoaded({
+          key: `${nextSymbol}|${nextRange}|${nextInterval}`,
+          points: data.points ?? [],
+        });
         setCurrency(data.currency ?? "USD");
       } catch (err) {
         if (requestId !== requestRef.current) return;
-        setPoints([]);
+        setLoaded(null);
         setError(err instanceof Error ? err.message : "加载失败");
       } finally {
         if (requestId === requestRef.current) setLoading(false);
@@ -582,14 +595,6 @@ export default function BacktestDashboard() {
     const patch: Partial<BacktestParams> = {};
     const mapping: Array<[string, keyof BacktestParams, number, number]> = [
       ["capital", "initialCapital", 100, 100_000_000],
-      ["fast", "fast", 2, 100],
-      ["slow", "slow", 2, 200],
-      ["oversold", "oversold", 5, 45],
-      ["overbought", "overbought", 55, 95],
-      ["multiplier", "multiplier", 1, 4],
-      ["signal", "signal", 2, 50],
-      ["exitLookback", "exitLookback", 2, 60],
-      ["threshold", "threshold", 1, 60],
       ["feeBps", "feeBps", 0, 50],
     ];
     for (const [queryKey, paramKey, min, max] of mapping) {
@@ -600,6 +605,7 @@ export default function BacktestDashboard() {
       ...prev,
       ...patch,
       ...(strategies.length > 0 ? { strategies } : {}),
+      tuning: parseTuning(query, strategies.length > 0 ? strategies : prev.strategies),
       ...(combine === "all" || combine === "any" ? { combineMode: combine } : {}),
     }));
 
@@ -616,19 +622,9 @@ export default function BacktestDashboard() {
     query.set("strategies", params.strategies.join(","));
     query.set("combine", params.combineMode);
     query.set("capital", String(params.initialCapital));
-    for (const key of [
-      "fast",
-      "slow",
-      "oversold",
-      "overbought",
-      "multiplier",
-      "signal",
-      "exitLookback",
-      "threshold",
-      "feeBps",
-    ] as const) {
-      query.set(key, String(params[key]));
-    }
+    query.set("feeBps", String(params.feeBps));
+    // 一律写上 tune（没改过就是空），以便和旧链接的共用参数区分
+    query.set("tune", serializeTuning(params.tuning, params.strategies));
     window.history.replaceState(null, "", `${window.location.pathname}?${query.toString()}`);
   }, [symbol, range, interval, params]);
 
@@ -954,28 +950,25 @@ export default function BacktestDashboard() {
     .map((key) => STRATEGY_MAP[key]?.label)
     .filter((label): label is string => Boolean(label));
 
-  const field = (
-    key: keyof Pick<
-      BacktestParams,
-      "fast" | "slow" | "oversold" | "overbought" | "multiplier" | "signal" | "exitLookback" | "threshold" | "feeBps"
-    >,
+  const numberInput = (
+    id: string,
     label: string,
-    min: number,
-    max: number,
-    step = 1,
+    value: number,
+    limits: { min: number; max: number; step: number },
+    onValue: (value: number) => void,
   ) => (
-    <label className="flex items-center justify-between gap-2">
+    <label key={id} className="flex items-center justify-between gap-2">
       <span className="text-[11px] text-muted-foreground">{t(label)}</span>
       <input
         type="number"
-        min={min}
-        max={max}
-        step={step}
-        value={params[key]}
+        min={limits.min}
+        max={limits.max}
+        step={limits.step}
+        value={value}
         onChange={(event) => {
-          const value = Number.parseFloat(event.target.value);
-          if (!Number.isFinite(value)) return;
-          update({ [key]: Math.min(max, Math.max(min, value)) } as Partial<BacktestParams>);
+          const next = Number.parseFloat(event.target.value);
+          if (!Number.isFinite(next)) return;
+          onValue(Math.min(limits.max, Math.max(limits.min, next)));
         }}
         aria-label={t(label)}
         className="num h-7 w-[76px] rounded-md border border-border bg-card px-2 text-right text-[12px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
@@ -983,37 +976,57 @@ export default function BacktestDashboard() {
     </label>
   );
 
-  /** 当前所选策略需要展示的参数（多个策略取并集，按固定顺序） */
-  const activeFields = useMemo(() => {
-    const order = ["fast", "slow", "oversold", "overbought", "multiplier", "signal", "exitLookback", "threshold"] as const;
-    const needed = new Set<string>();
-    for (const key of params.strategies) {
-      const meta = STRATEGY_MAP[key];
-      for (const item of meta?.fields ?? []) needed.add(item);
-    }
-    return order.filter((item) => needed.has(item));
-  }, [params.strategies]);
+  /** 每条已选策略一组参数，各用各的默认值，互不影响 */
+  const strategyFields = params.strategies.flatMap((key) => {
+    const meta = STRATEGY_MAP[key];
+    if (!meta) return [];
+    const values = resolveStrategyParams(meta, params);
+    return [
+      <div key={key} className="space-y-1.5">
+        <div className="flex h-5 items-center justify-between gap-2">
+          <span className="truncate text-[12px] font-medium text-foreground">{t(meta.label)}</span>
+          {params.tuning[key] && (
+            <button
+              type="button"
+              onClick={() =>
+                setParams((prev) => {
+                  const tuning = { ...prev.tuning };
+                  delete tuning[key];
+                  return { ...prev, tuning };
+                })
+              }
+              className="shrink-0 text-[11px] text-accent hover:underline"
+            >
+              {t("恢复默认")}
+            </button>
+          )}
+        </div>
+        {meta.fields.map((name) =>
+          numberInput(
+            `${key}.${name}`,
+            meta.fieldLabels?.[name] ?? FIELD_CONFIG[name].label,
+            values[name],
+            FIELD_CONFIG[name],
+            (value) =>
+              setParams((prev) => ({
+                ...prev,
+                tuning: setStrategyParam(prev.tuning, key, name, value),
+              })),
+          ),
+        )}
+      </div>,
+    ];
+  });
 
-  function renderField(key: (typeof activeFields)[number]) {
-    switch (key) {
-      case "fast":
-        return field("fast", "快线周期", 2, 100);
-      case "slow":
-        return field("slow", "慢线周期", 2, 200);
-      case "oversold":
-        return field("oversold", "买入阈值", 5, 45);
-      case "overbought":
-        return field("overbought", "卖出阈值", 55, 95);
-      case "multiplier":
-        return field("multiplier", "标准差倍数", 1, 4, 0.1);
-      case "signal":
-        return field("signal", "MACD 信号", 2, 50);
-      case "exitLookback":
-        return field("exitLookback", "出场回看", 2, 60);
-      case "threshold":
-        return field("threshold", "阈值", 1, 60);
-    }
-  }
+  const fillNote = result?.dividendsIncluded
+    ? t("下一根开盘成交，含手续费和分红")
+    : t("下一根开盘成交，含手续费，未含分红");
+  /** 图上的买卖点：还没卖出的那笔只标买入 */
+  const chartTrades = useMemo(() => {
+    if (!result) return [];
+    if (!result.openPosition) return result.trades;
+    return [...result.trades, { entryDate: result.openPosition.entryDate, exitDate: -1 }];
+  }, [result]);
 
   return (
     <PageShell
@@ -1201,9 +1214,15 @@ export default function BacktestDashboard() {
               />
               <StrategyPicker params={params} onChange={update} duties={strategyDuties} />
 
-              <div className="mt-3 space-y-1.5 border-t border-border pt-2">
-                {activeFields.map((key) => renderField(key))}
-                {field("feeBps", "手续费 bp", 0, 50)}
+              <div className="mt-3 space-y-3 border-t border-border pt-2">
+                {strategyFields}
+                {numberInput(
+                  "feeBps",
+                  "手续费 bp",
+                  params.feeBps,
+                  { min: 0, max: 50, step: 1 },
+                  (value) => update({ feeBps: value }),
+                )}
               </div>
             </div>
           </section>
@@ -1229,6 +1248,7 @@ export default function BacktestDashboard() {
               done={batch.done}
               total={batch.total}
               rangeLabel={t(RANGE_CONFIG[batch.range].label)}
+              interval={batch.interval}
               intervalLabel={t(INTERVAL_CONFIG[batch.interval].label)}
               onSelect={commitSymbol}
               onClose={() => {
@@ -1254,7 +1274,7 @@ export default function BacktestDashboard() {
                 {t("重试")}
               </button>
             </div>
-          ) : loading && !result ? (
+          ) : (loading || loaded?.key !== chartKey) && !result ? (
             <div className="space-y-3">
               <div className="skeleton h-[76px] rounded-xl" />
               <div className="skeleton h-[360px] rounded-xl" />
@@ -1282,7 +1302,7 @@ export default function BacktestDashboard() {
                   {loading && (
                     <span className="h-2.5 w-2.5 animate-spin rounded-full border border-accent border-t-transparent" />
                   )}
-                  {t("按收盘价成交，含手续费")}
+                  {fillNote}
                 </span>
               </div>
 
@@ -1304,7 +1324,7 @@ export default function BacktestDashboard() {
                   { label: t("最大回撤"), value: formatPercent(result.stats.maxDrawdown), tone: false },
                   { label: t("夏普"), value: formatNumber(result.stats.sharpe, 2), tone: null },
                   { label: t("胜率"), value: formatPercent(result.stats.winRate, 1).replace("+", ""), tone: null },
-                  { label: t("交易次数"), value: String(result.stats.tradeCount), tone: null },
+                  { label: result.openPosition ? t("交易次数（含持有中）") : t("交易次数"), value: String(result.stats.tradeCount), tone: null },
                   { label: t("平均持仓"), value: result.stats.avgDays === null ? "--" : `${formatNumber(result.stats.avgDays, 0)} ${t("天")}`, tone: null },
                   { label: t("持仓占比"), value: formatPercent(result.stats.exposure, 1).replace("+", ""), tone: null },
                 ].map((item) => (
@@ -1366,6 +1386,14 @@ export default function BacktestDashboard() {
                             className="num"
                           >
                             {item.label}
+                            {isLegacySnapshot(item) && (
+                              <span
+                                className="ml-1 rounded bg-muted px-1 text-[10px] font-normal text-muted-foreground"
+                                title={t("用旧的计算方法保存，和现在的结果不能直接比较，建议重新保存")}
+                              >
+                                {t("旧算法")}
+                              </span>
+                            )}
                           </button>
                           <button
                             type="button"
@@ -1432,7 +1460,7 @@ export default function BacktestDashboard() {
                   equity={result.equity}
                   benchmark={result.benchmark}
                   price={result.price}
-                  trades={result.trades}
+                  trades={chartTrades}
                   currency={currency}
                   overlays={compareOverlays}
                   labels={{
@@ -1484,16 +1512,16 @@ export default function BacktestDashboard() {
                   <h2 className="text-[15px] font-bold">
                     {t("交易明细")}
                     <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11.5px] font-normal text-muted-foreground">
-                      {result.trades.length}
+                      {result.stats.tradeCount}
                     </span>
                   </h2>
                   <span className="text-[11.5px] text-muted-foreground">
-                    {t("按收盘价成交，含手续费")}
+                    {fillNote}
                   </span>
                 </div>
-                {result.trades.length === 0 ? (
+                {result.stats.tradeCount === 0 ? (
                   <p className="px-4 py-4 text-[13px] text-muted-foreground">
-                    {t("该参数区间内没有完整交易")}
+                    {t("该参数区间内没有触发交易")}
                   </p>
                 ) : (
                   <div className="max-h-[380px] overflow-auto scroll-thin">
@@ -1566,6 +1594,48 @@ export default function BacktestDashboard() {
                             </td>
                           </tr>
                         ))}
+                        {result.openPosition && (
+                          <tr className="border-t border-border/60 bg-accent-soft/40">
+                            <td className="num px-3 py-1.5">
+                              {formatDay(result.openPosition.entryDate)} ·{" "}
+                              {formatPrice(result.openPosition.entryPrice, currency)}
+                            </td>
+                            <td className="num px-3 py-1.5 text-muted-foreground">
+                              {t("现价")} {formatPrice(result.openPosition.lastPrice, currency)}
+                            </td>
+                            <td className="num px-3 py-1.5 text-right text-muted-foreground">
+                              {formatNumber(result.openPosition.shares, 2)}
+                            </td>
+                            <td
+                              className={`num px-3 py-1.5 text-right ${
+                                result.openPosition.pnl >= 0 ? "text-positive-text" : "text-negative-text"
+                              }`}
+                            >
+                              {formatPrice(result.openPosition.pnl, currency)}
+                            </td>
+                            <td
+                              className={`num px-3 py-1.5 text-right ${
+                                result.openPosition.pnl >= 0 ? "text-positive-text" : "text-negative-text"
+                              }`}
+                            >
+                              {formatPercent(result.openPosition.pnlPercent)}
+                            </td>
+                            <td className="num px-3 py-1.5 text-right text-muted-foreground">
+                              {result.openPosition.days}
+                            </td>
+                            <td className="px-3 py-1.5">
+                              <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11.5px] text-accent">
+                                {result.openPosition.entryKeys
+                                  .slice(0, 2)
+                                  .map((key) => t(strategyEntryText(key)))
+                                  .join(" / ")}
+                              </span>
+                            </td>
+                            <td className="px-3 py-1.5 text-[11.5px] text-muted-foreground">
+                              {t("持有中")}
+                            </td>
+                          </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -1580,7 +1650,11 @@ export default function BacktestDashboard() {
 }
 
 function formatDay(timestamp: number): string {
-  return new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit" }).format(
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(
     new Date(timestamp * 1000),
   );
 }

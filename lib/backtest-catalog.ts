@@ -26,11 +26,11 @@ export interface StrategyMeta {
   pros: string;
   cons: string;
   /** 需要显示哪些参数 */
-  fields: Array<
-    "fast" | "slow" | "oversold" | "overbought" | "multiplier" | "signal" | "exitLookback" | "threshold"
-  >;
-  /** 该策略的默认参数覆盖 */
-  defaults?: Partial<Record<string, number>>;
+  fields: StrategyField[];
+  /** 参数在这条策略里的叫法（同一个字段在不同策略里含义不同），缺省用通用名 */
+  fieldLabels?: Partial<Record<StrategyField, string>>;
+  /** 该策略自己的默认参数；没写的字段用 `BASE_STRATEGY_PARAMS` */
+  defaults?: Partial<StrategyParams>;
   /** 进场语义（如「MACD 金叉」） */
   entryText: string;
   /** 出场语义（如「MACD 死叉」） */
@@ -48,6 +48,35 @@ export interface StrategyParams {
   exitLookback: number;
   threshold: number;
 }
+
+export type StrategyField = keyof StrategyParams;
+
+/** 策略没有声明自己的默认值时使用 */
+export const BASE_STRATEGY_PARAMS: StrategyParams = {
+  fast: 10,
+  slow: 30,
+  oversold: 30,
+  overbought: 70,
+  multiplier: 2,
+  signal: 9,
+  exitLookback: 10,
+  threshold: 25,
+};
+
+/** 每个参数的通用名称与可输入范围（输入框和分享链接共用同一套范围） */
+export const FIELD_CONFIG: Record<
+  StrategyField,
+  { label: string; min: number; max: number; step: number }
+> = {
+  fast: { label: "快线周期", min: 2, max: 100, step: 1 },
+  slow: { label: "慢线周期", min: 2, max: 200, step: 1 },
+  oversold: { label: "买入阈值", min: 5, max: 45, step: 1 },
+  overbought: { label: "卖出阈值", min: 55, max: 95, step: 1 },
+  multiplier: { label: "标准差倍数", min: 1, max: 4, step: 0.1 },
+  signal: { label: "信号周期", min: 2, max: 50, step: 1 },
+  exitLookback: { label: "出场回看", min: 2, max: 60, step: 1 },
+  threshold: { label: "阈值", min: 1, max: 60, step: 1 },
+};
 
 /** 连续交叉检测：a 在 b 之上则持有 */
 function crossHold(a: (number | null)[], b: (number | null)[]): number[] {
@@ -139,6 +168,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "同时反映趋势与动量，趋势行情中信号相对稳健。",
     cons: "本质上仍是均线差，盘整时容易连续假金叉。",
     fields: ["fast", "slow", "signal"],
+    defaults: { fast: 12, slow: 26, signal: 9 },
     signal: (points, params) => {
       const result = macd(
         closes(points),
@@ -158,6 +188,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "数值与价格量级无关，不同股票之间可以直接对比强弱。",
     cons: "灵敏度与 MACD 接近，同样存在滞后与假信号。",
     fields: ["fast", "slow", "signal"],
+    defaults: { fast: 12, slow: 26, signal: 9 },
     signal: (points, params) => {
       const result = ppoSeries(
         closes(points),
@@ -177,6 +208,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "多重平滑过滤噪音，假信号比 MACD 少。",
     cons: "平滑越多滞后越大，急涨急跌时反应慢。",
     fields: ["slow"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 15 },
     signal: (points, params) => {
       const values = trixSeries(closes(points), Math.max(2, Math.round(params.slow)));
       return values.map((value) => (value !== null && value > 0 ? 1 : 0));
@@ -191,6 +224,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "震荡市里低买高卖效果明显，参数直观。",
     cons: "单边下跌时容易越跌越买；单边上涨时过早离场。",
     fields: ["slow", "oversold", "overbought"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 14, oversold: 30, overbought: 70 },
     signal: (points, params) =>
       bandHold(rsi(closes(points), Math.max(2, Math.round(params.slow))), params.oversold, params.overbought),
   },
@@ -203,6 +238,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "短线灵敏，适合波动较大的标的做波段。",
     cons: "非常容易在强势趋势中提前卖出，假信号偏多。",
     fields: ["slow", "oversold", "overbought"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 14, oversold: 20, overbought: 80 },
     signal: (points, params) =>
       bandHold(stochasticK(points, Math.max(2, Math.round(params.slow))), params.oversold, params.overbought),
   },
@@ -215,6 +252,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "对顶部底部反应快，适合抓短线反弹。",
     cons: "噪音大，趋势中会频繁反向操作。",
     fields: ["slow", "oversold", "overbought"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 14, oversold: 20, overbought: 80 },
     signal: (points, params) => {
       const values = williamsR(points, Math.max(2, Math.round(params.slow)));
       const enterBelow = -100 + params.oversold;
@@ -231,6 +270,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "对极端偏离敏感，能抓住恐慌性下跌后的反弹。",
     cons: "强趋势里 CCI 会长时间停留在极值，容易过早进场。",
     fields: ["slow"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 20 },
     signal: (points, params) =>
       bandHold(cciSeries(points, Math.max(2, Math.round(params.slow))), -100, 100),
   },
@@ -243,6 +284,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "能捕捉到放量突破的加速段，趋势市场表现好。",
     cons: "震荡市里上轨假突破多，容易买在短期高点。",
     fields: ["slow", "multiplier"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 20, multiplier: 2 },
     signal: (points, params) => {
       const c = closes(points);
       const bands = bollinger(c, Math.max(2, Math.round(params.slow)), Math.max(0.5, params.multiplier));
@@ -266,6 +309,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "震荡行情里胜率较高，仓位时间短、资金效率高。",
     cons: "趋势性下跌时会不断接刀，需要配合止损。",
     fields: ["slow", "multiplier"],
+    fieldLabels: { slow: "计算周期" },
+    defaults: { slow: 20, multiplier: 2 },
     signal: (points, params) => {
       const c = closes(points);
       const bands = bollinger(c, Math.max(2, Math.round(params.slow)), Math.max(0.5, params.multiplier));
@@ -289,6 +334,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "通道宽度随波动自适应，比固定百分比通道更稳。",
     cons: "波动骤增时通道快速张开，追高容易吃亏。",
     fields: ["slow", "multiplier"],
+    fieldLabels: { slow: "计算周期", multiplier: "ATR 倍数" },
+    defaults: { slow: 20, multiplier: 2 },
     signal: (points, params) => {
       const c = closes(points);
       const period = Math.max(2, Math.round(params.slow));
@@ -316,6 +363,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "最经得起时间考验的趋势跟随法，能吃到长趋势。",
     cons: "胜率天然偏低（靠盈亏比获利），震荡期回撤明显。",
     fields: ["slow", "exitLookback"],
+    fieldLabels: { slow: "突破回看" },
+    defaults: { slow: 20, exitLookback: 10 },
     signal: (points, params) => {
       const lookback = Math.max(3, Math.round(params.slow));
       const exitLookback = Math.max(2, Math.round(params.exitLookback));
@@ -342,6 +391,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "极少参数、几乎不会过拟合，是很好的仓位开关。",
     cons: "均线附近反复穿越会造成连续小亏。",
     fields: ["slow"],
+    fieldLabels: { slow: "均线周期" },
     signal: (points, params) => {
       const c = closes(points);
       const average = smaSeries(c, Math.max(2, Math.round(params.slow)));
@@ -360,6 +410,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "趋势与动量共振，能显著减少无效交易和回撤。",
     cons: "进场更晚，反弹初期容易错过一段。",
     fields: ["slow"],
+    fieldLabels: { slow: "计算周期" },
     signal: (points, params) => {
       const c = closes(points);
       const period = Math.max(2, Math.round(params.slow));
@@ -381,6 +432,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "逻辑最直白，牛市中能持续待在场内。",
     cons: "拐点处反应慢，急跌时会完整吃到第一段回撤。",
     fields: ["slow", "threshold"],
+    fieldLabels: { slow: "计算周期", threshold: "涨幅阈值 %" },
     // threshold 语义是「N 日涨跌幅（%）」，与 ADX 的 25 不同，这里给 5%
     defaults: { threshold: 5 },
     signal: (points, params) => {
@@ -397,6 +449,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "对趋势转向比较敏感，参数少。",
     cons: "横盘时 0 轴反复穿越，交易次数过多。",
     fields: ["slow"],
+    fieldLabels: { slow: "计算周期" },
     signal: (points, params) => {
       const values = rocSeries(closes(points), Math.max(2, Math.round(params.slow)));
       return values.map((value) => (value !== null && value > 0 ? 1 : 0));
@@ -411,6 +464,8 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "能过滤掉大部分无趋势的震荡行情，回撤更小。",
     cons: "ADX 本身就滞后，往往在趋势中段才入场。",
     fields: ["slow", "threshold"],
+    fieldLabels: { slow: "计算周期", threshold: "ADX 阈值" },
+    defaults: { slow: 14, threshold: 25 },
     signal: (points, params) => {
       const c = closes(points);
       const period = Math.max(2, Math.round(params.slow));
@@ -432,6 +487,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "短线胜率不错，与趋势策略相关性低，适合组合。",
     cons: "遇到单边下跌会连续接刀，必须靠仓位控制。",
     fields: ["slow", "threshold"],
+    fieldLabels: { slow: "连跌根数", threshold: "反弹目标 %" },
     // threshold 语义是「反弹目标（%）」，25% 太苛刻几乎不触发；slow 是连跌天数，30 天也极罕见
     defaults: { threshold: 4, slow: 3 },
     signal: (points, params) => {
@@ -442,6 +498,8 @@ export const STRATEGIES: StrategyMeta[] = [
       let entryPrice = 0;
       return c.map((close, index) => {
         if (holding) {
+          // 信号后的下一根开盘才真正买入，反弹幅度从实际买入价算起
+          if (entryPrice === 0) entryPrice = points[index].open || close;
           if (entryPrice > 0 && close / entryPrice - 1 >= target) holding = 0;
           return holding;
         }
@@ -453,7 +511,7 @@ export const STRATEGIES: StrategyMeta[] = [
         }
         if (streak >= streakNeeded) {
           holding = 1;
-          entryPrice = close;
+          entryPrice = 0;
         }
         return holding;
       });
@@ -468,6 +526,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "用成交量确认突破，假突破明显更少。",
     cons: "放量往往已在高位，追进去后回撤可能较大。",
     fields: ["slow", "fast"],
+    fieldLabels: { slow: "突破回看", fast: "均量周期" },
     signal: (points, params) => {
       const c = closes(points);
       const h = highs(points);
@@ -499,6 +558,7 @@ export const STRATEGIES: StrategyMeta[] = [
     pros: "买点更便宜，止损参考清晰，盈亏比更好。",
     cons: "强趋势里可能等不到回踩，直接错过行情。",
     fields: ["slow"],
+    fieldLabels: { slow: "突破回看" },
     signal: (points, params) => {
       const c = closes(points);
       const h = highs(points);

@@ -88,3 +88,12 @@ test("数据不足：少于引擎下限时返回空结构（界面据此显示�
   assert.equal(result.matrix.length, 0);
   assert.equal(result.average, null);
 });
+
+test("小时线：一天多根都参与计算，不会只剩每天最后一根", () => {
+  const hourly = makeSeries(320).map((point, index) => ({
+    ...point,
+    t: Date.UTC(2023, 0, 3) / 1000 + Math.floor(index / 7) * 86_400 + (index % 7) * 3_600,
+  }));
+  const result = buildStrategyCorrelation(hourly, DEFAULT_PARAMS, "60m");
+  assert.equal(result.samples[0][1], 319);
+});

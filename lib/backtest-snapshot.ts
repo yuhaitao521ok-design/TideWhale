@@ -37,6 +37,11 @@ export interface BacktestSnapshot {
   createdAt: number;
 }
 
+/** 旧版快照（按当天收盘价成交、所有策略共用参数），和现在的结果不能直接比 */
+export function isLegacySnapshot(snapshot: BacktestSnapshot): boolean {
+  return !("tuning" in snapshot.params);
+}
+
 /** 均匀降采样到 max 个点（保留首尾） */
 export function downsample<T>(items: T[], max = MAX_EQUITY_POINTS): T[] {
   if (items.length <= max) return [...items];

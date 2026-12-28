@@ -9,7 +9,10 @@ import {
   entryAttribution,
   exitAttribution,
   resolveStrategyParams,
+  parseTuning,
   runBacktest,
+  serializeTuning,
+  setStrategyParam,
 } from "@/lib/backtest";
 import { STRATEGY_MAP } from "@/lib/backtest-catalog";
 import {
@@ -181,21 +184,105 @@ test("最长回撤口径：未收复算到最后一根", () => {
   assert.equal(drawdownInfo(equity).longestDays, 3);
 });
 
-test("策略默认参数：用户未改时用策略建议值，改过则尊重用户", () => {
-  const momentumMeta = STRATEGY_MAP["momentum"];
-  assert.equal(resolveStrategyParams(momentumMeta, DEFAULT_PARAMS).threshold, 5);
-  assert.equal(
-    resolveStrategyParams(momentumMeta, { ...DEFAULT_PARAMS, threshold: 10 }).threshold,
-    10,
-  );
+test("策略参数：各用各的默认值，改动只影响被改的那条策略", () => {
+  const rsi = STRATEGY_MAP["rsi-reversal"];
+  const macd = STRATEGY_MAP["macd-cross"];
+  assert.equal(resolveStrategyParams(rsi, DEFAULT_PARAMS).slow, 14);
+  assert.equal(resolveStrategyParams(macd, DEFAULT_PARAMS).slow, 26);
+  assert.equal(resolveStrategyParams(STRATEGY_MAP["momentum"], DEFAULT_PARAMS).threshold, 5);
 
-  const reversalMeta = STRATEGY_MAP["consecutive-reversal"];
-  const resolved = resolveStrategyParams(reversalMeta, DEFAULT_PARAMS);
-  assert.equal(resolved.slow, 3);
-  assert.equal(resolved.threshold, 4);
-  assert.equal(
-    resolveStrategyParams(reversalMeta, { ...DEFAULT_PARAMS, slow: 5 }).slow,
-    5,
+  const tuning = setStrategyParam({}, "rsi-reversal", "slow", 30);
+  assert.equal(resolveStrategyParams(rsi, { tuning }).slow, 30);
+  assert.equal(resolveStrategyParams(macd, { tuning }).slow, 26);
+  // 超出范围会夹住；改回默认值就不再记录
+  assert.equal(setStrategyParam({}, "rsi-reversal", "slow", 999)["rsi-reversal"].slow, 200);
+  assert.deepEqual(setStrategyParam(tuning, "rsi-reversal", "slow", 14), {});
+  // 策略没有的参数不接受
+  assert.deepEqual(setStrategyParam({}, "rsi-reversal", "fast", 5), {});
+});
+
+test("策略参数写进链接再读回来不变；旧链接只保留用户改过的值", () => {
+  const tuning = setStrategyParam(
+    setStrategyParam({}, "rsi-reversal", "slow", 20),
+    "boll-breakout",
+    "multiplier",
+    2.5,
+  );
+  const keys = ["rsi-reversal", "boll-breakout"];
+  const query = new URLSearchParams({ tune: serializeTuning(tuning, keys) });
+  assert.deepEqual(parseTuning(new URLSearchParams(query.toString()), keys), tuning);
+  assert.deepEqual(parseTuning(new URLSearchParams({ tune: "bad,__proto__.slow:3,x.y:1" }), keys), {});
+
+  const old = new URLSearchParams("fast=10&slow=50&oversold=30&overbought=70");
+  assert.deepEqual(parseTuning(old, ["rsi-reversal"]), { "rsi-reversal": { slow: 50 } });
+  assert.deepEqual(parseTuning(new URLSearchParams("slow=30"), ["rsi-reversal"]), {});
+});
+
+/** 40 根平盘后连续上涨，最后按需要下跌；开盘价和收盘价故意不同 */
+function openCloseSeries(closes: number[]): ChartPoint[] {
+  return closes.map((close, index) => ({
+    t: 1_600_000_000 + index * 86_400,
+    open: close - 0.5,
+    high: close + 1,
+    low: close - 1,
+    close,
+    volume: 1_000,
+  }));
+}
+const RISE_FALL = [
+  ...Array.from({ length: 40 }, () => 100),
+  ...Array.from({ length: 20 }, (_, i) => 101 + i),
+  ...Array.from({ length: 30 }, (_, i) => 119 - i),
+];
+const smaParams = { ...DEFAULT_PARAMS, strategies: ["price-vs-sma"] };
+
+test("成交价：收盘出信号，下一根开盘成交；每笔盈亏和账户变化一致", () => {
+  const points = openCloseSeries(RISE_FALL);
+  const result = runBacktest(points, { ...smaParams, feeBps: 50 });
+  assert.equal(result.trades.length, 1);
+  const [trade] = result.trades;
+  // 第 40 根收盘首次站上均线，第 41 根开盘买入
+  assert.equal(trade.entryDate, points[41].t);
+  assert.equal(trade.entryPrice, points[41].open);
+  const exitIndex = points.findIndex((point) => point.t === trade.exitDate);
+  assert.equal(trade.exitPrice, points[exitIndex].open);
+  // 买卖两次手续费都算进盈亏
+  assert.ok(Math.abs(trade.pnl - (result.stats.profit ?? 0)) < 0.02);
+});
+
+test("最后一根才出现的信号不成交", () => {
+  const points = openCloseSeries([...Array.from({ length: 40 }, () => 100), 105]);
+  const result = runBacktest(points, smaParams);
+  assert.equal(result.openPosition, null);
+  assert.equal(result.stats.tradeCount, 0);
+  assert.equal(result.stats.finalValue, 10_000);
+});
+
+test("还没卖出的持仓：计入交易次数、不计入胜率，盈亏等于账户变化", () => {
+  const result = runBacktest(openCloseSeries(RISE_FALL.slice(0, 60)), smaParams);
+  assert.equal(result.trades.length, 0);
+  assert.ok(result.openPosition);
+  assert.equal(result.stats.tradeCount, 1);
+  assert.equal(result.stats.winRate, null);
+  assert.ok(Math.abs(result.openPosition.pnl - (result.stats.profit ?? 0)) < 0.02);
+});
+
+test("分红：有复权价时策略和买入持有都计入，成交价仍是真实股价", () => {
+  const plain = openCloseSeries(RISE_FALL.slice(0, 60));
+  // 第 50 根除息约 2%：之前的复权价都低 2%
+  const paid = plain.map((point, index) => ({
+    ...point,
+    adjClose: index < 50 ? point.close * 0.98 : point.close,
+  }));
+  const before = runBacktest(plain, smaParams);
+  const after = runBacktest(paid, smaParams);
+  assert.equal(before.dividendsIncluded, false);
+  assert.equal(after.dividendsIncluded, true);
+  assert.equal(after.openPosition?.entryPrice, before.openPosition?.entryPrice);
+  assert.ok(Math.abs(after.stats.finalValue! / before.stats.finalValue! - 1 / 0.98) < 1e-4);
+  const growth = (value: number | null) => 1 + (value ?? 0) / 100;
+  assert.ok(
+    Math.abs(growth(after.stats.benchmarkReturn) / growth(before.stats.benchmarkReturn) - 1 / 0.98) < 1e-6,
   );
 });
 
@@ -293,8 +380,9 @@ test("多策略回测：每笔交易的归因 = 出场那根刚翻空的策略�
     assert.ok(trade.entryKeys.length > 0, "每笔交易都有进场归因");
     assert.ok(trade.reason.includes("离场"));
 
-    const exitIndex = points.findIndex((point) => point.t === trade.exitDate);
-    const entryIndex = points.findIndex((point) => point.t === trade.entryDate);
+    // 信号在成交的前一根
+    const exitIndex = points.findIndex((point) => point.t === trade.exitDate) - 1;
+    const entryIndex = points.findIndex((point) => point.t === trade.entryDate) - 1;
     // 归因必须与进出场时刻的信号矩阵一致（不再是拍脑袋取第一个策略）
     assert.deepEqual(trade.exitKeys, exitAttribution(matrix, exitIndex, "any"));
     assert.deepEqual(trade.entryKeys, entryAttribution(matrix, entryIndex, "any"));

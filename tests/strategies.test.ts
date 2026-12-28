@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { DEFAULT_PARAMS, buildSignalMatrix, computeSignalDuties } from "@/lib/backtest";
+import { DEFAULT_PARAMS, buildSignalMatrix, computeSignalDuties, resolveStrategyParams } from "@/lib/backtest";
 import { STRATEGIES, type StrategyParams } from "@/lib/backtest-catalog";
 import {
   adxSeries,
@@ -164,4 +164,22 @@ test("指标层：空数组输入安全", () => {
   assert.deepEqual(bollinger([], 5).upper, []);
   assert.deepEqual(rocSeries([], 5), []);
   assert.deepEqual(stochasticK([], 5), []);
+});
+
+test("所有策略都不偷看未来：只给前 N 根，信号与完整数据的前 N 根一致", () => {
+  const points = walk(400);
+  for (const meta of STRATEGIES) {
+    const params = resolveStrategyParams(meta, DEFAULT_PARAMS);
+    const full = meta.signal(points, params);
+    for (let length = 60; length <= 400; length += 17) {
+      const partial = meta.signal(points.slice(0, length), params);
+      assert.deepEqual(partial, full.slice(0, length), `${meta.key} 在第 ${length} 根用到了之后的数据`);
+    }
+  }
+});
+
+test("TRIX：第一个有效值出现在三层 EMA 都算完之后", () => {
+  const values = trixSeries(walk(120).map((point) => point.close), 15);
+  assert.equal(values.findIndex((value) => value !== null), 3 * (15 - 1) + 1);
+  assert.notEqual(values[119], null);
 });
