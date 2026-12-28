@@ -196,7 +196,9 @@ async function collectWithServiceRole(
       countRows("/rest/v1/price_alerts?status=eq.active"),
       countRows(`/rest/v1/alert_events?triggered_at=gte.${encoded}`),
       countRows("/rest/v1/share_links"),
-      countRows(`/rest/v1/share_links?revoked_at=is.null&expires_at=gt.${encoded}`),
+      countRows(
+        `/rest/v1/share_links?revoked_at=is.null&or=(expires_at.is.null,expires_at.gt.${encodeURIComponent(now.toISOString())})`,
+      ),
       countRows(`/rest/v1/job_runs?started_at=gte.${encoded}`),
       countRows(`/rest/v1/job_runs?started_at=gte.${encoded}&status=in.(error,partial)`),
     ]),

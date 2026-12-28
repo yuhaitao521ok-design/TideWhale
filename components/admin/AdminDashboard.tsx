@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import AdminInsights from "@/components/admin/AdminInsights";
 import UserDirectory from "@/components/admin/UserDirectory";
 import AuthMenu from "@/components/AuthMenu";
 import BrandMark from "@/components/BrandMark";
@@ -164,10 +165,10 @@ function ActivityPanel({ title, rows }: { title: string; rows: ActivityRow[] }) 
   );
 }
 
-type AdminTab = "overview" | "users" | "activity";
+type AdminTab = "overview" | "insights" | "users" | "activity";
 
 /**
- * 运营后台：总览 / 用户管理 / 最近动态 三个标签页。
+ * 运营后台：总览 / 数据分析 / 用户管理 / 最近动态 四个标签页。
  *
  * 配色与明暗跟随前台（`PaletteProvider` 写在 `<html>` 上），后台不再有自己的外观设置；
  * 要改就用右上角同一个头像菜单。
@@ -206,6 +207,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
 
   const tabs: Array<{ key: AdminTab; label: string }> = [
     { key: "overview", label: t("总览") },
+    { key: "insights", label: t("数据分析") },
     { key: "users", label: t("用户管理") },
     { key: "activity", label: t("最近动态") },
   ];
@@ -260,7 +262,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
           </button>
         </div>
 
-        <div role="tablist" aria-label={t("后台管理")} className="mb-5 mt-5 flex gap-5 border-b border-border">
+        <div role="tablist" aria-label={t("后台管理")} className="mb-5 mt-5 flex gap-4 border-b sm:gap-5 border-border">
           {tabs.map((item) => (
             <button
               key={item.key}
@@ -270,7 +272,7 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
               aria-selected={tab === item.key}
               aria-controls="admin-panel"
               onClick={() => setTab(item.key)}
-              className={`-mb-px h-10 border-b-2 text-[14px] font-medium transition-colors ${
+              className={`-mb-px h-10 whitespace-nowrap border-b-2 text-[14px] font-medium transition-colors ${
                 tab === item.key
                   ? "border-accent text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -369,6 +371,8 @@ export default function AdminDashboard({ data }: { data: AdminOverview }) {
               </div>
             </div>
           )}
+
+          {tab === "insights" && <AdminInsights refreshKey={data.time} />}
 
           {tab === "users" && (
             <UserDirectory canManage={viewer.canManage} viewerEmail={viewer.email} />
