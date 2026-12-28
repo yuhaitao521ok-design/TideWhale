@@ -5,7 +5,7 @@ import PageShell from "@/components/PageShell";
 import DrawdownChart from "@/components/backtest/DrawdownChart";
 import EquityChart from "@/components/backtest/EquityChart";
 import BatchResults from "@/components/backtest/BatchResults";
-import BacktestGuide, { StepHeading } from "@/components/backtest/BacktestGuide";
+import BacktestGuide, { CollapsibleStep, StepHeading } from "@/components/backtest/BacktestGuide";
 import NumberField from "@/components/backtest/NumberField";
 import StrategyPicker from "@/components/backtest/StrategyPicker";
 import StrategyCorrelationMatrix from "@/components/backtest/StrategyCorrelationMatrix";
@@ -132,6 +132,7 @@ export default function BacktestDashboard() {
     total: number;
   } | null>(null);
   const batchRef = useRef(0);
+  const resultRef = useRef<HTMLElement | null>(null);
   const batchAbortRef = useRef<AbortController | null>(null);
   const [range, setRange] = useState<RangeKey>("5Y");
   const [interval, setIntervalKey] = useState<IntervalKey>(defaultBacktestInterval("5Y"));
@@ -1063,6 +1064,12 @@ export default function BacktestDashboard() {
     (field) => `${t(RISK_CONFIG[field].label)} ${params.risk[field]}`,
   );
 
+  const moneySummary = [
+    `$${params.initialCapital.toLocaleString("en-US")}`,
+    `${params.feeBps} bp`,
+    ...(riskLabels.length > 0 ? riskLabels : [t("止损未开")]),
+  ].join(" · ");
+
   const fillNote = result?.dividendsIncluded
     ? t("下一根开盘成交，含手续费和分红")
     : t("下一根开盘成交，含手续费，未含分红");
@@ -1105,12 +1112,30 @@ export default function BacktestDashboard() {
         </>
       }
     >
+      {result && (
+        <button
+          type="button"
+          onClick={() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="mb-3 flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-[13px] lg:hidden"
+        >
+          <span className="num min-w-0 truncate text-muted-foreground">
+            {symbol} · {t("策略收益")}{" "}
+            <b
+              className={
+                (result.stats.totalReturn ?? 0) >= 0 ? "text-positive-text" : "text-negative-text"
+              }
+            >
+              {formatPercent(result.stats.totalReturn)}
+            </b>
+          </span>
+          <span className="shrink-0 font-medium text-accent">{t("查看结果")} ↓</span>
+        </button>
+      )}
       <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[400px_minmax(0,1fr)]">
-        <aside className="min-w-0 space-y-3">
+        <aside className="min-w-0 space-y-3 lg:sticky lg:top-[84px] lg:max-h-[calc(100dvh-100px)] lg:self-start lg:overflow-y-auto lg:pr-1 scroll-thin">
           <BacktestGuide />
 
-          {/* 标的与区间 / 标的库 / 初始资金 / 策略：四步放在同一张卡里，
-              用分隔线 + 数字编号串起来，新用户顺着 1→4 从上到下填即可 */}
+          {/* 常用的两步（标的、策略）一直展开；资金风控和标的库收起，只显示当前设置 */}
           <section className="overflow-hidden tech-card">
             <div className="p-3">
               <StepHeading
@@ -1175,60 +1200,50 @@ export default function BacktestDashboard() {
                       </button>
                     ))}
                   </div>
+                  <details className="mt-1.5 text-[11.5px] text-muted-foreground">
+                    <summary className="cursor-pointer hover:text-foreground">
+                      {t("怎么选 K 线周期？")}
+                    </summary>
+            <ul className="mt-1 space-y-1 leading-[18px]">
+              <li>{t("日线是最常用的回测粒度：数据完整、信号稳定，适合大多数中长线策略。")}</li>
+              <li>{t("5 年以上的长线可切到周线或月线：噪音更少、交易更少，但信号更滞后。")}</li>
+              <li>{t("3–6 个月的短线可用小时线：噪音和滑点更大，结论仅供参考。")}</li>
+            </ul>
+                  </details>
                 </div>
               </div>
             </div>
 
             <div className="border-t border-border p-3">
-              <SymbolLibrary
-                embedded
-                step={2}
-                library={library}
-                activeGroupId={activeGroupId}
-                onActiveGroupChange={setActiveGroupId}
-                currentSymbol={symbol}
-                onSelect={commitSymbol}
-                onRemove={removeLibrarySymbol}
-                onCreateGroup={createLibraryGroup}
-                onRenameGroup={renameLibraryGroup}
-                onDeleteGroup={deleteLibraryGroup}
-                onToggleGroup={toggleLibraryGroup}
-                onClearGroups={clearLibraryGroups}
-                onMoveGroup={moveLibraryGroup}
-                onWeightChange={setLibraryWeight}
-                onClearWeights={clearLibraryWeights}
-                onClear={clearLibrary}
-                onBatchBacktest={(groupId) => void runBatch(groupId)}
-                batch={batch}
-                onImportWatchlist={() => void importWatchlist()}
-                importingWatchlist={importingWatchlist}
-                importMessage={importMessage}
-              />
-            </div>
-
-            <div className="border-t border-border p-3">
               <StepHeading
-                step={3}
-                title={t("初始资金（USD）")}
+                step={2}
+                title={t("策略")}
                 extra={
-                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
-                    {params.initialCapital.toLocaleString("en-US")}
+                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    {params.strategies.length} {t("个已选")}
                   </span>
                 }
               />
-              <input
-                type="number"
-                min={100}
-                step={1000}
-                value={params.initialCapital}
-                onChange={(event) => {
-                  const value = Number.parseFloat(event.target.value);
-                  if (!Number.isFinite(value)) return;
-                  update({ initialCapital: Math.max(100, value) });
-                }}
-                aria-label={t("初始资金（USD）")}
-                className="num h-8 w-full rounded-md border border-border bg-card px-2 text-right text-[13.5px] outline-none transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
-              />
+              <StrategyPicker params={params} onChange={update} duties={strategyDuties} />
+
+              <div className="mt-3 space-y-3 border-t border-border pt-2">
+                {strategyFields}
+              </div>
+            </div>
+
+            <CollapsibleStep id="money" step={3} title={t("资金与风控")} summary={moneySummary}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] text-muted-foreground">{t("初始资金（USD）")}</span>
+                <NumberField
+                  label={t("初始资金（USD）")}
+                  value={params.initialCapital}
+                  min={100}
+                  max={100_000_000}
+                  step={1000}
+                  onChange={(value) => update({ initialCapital: value })}
+                  className="h-7 w-[120px] bg-card text-[12.5px]"
+                />
+              </div>
               <div className="mt-1.5 flex gap-1">
                 {CAPITALS.map((value) => (
                   <button
@@ -1245,22 +1260,7 @@ export default function BacktestDashboard() {
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="border-t border-border p-3">
-              <StepHeading
-                step={4}
-                title={t("策略")}
-                extra={
-                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                    {params.strategies.length} {t("个已选")}
-                  </span>
-                }
-              />
-              <StrategyPicker params={params} onChange={update} duties={strategyDuties} />
-
-              <div className="mt-3 space-y-3 border-t border-border pt-2">
-                {strategyFields}
+              <div className="mt-3">
                 {numberInput(
                   "feeBps",
                   "手续费 bp",
@@ -1283,22 +1283,45 @@ export default function BacktestDashboard() {
                   </p>
                 )}
               </div>
-            </div>
-          </section>
+            </CollapsibleStep>
 
-          <section className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">
-              {t("回测粒度建议")}
-            </p>
-            <ul className="space-y-1 text-[12px] leading-5 text-muted-foreground">
-              <li>{t("日线是最常用的回测粒度：数据完整、信号稳定，适合大多数中长线策略。")}</li>
-              <li>{t("5 年以上的长线可切到周线或月线：噪音更少、交易更少，但信号更滞后。")}</li>
-              <li>{t("3–6 个月的短线可用小时线：噪音和滑点更大，结论仅供参考。")}</li>
-            </ul>
+            <CollapsibleStep
+              id="library"
+              step={4}
+              title={t("标的库")}
+              summary={`${library.symbols.length} ${t("只")} · ${t("可整组回测")}`}
+            >
+              <SymbolLibrary
+                library={library}
+                activeGroupId={activeGroupId}
+                onActiveGroupChange={setActiveGroupId}
+                currentSymbol={symbol}
+                onSelect={commitSymbol}
+                onRemove={removeLibrarySymbol}
+                onCreateGroup={createLibraryGroup}
+                onRenameGroup={renameLibraryGroup}
+                onDeleteGroup={deleteLibraryGroup}
+                onToggleGroup={toggleLibraryGroup}
+                onClearGroups={clearLibraryGroups}
+                onMoveGroup={moveLibraryGroup}
+                onWeightChange={setLibraryWeight}
+                onClearWeights={clearLibraryWeights}
+                onClear={clearLibrary}
+                onBatchBacktest={(groupId) => void runBatch(groupId)}
+                batch={batch}
+                onImportWatchlist={() => void importWatchlist()}
+                importingWatchlist={importingWatchlist}
+                importMessage={importMessage}
+              />
+            </CollapsibleStep>
           </section>
         </aside>
 
-        <section className="min-w-0 space-y-3" aria-busy={loading}>
+        <section
+          ref={resultRef}
+          className="min-w-0 scroll-mt-36 space-y-3 lg:scroll-mt-20"
+          aria-busy={loading}
+        >
           {batch && (
             <BatchResults
               groupName={batch.groupName}
@@ -1370,46 +1393,85 @@ export default function BacktestDashboard() {
                 </span>
               </div>
 
-              <section className="tech-card grid grid-cols-2 p-1.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                {[
-                  { label: t("最终市值"), value: result.stats.finalValue === null ? "--" : formatPrice(result.stats.finalValue, currency), tone: (result.stats.profit ?? 0) >= 0 },
-                  { label: t("盈亏"), value: result.stats.profit === null ? "--" : formatPrice(result.stats.profit, currency), tone: (result.stats.profit ?? 0) >= 0 },
-                  { label: t("策略收益"), value: formatPercent(result.stats.totalReturn), tone: (result.stats.totalReturn ?? 0) >= 0 },
-                  { label: t("买入持有"), value: formatPercent(result.stats.benchmarkReturn), tone: (result.stats.benchmarkReturn ?? 0) >= 0 },
-                  {
-                    label: t("超额收益"),
-                    value:
-                      result.stats.totalReturn === null || result.stats.benchmarkReturn === null
-                        ? "--"
-                        : formatPercent(result.stats.totalReturn - result.stats.benchmarkReturn),
-                    tone: (result.stats.totalReturn ?? 0) - (result.stats.benchmarkReturn ?? 0) >= 0,
-                  },
-                  { label: t("年化收益"), value: formatPercent(result.stats.cagr), tone: (result.stats.cagr ?? 0) >= 0 },
-                  { label: t("最大回撤"), value: formatPercent(result.stats.maxDrawdown), tone: false },
-                  { label: t("夏普"), value: formatNumber(result.stats.sharpe, 2), tone: null },
-                  { label: t("胜率"), value: formatPercent(result.stats.winRate, 1).replace("+", ""), tone: null },
-                  { label: result.openPosition ? t("交易次数（含持有中）") : t("交易次数"), value: String(result.stats.tradeCount), tone: null },
-                  { label: t("平均持仓"), value: result.stats.avgDays === null ? "--" : `${formatNumber(result.stats.avgDays, 0)} ${t("天")}`, tone: null },
-                  { label: t("持仓占比"), value: formatPercent(result.stats.exposure, 1).replace("+", ""), tone: null },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="px-3 py-2.5"
-                  >
-                    <p className="text-[12px] text-muted-foreground">{item.label}</p>
-                    <p
-                      className={`num mt-0.5 text-[16px] font-medium ${
-                        item.tone === null
-                          ? "text-foreground"
-                          : item.tone
-                            ? "text-positive-text"
-                            : "text-negative-text"
-                      }`}
-                    >
-                      {item.value}
-                    </p>
-                  </div>
-                ))}
+              <section className="tech-card">
+                <div className="grid grid-cols-2 p-1.5 xl:grid-cols-4">
+                  {[
+                    {
+                      label: t("策略收益"),
+                      value: formatPercent(result.stats.totalReturn),
+                      up: (result.stats.totalReturn ?? 0) >= 0,
+                      note: `${t("年化收益")} ${formatPercent(result.stats.cagr)}`,
+                    },
+                    {
+                      label: t("买入持有"),
+                      value: formatPercent(result.stats.benchmarkReturn),
+                      up: (result.stats.benchmarkReturn ?? 0) >= 0,
+                      note: `${t("超额收益")} ${
+                        result.stats.totalReturn === null || result.stats.benchmarkReturn === null
+                          ? "--"
+                          : formatPercent(result.stats.totalReturn - result.stats.benchmarkReturn)
+                      }`,
+                    },
+                    {
+                      label: t("最大回撤"),
+                      value: formatPercent(result.stats.maxDrawdown),
+                      up: false,
+                      note: `${t("最长回撤")} ${
+                        result.stats.maxDrawdownDays === null
+                          ? "--"
+                          : `${formatNumber(result.stats.maxDrawdownDays, 0)} ${t("天")}`
+                      }`,
+                    },
+                    {
+                      label: t("盈亏"),
+                      value: result.stats.profit === null ? "--" : formatPrice(result.stats.profit, currency),
+                      up: (result.stats.profit ?? 0) >= 0,
+                      note: `${t("最终市值")} ${
+                        result.stats.finalValue === null
+                          ? "--"
+                          : formatPrice(result.stats.finalValue, currency)
+                      }`,
+                    },
+                  ].map((item) => (
+                    <div key={item.label} className="min-w-0 px-3 py-2.5">
+                      <p className="text-[12px] text-muted-foreground">{item.label}</p>
+                      <p
+                        className={`num mt-0.5 truncate text-[20px] font-semibold sm:text-[22px] ${
+                          item.up ? "text-positive-text" : "text-negative-text"
+                        }`}
+                      >
+                        {item.value}
+                      </p>
+                      <p className="num mt-0.5 text-[11.5px] text-muted-foreground">{item.note}</p>
+                    </div>
+                  ))}
+                </div>
+                <dl className="flex flex-wrap gap-x-6 gap-y-1.5 border-t border-border px-4 py-2.5 text-[12px]">
+                  {[
+                    { label: t("夏普"), value: formatNumber(result.stats.sharpe, 2) },
+                    { label: t("胜率"), value: formatPercent(result.stats.winRate, 1).replace("+", "") },
+                    {
+                      label: result.openPosition ? t("交易次数（含持有中）") : t("交易次数"),
+                      value: String(result.stats.tradeCount),
+                    },
+                    {
+                      label: t("平均持仓"),
+                      value:
+                        result.stats.avgDays === null
+                          ? "--"
+                          : `${formatNumber(result.stats.avgDays, 0)} ${t("天")}`,
+                    },
+                    {
+                      label: t("持仓占比"),
+                      value: formatPercent(result.stats.exposure, 1).replace("+", ""),
+                    },
+                  ].map((item) => (
+                    <div key={item.label} className="flex items-baseline gap-1.5">
+                      <dt className="text-muted-foreground">{item.label}</dt>
+                      <dd className="num font-medium text-foreground">{item.value}</dd>
+                    </div>
+                  ))}
+                </dl>
               </section>
 
               <section className="overflow-hidden tech-card">
@@ -1554,7 +1616,10 @@ export default function BacktestDashboard() {
                   label={t("回撤")}
                   empty={t("暂无数据")}
                 />
-                <div className="space-y-0.5 border-t border-border/60 px-4 py-2 text-[11.5px] leading-4 text-muted-foreground">
+                <details className="border-t border-border/60 px-4 py-2 text-[11.5px] leading-[18px] text-muted-foreground">
+                  <summary className="cursor-pointer hover:text-foreground">
+                    {t("怎么看这张图？")}
+                  </summary>
                   <p>{t("回撤 = 净值距历史高点的回落幅度，0% 线即历史新高")}</p>
                   <p>{t("水下越深、停留越久，说明策略的回撤风险越大")}</p>
                   <p>
@@ -1562,14 +1627,8 @@ export default function BacktestDashboard() {
                       "最长回撤 = 从历史高点回落到重新创新高经历的自然日；未收复则算到今天。深度看风险承受，时长看资金占用",
                     )}
                   </p>
-                </div>
+                </details>
               </section>
-
-              <StrategyCorrelationMatrix
-                data={strategyCorr}
-                symbol={symbol}
-                frameLabel={frameLabel}
-              />
 
               <section className="overflow-hidden tech-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
@@ -1716,6 +1775,12 @@ export default function BacktestDashboard() {
                   </div>
                 )}
               </section>
+
+              <StrategyCorrelationMatrix
+                data={strategyCorr}
+                symbol={symbol}
+                frameLabel={frameLabel}
+              />
             </>
           )}
         </section>

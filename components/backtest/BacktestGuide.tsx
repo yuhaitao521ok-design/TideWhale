@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { useI18n } from "@/lib/i18n";
 
@@ -13,21 +13,52 @@ import { useI18n } from "@/lib/i18n";
 export const BACKTEST_STEPS: { title: string; hint: string }[] = [
   {
     title: "标的与区间",
-    hint: "输入代码，或用下面的标的库点一只；再选回测区间和 K 线周期。",
+    hint: "输入代码，再选回测区间和 K 线周期。",
+  },
+  {
+    title: "策略",
+    hint: "按类型挑，可以多选；选中的策略下面能调参数，多选时再选联动方式。",
+  },
+  {
+    title: "资金与风控",
+    hint: "初始资金、手续费，以及止损、移动止损和目标波动。不改也能直接看结果。",
   },
   {
     title: "标的库",
     hint: "回测过的代码会自动进库；可分组、设仓位、整组批量回测，也能从行情自选股导入。",
   },
-  {
-    title: "初始资金（USD）",
-    hint: "决定金额口径：最终资金和每笔股数都按它算，收益率与百分比指标不受影响。",
-  },
-  {
-    title: "策略",
-    hint: "可多选并选联动方式（任一信号 / 全部共振）；单个策略还有参数和手续费。",
-  },
 ];
+
+function StepNumber({ step }: { step: number }) {
+  return (
+    <span className="num grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/15 text-[11px] font-semibold text-accent">
+      {step}
+    </span>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={`shrink-0 text-muted-foreground transition-transform duration-200 ${
+        open ? "rotate-180" : ""
+      }`}
+    >
+      <path
+        d="m6 9.5 6 6 6-6"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 /** 小节标题：圆角数字 + 标题（数字与教程步骤一致） */
 export function StepHeading({
@@ -42,12 +73,73 @@ export function StepHeading({
   return (
     <div className="mb-2 flex items-center justify-between gap-2">
       <p className="flex min-w-0 items-center gap-1.5">
-        <span className="num grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent/15 text-[11px] font-semibold text-accent">
-          {step}
-        </span>
+        <StepNumber step={step} />
         <span className="truncate text-[13px] font-medium text-foreground">{title}</span>
       </p>
       {extra}
+    </div>
+  );
+}
+
+const OPEN_KEY_PREFIX = "data-insider:backtest-open:";
+
+/** 可折叠的步骤：收起时用 `summary` 显示当前设置；展开状态记在本机 */
+export function CollapsibleStep({
+  id,
+  step,
+  title,
+  summary,
+  children,
+}: {
+  id: string;
+  step: number;
+  title: string;
+  summary: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  useEffect(() => {
+    try {
+      // 首屏由服务端渲染，挂载后才能读本机记录
+      if (window.localStorage.getItem(OPEN_KEY_PREFIX + id) === "1") setOpen(true);
+    } catch {
+      // 浏览器禁用存储时保持收起
+    }
+  }, [id]);
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    try {
+      window.localStorage.setItem(OPEN_KEY_PREFIX + id, next ? "1" : "0");
+    } catch {
+      // 记不住也不影响使用
+    }
+  }
+
+  return (
+    <div className="border-t border-border">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex w-full items-center gap-2 p-3 text-left transition-colors hover:bg-hover"
+      >
+        <StepNumber step={step} />
+        <span className="shrink-0 text-[13px] font-medium text-foreground">{title}</span>
+        <span className="num min-w-0 flex-1 truncate text-right text-[11.5px] text-muted-foreground">
+          {summary}
+        </span>
+        <Chevron open={open} />
+      </button>
+      {open && (
+        <div id={panelId} className="px-3 pb-3">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -82,24 +174,7 @@ export default function BacktestGuide() {
             {t("4 步看懂这个回测")}
           </span>
         </span>
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-          className={`shrink-0 text-muted-foreground transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
-        >
-          <path
-            d="m6 9.5 6 6 6-6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <Chevron open={open} />
       </button>
 
       {open && (
@@ -128,7 +203,7 @@ export default function BacktestGuide() {
             ))}
           </ol>
           <p className="mt-2 border-t border-border pt-2 text-[11.5px] leading-4 text-muted-foreground">
-            {t("改任何一项都会自动重新回测，不用点按钮；结果在右侧，含净值、指标与逐笔交易。")}
+            {t("改任何一项都会自动重新回测，不用点按钮；结果里有指标、净值曲线和逐笔交易。")}
           </p>
         </div>
       )}
