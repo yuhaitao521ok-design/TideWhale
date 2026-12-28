@@ -30,22 +30,11 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
-          <div
-            style={{
-              width: 68,
-              height: 68,
-              borderRadius: 18,
-              background: "#1d5f85",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 40,
-              fontWeight: 700,
-              color: "#ffffff",
-            }}
-          >
-            T
-          </div>
+          <svg width="84" height="84" viewBox="0 0 64 64" fill="none">
+            <path d="M32 23C28 16 17 11 4 11C6.5 24 15 32 26 35.5C27 41 26 44 23.5 47.5C26.5 46 29 45.300 32 45.300Z" fill="#ffffff" />
+            <path d="M31.6 23.6L32 23C36 16 47 11 60 11C57.5 24 49 32 38 35.5C37 41 38 44 40.5 47.5C37.5 46 35 45.3 32 45.3H31.6Z" fill="#8cc4e3" />
+            <path d="M9 55.5C16 55.5 18 52 24.5 52C31 52 33 57 39.5 57C46 57 48 53.5 55 53.5" stroke="#8cc4e3" strokeWidth="3.6" strokeLinecap="round" />
+          </svg>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>TideWhale</div>
             <div style={{ fontSize: 20, color: "#a9cfe0" }}>US equities dashboard</div>

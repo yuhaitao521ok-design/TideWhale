@@ -82,7 +82,7 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
           className="flex shrink-0 items-center gap-2"
         >
           <span className="flex h-8 w-8 items-center justify-center text-foreground">
-            <BrandMark size={28} eye="var(--background)" />
+            <BrandMark size={28} />
           </span>
           <span className="text-[17px] font-bold tracking-tight">TideWhale</span>
           <span className="hidden text-[13px] font-medium text-muted-foreground sm:inline">{t("潮鲸")}</span>
