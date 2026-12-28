@@ -216,7 +216,7 @@ components/
   PriceAlerts.tsx AlertToasts.tsx SessionBadge.tsx
   GroupPicker.tsx GroupSummary.tsx 自选股分组与分组表现
   SiteHeader.tsx SiteFooter.tsx MobileTabBar.tsx
-  AuthMenu.tsx                      账号菜单（未启用登录时不渲染）
+  AuthMenu.tsx                      头像菜单：账号、明暗、配色、语言、GitHub
   LocaleProvider.tsx LocaleSwitcher.tsx ThemeToggle.tsx NavStyleSwitcher.tsx
   PageShell.tsx BackToTop.tsx InsightPanel.tsx
   news/ NewsDashboard.tsx NewsFeed.tsx NewsAside.tsx

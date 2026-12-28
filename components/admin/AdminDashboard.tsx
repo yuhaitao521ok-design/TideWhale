@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
-import AdminAppearance from "@/components/admin/AdminAppearance";
 import UserDirectory from "@/components/admin/UserDirectory";
+import AuthMenu from "@/components/AuthMenu";
+import BrandMark from "@/components/BrandMark";
 import DisclaimerNotice from "@/components/DisclaimerNotice";
-import { usePalette } from "@/components/theme/PaletteProvider";
 import { useI18n } from "@/lib/i18n";
 import { roleLabelKey } from "@/lib/platform-roles";
 import type { AdminOverview } from "@/lib/admin-data";
@@ -16,21 +16,34 @@ function formatTime(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString();
+  return date.toLocaleString(undefined, {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-function StatusPill({ ok, label }: { ok: boolean | null; label: string }) {
-  const tone =
-    ok === null
-      ? "border-border bg-muted/50 text-muted-foreground"
-      : ok
-        ? "border-border bg-positive-soft text-positive-text"
-        : "border-border bg-negative-soft text-negative-text";
+function formatCount(value: number | null): string {
+  return value === null ? "—" : value.toLocaleString();
+}
+
+type Tone = "ok" | "bad" | "idle";
+
+const TONE_TEXT: Record<Tone, string> = {
+  ok: "text-positive-text",
+  bad: "text-negative-text",
+  idle: "text-muted-foreground",
+};
+
+function toTone(ok: boolean | null): Tone {
+  return ok === null ? "idle" : ok ? "ok" : "bad";
+}
+
+function Status({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[12px] ${tone}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+    <span className={`inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium ${TONE_TEXT[tone]}`}>
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
       {label}
     </span>
   );
@@ -83,350 +96,347 @@ export function AdminDenied({
   );
 }
 
-function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function StatCard({
+  label,
+  value,
+  details,
+}: {
+  label: string;
+  value: number | null;
+  details: Array<{ label: string; value: string; bad?: boolean }>;
+}) {
   return (
-    <div className="tech-card px-3 py-2.5">
-      <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className="num mt-0.5 text-[18px] font-medium leading-6 text-foreground">{value}</p>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    <div className="tech-card p-4">
+      <p className="text-[13px] text-muted-foreground">{label}</p>
+      <p className="num mt-1 text-[28px] font-medium leading-9 text-foreground">{formatCount(value)}</p>
+      <dl className="mt-3 space-y-1 border-t border-border pt-3 text-[12.5px]">
+        {details.map((item) => (
+          <div key={item.label} className="flex items-baseline justify-between gap-2">
+            <dt className="text-muted-foreground">{item.label}</dt>
+            <dd className={`num ${item.bad ? "text-negative-text" : "text-foreground"}`}>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
 
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="tech-card min-w-0 overflow-hidden">
+      <h2 className="px-4 pb-2 pt-3.5 text-[15px] font-bold text-foreground">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+interface ActivityRow {
+  key: string;
+  title: string;
+  detail?: string;
+  status?: { tone: Tone; label: string };
+  time: string | null;
+}
+
+function ActivityPanel({ title, rows }: { title: string; rows: ActivityRow[] }) {
+  const { t } = useI18n();
+  return (
+    <Panel title={title}>
+      {rows.length === 0 ? (
+        <p className="px-4 pb-4 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
+      ) : (
+        <ul className="divide-y divide-border border-t border-border">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-center gap-3 px-4 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] text-foreground">{row.title}</p>
+                {row.detail && (
+                  <p className="truncate text-[12px] text-muted-foreground">{row.detail}</p>
+                )}
+              </div>
+              {row.status && <Status tone={row.status.tone} label={row.status.label} />}
+              <span className="num shrink-0 text-[12px] text-muted-foreground">{formatTime(row.time)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+type AdminTab = "overview" | "users" | "activity";
+
+/**
+ * 运营后台：总览 / 用户管理 / 最近动态 三个标签页。
+ *
+ * 配色与明暗跟随前台（`PaletteProvider` 写在 `<html>` 上），后台不再有自己的外观设置；
+ * 要改就用右上角同一个头像菜单。
+ */
 export default function AdminDashboard({ data }: { data: AdminOverview }) {
   const { t } = useI18n();
   const router = useRouter();
-  const [refreshing, setRefreshing] = useState(false);
-  // 配色现在由根布局的 PaletteProvider 管：后台面板与头像菜单共用同一份数据，
-  // 变量写到 html 根节点，所以这里不再自己存状态、也不再用 style 覆盖。
-  const { set: paletteSet, theme, apply: changeAppearance, syncState } = usePalette();
-
-  function refresh() {
-    setRefreshing(true);
-    router.refresh();
-    window.setTimeout(() => setRefreshing(false), 800);
-  }
+  const [tab, setTab] = useState<AdminTab>("overview");
+  const [refreshing, startRefresh] = useTransition();
 
   const { health, config, counts, recent, viewer } = data;
-  const cronOk = health.cronLastRunAgeMinutes === null ? null : health.cronLastRunAgeMinutes <= 30;
+  const cronAge = health.cronLastRunAgeMinutes;
+  const failures = counts.jobFailures24h;
+
+  const services = [
+    { label: t("认证服务"), ok: health.authReachable, detail: null },
+    {
+      label: t("数据库"),
+      ok: health.databaseReachable,
+      detail: health.databaseLatencyMs === null ? null : `${t("延迟")} ${health.databaseLatencyMs} ms`,
+    },
+    {
+      label: t("定时任务"),
+      ok: cronAge === null ? null : cronAge <= 30,
+      detail: cronAge === null ? null : `${t("上次运行")} ${cronAge} ${t("分钟前")}`,
+    },
+  ];
+
+  const configItems = [
+    { label: t("登录功能"), ok: config.authEnabled },
+    { label: t("Supabase 配置"), ok: config.supabaseConfigured },
+    { label: t("服务端密钥"), ok: config.serviceRoleConfigured },
+    { label: t("人机验证"), ok: config.turnstileEnabled },
+    { label: t("邮件发送"), ok: config.emailConfigured },
+  ];
+
+  const tabs: Array<{ key: AdminTab; label: string }> = [
+    { key: "overview", label: t("总览") },
+    { key: "users", label: t("用户管理") },
+    { key: "activity", label: t("最近动态") },
+  ];
 
   return (
-    <div className="relative mx-auto w-full max-w-[1200px] px-4 py-6">
-      {/* 底色铺满视口：CSS 变量挂在 <html> 上（PaletteProvider），整页背景跟着变 */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: "var(--background)" }} />
-      <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[12px] uppercase tracking-[0.08em] text-muted-foreground">
-            {t("运营后台")}
-          </p>
-          <h1 className="mt-0.5 text-[21px] font-semibold leading-tight text-foreground">
-            {t("安全与健康")}
-          </h1>
-          <p className="num mt-1 text-[12.5px] text-muted-foreground">{formatTime(data.time)}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
-            <span className="truncate">{viewer.email}</span>
-            <span className="rounded bg-muted px-1 text-[11px]">
-              {t(roleLabelKey(viewer.role))}
-            </span>
-            {!viewer.canManage && (
-              <span className="rounded bg-muted px-1 text-[11px]">{t("只读模式")}</span>
-            )}
-          </p>
+    <div className="tech-page min-h-screen bg-background">
+      <header className="tech-header sticky top-0 z-40">
+        <div className="mx-auto flex max-w-[1200px] items-center gap-3 px-4 py-2.5 lg:px-6">
+          <span className="flex min-w-0 items-center gap-2 text-foreground">
+            <BrandMark size={28} />
+            <span className="hidden text-[17px] font-bold tracking-tight sm:inline">TideWhale</span>
+            <span className="truncate text-[14px] text-muted-foreground">{t("后台管理")}</span>
+          </span>
+          <div className="ml-auto flex shrink-0 items-center gap-2.5">
+            <Link href="/" className="tech-btn-primary h-9 px-3.5 text-[13.5px]">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M19 12H5M11 6l-6 6 6 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {t("返回前台")}
+            </Link>
+            <AuthMenu />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <AdminAppearance
-            set={paletteSet}
-            theme={theme}
-            onChange={changeAppearance}
-            syncState={syncState}
-          />
+      </header>
+
+      <main className="mx-auto max-w-[1200px] px-4 pb-28 pt-6 lg:px-6 lg:pb-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[24px] font-bold leading-tight tracking-tight text-foreground">
+              {t("运营后台")}
+            </h1>
+            <p className="mt-1.5 text-[13px] text-muted-foreground">
+              {t(roleLabelKey(viewer.role))}
+              {!viewer.canManage && ` · ${t("只读模式")}`}
+              {" · "}
+              {t("最后更新")} <span className="num">{formatTime(data.time)}</span>
+            </p>
+          </div>
           <button
             type="button"
-            onClick={refresh}
+            onClick={() => startRefresh(() => router.refresh())}
             disabled={refreshing}
-            className="inline-flex h-8 items-center rounded-lg bg-foreground px-3 text-[13px] font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="tech-btn h-9 px-3.5 text-[13px]"
           >
             {refreshing ? t("刷新中…") : t("刷新")}
           </button>
         </div>
-      </header>
 
-      {data.error && (
-        <p className="mb-4 rounded-lg border border-border bg-negative-soft px-3 py-2 text-[13px] text-negative-text">
-          {data.error}
-        </p>
-      )}
-
-      <section className="mb-4">
-        <h2 className="mb-1.5 text-[15px] font-bold text-foreground">{t("服务状态")}</h2>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="tech-card px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-foreground/85">{t("认证服务")}</p>
-              <StatusPill
-                ok={health.authReachable}
-                label={
-                  health.authReachable === null
-                    ? t("未探测")
-                    : health.authReachable
-                      ? t("正常")
-                      : t("异常")
-                }
-              />
-            </div>
-          </div>
-          <div className="tech-card px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-foreground/85">{t("数据库")}</p>
-              <StatusPill
-                ok={health.databaseReachable}
-                label={
-                  health.databaseReachable === null
-                    ? t("未探测")
-                    : health.databaseReachable
-                      ? t("正常")
-                      : t("异常")
-                }
-              />
-            </div>
-            <p className="num mt-1 text-[11.5px] text-muted-foreground">
-              {t("延迟")} {health.databaseLatencyMs === null ? "—" : `${health.databaseLatencyMs} ms`}
-            </p>
-          </div>
-          <div className="tech-card px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[13px] text-foreground/85">{t("定时任务")}</p>
-              <StatusPill
-                ok={cronOk}
-                label={
-                  health.cronLastRunAgeMinutes === null
-                    ? t("未探测")
-                    : cronOk
-                      ? t("正常")
-                      : t("异常")
-                }
-              />
-            </div>
-            <p className="num mt-1 text-[11.5px] text-muted-foreground">
-              {health.cronLastRunAgeMinutes === null
-                ? "—"
-                : `${t("上次运行")} ${health.cronLastRunAgeMinutes} ${t("分钟前")}`}
-            </p>
-          </div>
-        </div>
-      </section>
-
-
-      <section className="mb-4">
-        <h2 className="mb-1.5 text-[15px] font-bold text-foreground">{t("配置")}</h2>
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { label: t("登录功能"), ok: config.authEnabled },
-            { label: t("Supabase 配置"), ok: config.supabaseConfigured },
-            { label: t("服务端密钥"), ok: config.serviceRoleConfigured },
-            { label: t("人机验证"), ok: config.turnstileEnabled },
-            { label: t("邮件发送"), ok: config.emailConfigured },
-          ].map((item) => (
-            <span
-              key={item.label}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[12px] text-foreground/80"
+        <div role="tablist" aria-label={t("后台管理")} className="mb-5 mt-5 flex gap-5 border-b border-border">
+          {tabs.map((item) => (
+            <button
+              key={item.key}
+              id={`admin-tab-${item.key}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              aria-controls="admin-panel"
+              onClick={() => setTab(item.key)}
+              className={`-mb-px h-10 border-b-2 text-[14px] font-medium transition-colors ${
+                tab === item.key
+                  ? "border-accent text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
             >
               {item.label}
-              <span className={item.ok ? "text-positive-text" : "text-muted-foreground"}>
-                {item.ok ? t("已启用") : t("未启用")}
-              </span>
-            </span>
+            </button>
           ))}
         </div>
-      </section>
 
-      <section className="mb-4">
-        <h2 className="mb-1.5 text-[15px] font-bold text-foreground">{t("数据总览")}</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard label={t("用户")} value={String(counts.users ?? "—")} />
-          <StatCard label={t("工作区")} value={String(counts.workspaces ?? "—")} />
-          <StatCard label={t("成员")} value={String(counts.members ?? "—")} />
-          <StatCard label={t("待接受邀请")} value={String(counts.pendingInvites ?? "—")} />
-          <StatCard label={t("活跃提醒")} value={String(counts.alertsActive ?? "—")} />
-          <StatCard
-            label={t("24 小时触发")}
-            value={String(counts.alertEvents24h ?? "—")}
-            hint={t("提醒事件")}
-          />
-          <StatCard label={t("分享链接")} value={String(counts.shareLinks ?? "—")} />
-          <StatCard
-            label={t("有效分享")}
-            value={String(counts.shareLinksActive ?? "—")}
-            hint={t("未撤销且未过期")}
-          />
-          <StatCard
-            label={t("24 小时 Cron")}
-            value={String(counts.jobRuns24h ?? "—")}
-            hint={t("运行次数")}
-          />
-          <StatCard
-            label={t("失败（24 小时）")}
-            value={String(counts.jobFailures24h ?? "—")}
-            hint={
-              counts.jobRuns24h && counts.jobFailures24h !== null
-                ? `${Math.round((counts.jobFailures24h / counts.jobRuns24h) * 100)}%`
-                : t("error / partial")
-            }
-          />
-        </div>
-      </section>
+        {data.error && (
+          <p className="mb-4 rounded-lg bg-negative-soft px-4 py-2.5 text-[13px] text-negative-text">
+            {data.error}
+          </p>
+        )}
 
+        <div id="admin-panel" role="tabpanel" aria-labelledby={`admin-tab-${tab}`}>
+          {tab === "overview" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <StatCard
+                  label={t("用户")}
+                  value={counts.users}
+                  details={[
+                    { label: t("工作区"), value: formatCount(counts.workspaces) },
+                    { label: t("成员"), value: formatCount(counts.members) },
+                    { label: t("待接受邀请"), value: formatCount(counts.pendingInvites) },
+                  ]}
+                />
+                <StatCard
+                  label={t("活跃提醒")}
+                  value={counts.alertsActive}
+                  details={[{ label: t("24 小时触发"), value: formatCount(counts.alertEvents24h) }]}
+                />
+                <StatCard
+                  label={t("有效分享")}
+                  value={counts.shareLinksActive}
+                  details={[{ label: t("分享链接"), value: formatCount(counts.shareLinks) }]}
+                />
+                <StatCard
+                  label={t("24 小时 Cron")}
+                  value={counts.jobRuns24h}
+                  details={[
+                    {
+                      label: t("失败"),
+                      value:
+                        failures && counts.jobRuns24h
+                          ? `${formatCount(failures)} (${Math.round((failures / counts.jobRuns24h) * 100)}%)`
+                          : formatCount(failures),
+                      bad: Boolean(failures),
+                    },
+                  ]}
+                />
+              </div>
 
-      <UserDirectory canManage={viewer.canManage} viewerEmail={viewer.email} />
-
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="tech-card">
-          <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[15px] font-bold text-foreground">{t("最近审计")}</h2>
-          </header>
-          {recent.audit.length === 0 ? (
-            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recent.audit.map((row, index) => (
-                <li key={`${row.createdAt}-${index}`} className="flex flex-wrap items-center gap-2 px-3.5 py-1.5">
-                  <span className="text-[13px] text-foreground/85">{row.action}</span>
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
-                    {row.actorEmail ||
-                      (typeof row.metadata.email === "string" ? row.metadata.email : "")}
-                  </span>
-                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
-                    {formatTime(row.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="tech-card">
-          <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[15px] font-bold text-foreground">{t("最近分享")}</h2>
-          </header>
-          {recent.shares.length === 0 ? (
-            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recent.shares.map((row) => {
-                const status = row.revokedAt
-                  ? t("已撤销")
-                  : row.expiresAt && Date.parse(row.expiresAt) <= Date.now()
-                    ? t("已过期")
-                    : t("有效");
-                return (
-                  <li key={row.id} className="flex flex-wrap items-center gap-2 px-3.5 py-1.5">
-                    <span className="text-[13px] text-foreground/85">{row.resourceType}</span>
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
-                      {row.viewCount} {t("次浏览")}
-                    </span>
-                    <span
-                      className={`shrink-0 text-[12px] ${
-                        status === t("有效") ? "text-positive-text" : "text-muted-foreground"
-                      }`}
-                    >
-                      {status}
-                    </span>
-                    <span className="num shrink-0 text-[11.5px] text-muted-foreground">
-                      {formatTime(row.createdAt)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className="tech-card">
-          <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[15px] font-bold text-foreground">{t("最近任务")}</h2>
-          </header>
-          {recent.jobs.length === 0 ? (
-            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recent.jobs.map((row, index) => (
-                <li key={`${row.startedAt}-${index}`} className="flex items-center gap-2 px-3.5 py-1.5">
-                  <span className="text-[13px] text-foreground/85">{row.job}</span>
-                  <span
-                    className={`min-w-0 flex-1 text-[12px] ${
-                      row.status === "ok"
-                        ? "text-positive-text"
-                        : row.status === "running"
-                          ? "text-muted-foreground"
-                          : "text-negative-text"
-                    }`}
+              <div className="grid items-start gap-4 lg:grid-cols-2">
+                <Panel title={t("服务状态")}>
+                  <ul className="divide-y divide-border border-t border-border">
+                    {services.map((item) => (
+                      <li key={item.label} className="flex min-h-12 items-center gap-3 px-4 py-2">
+                        <span className="flex-1 text-[13.5px] text-foreground">{item.label}</span>
+                        {item.detail && (
+                          <span className="num text-[12px] text-muted-foreground">{item.detail}</span>
+                        )}
+                        <Status
+                          tone={toTone(item.ok)}
+                          label={item.ok === null ? t("未探测") : item.ok ? t("正常") : t("异常")}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                  <a
+                    href="/api/health"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    title={t("运维排障用：返回服务与数据库的自检结果")}
+                    className="block border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {row.status}
-                  </span>
-                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
-                    {formatTime(row.startedAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                    {t("健康自检（JSON）")} ↗
+                  </a>
+                </Panel>
+
+                <Panel title={t("配置")}>
+                  <ul className="divide-y divide-border border-t border-border">
+                    {configItems.map((item) => (
+                      <li key={item.label} className="flex items-center justify-between gap-3 px-4 py-2">
+                        <span className="text-[13.5px] text-foreground">{item.label}</span>
+                        <Status
+                          tone={item.ok ? "ok" : "idle"}
+                          label={item.ok ? t("已启用") : t("未启用")}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              </div>
+            </div>
           )}
-        </section>
 
-        <section className="tech-card">
-          <header className="border-b border-border px-3.5 py-2">
-            <h2 className="text-[15px] font-bold text-foreground">{t("最近注册")}</h2>
-          </header>
-          {recent.users.length === 0 ? (
-            <p className="px-3.5 py-3 text-[13px] text-muted-foreground">{t("暂无数据")}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recent.users.map((row, index) => (
-                <li key={`${row.email}-${index}`} className="flex items-center gap-2 px-3.5 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/85">
-                    {row.email}
-                  </span>
-                  <span className="num shrink-0 text-[11.5px] text-muted-foreground">
-                    {formatTime(row.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          {tab === "users" && (
+            <UserDirectory canManage={viewer.canManage} viewerEmail={viewer.email} />
           )}
-        </section>
-      </div>
 
-      <p className="mt-4 text-[11.5px] text-muted-foreground">
-        {t("数据来自 service role，只展示汇总与最近记录，不含任何密钥")}
-      </p>
+          {tab === "activity" && (
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <ActivityPanel
+                title={t("最近审计")}
+                rows={recent.audit.map((row, index) => ({
+                  key: `${row.createdAt}-${index}`,
+                  title: row.action,
+                  detail:
+                    row.actorEmail ||
+                    (typeof row.metadata.email === "string" ? row.metadata.email : undefined),
+                  time: row.createdAt,
+                }))}
+              />
+              <ActivityPanel
+                title={t("最近任务")}
+                rows={recent.jobs.map((row, index) => ({
+                  key: `${row.startedAt}-${index}`,
+                  title: row.job,
+                  status: {
+                    tone: row.status === "ok" ? "ok" : row.status === "running" ? "idle" : "bad",
+                    label: row.status,
+                  },
+                  time: row.startedAt,
+                }))}
+              />
+              <ActivityPanel
+                title={t("最近注册")}
+                rows={recent.users.map((row, index) => ({
+                  key: `${row.email}-${index}`,
+                  title: row.displayName || row.email,
+                  detail: row.displayName ? row.email : undefined,
+                  time: row.createdAt,
+                }))}
+              />
+              <ActivityPanel
+                title={t("最近分享")}
+                rows={recent.shares.map((row) => {
+                  const expired = Boolean(row.expiresAt) && Date.parse(row.expiresAt!) <= Date.now();
+                  return {
+                    key: row.id,
+                    title: row.resourceType,
+                    detail: `${row.viewCount} ${t("次浏览")}`,
+                    status: row.revokedAt
+                      ? { tone: "idle" as const, label: t("已撤销") }
+                      : expired
+                        ? { tone: "idle" as const, label: t("已过期") }
+                        : { tone: "ok" as const, label: t("有效") },
+                    time: row.createdAt,
+                  };
+                })}
+              />
+            </div>
+          )}
+        </div>
 
-      {/* 页脚导航：离开后台 / 运维自检都放这里，别再挤进右上角的操作按钮里 */}
-      {/* 强免责声明：后台也照常显示，避免「只在主站提示」 */}
-      <div className="mt-4">
-        <DisclaimerNotice variant="plain" />
-      </div>
-
-      <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-3 text-[12px] text-muted-foreground">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
-        >
-          ← {t("回到首页")}
-        </Link>
-        <a
-          href="/api/health"
-          target="_blank"
-          rel="noreferrer noopener"
-          className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
-          title={t("运维排障用：返回服务与数据库的自检结果")}
-        >
-          {t("健康自检（JSON）")}
-        </a>
-        <span className="text-[11.5px] text-muted-foreground/80">
-          {t("运维排障用：返回服务与数据库的自检结果，页面不需要它")}
-        </span>
-      </footer>
+        <p className="mt-6 text-[12px] text-muted-foreground">
+          {t("数据来自 service role，只展示汇总与最近记录，不含任何密钥")}
+        </p>
+        {/* 强免责声明：后台也照常显示，避免「只在主站提示」 */}
+        <div className="mt-3">
+          <DisclaimerNotice variant="plain" />
+        </div>
+      </main>
     </div>
   );
 }
-

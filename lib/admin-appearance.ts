@@ -1,5 +1,5 @@
 /**
- * 后台（/admin）外观：**三个独立色槽**
+ * 全站配色（前台与后台共用）：**三个独立色槽**
  *
  *   1. `page`   —— 页面底色（最底层整页背景）
  *   2. `card`   —— 卡片底色（所有「框里面」的面板 / 弹层 / 弱化块）
@@ -12,7 +12,7 @@
  * 一套配色可以只设一次（`shared`，亮暗共用），也可以给亮色 / 暗色各存一套
  * （`light` / `dark`），这样切到暗色时自定义色也会跟着换。
  *
- * 所有变量都是**内联到后台根节点**的 CSS 自定义属性，主站完全不受影响。
+ * 所有变量都写到 `<html>`（见 `PaletteProvider`），整站生效；只在头像菜单里修改。
  */
 
 /* -------------------------------------------------------------------------- */
@@ -101,21 +101,65 @@ export function sitePalette(theme: AdminTheme): AdminPalette {
     : { page: "#f4f6f7", card: "#ffffff", accent: "#1d5f85" };
 }
 
-/** 预设方案：每组都已经调过三个色槽的关系，点一下就是一套完整主题。 */
-export type AdminPreset = { name: string } & AdminPalette;
+/**
+ * 预设方案：每套都有**亮、暗两版**。
+ *
+ * 明暗和配色是两个互不干扰的选择：换配色不改明暗，切明暗也始终落在同一套配色的
+ * 对应版本上（以前一套预设只有一种明暗，切换后就会和右上角的明暗开关打架）。
+ */
+export type AdminPreset = { name: string; light: AdminPalette; dark: AdminPalette };
 
 export const ADMIN_PRESETS: AdminPreset[] = [
-  { name: "午夜蓝", page: "#0b1220", card: "#131c2e", accent: "#60a5fa" },
-  { name: "森林", page: "#0d1b16", card: "#132a22", accent: "#34d399" },
-  { name: "赛博", page: "#0a0a1f", card: "#161631", accent: "#22d3ee" },
-  { name: "落日", page: "#2a1120", card: "#3a1729", accent: "#fb923c" },
-  { name: "奶油", page: "#fbf7ef", card: "#fffdf9", accent: "#d97706" },
-  { name: "樱花", page: "#fdf2f5", card: "#ffffff", accent: "#db2777" },
-  { name: "海盐", page: "#eef6f8", card: "#ffffff", accent: "#0d9488" },
-  { name: "紫罗兰", page: "#f4f2ff", card: "#ffffff", accent: "#7c3aed" },
-  { name: "沙漠", page: "#f6eee3", card: "#fdfaf5", accent: "#c2410c" },
-  { name: "极简", page: "#f2f2f3", card: "#ffffff", accent: "#111827" },
+  {
+    name: "午夜蓝",
+    light: { page: "#eef3fb", card: "#ffffff", accent: "#2563eb" },
+    dark: { page: "#0b1220", card: "#131c2e", accent: "#60a5fa" },
+  },
+  {
+    name: "森林",
+    light: { page: "#eef6f1", card: "#ffffff", accent: "#047857" },
+    dark: { page: "#0d1b16", card: "#132a22", accent: "#34d399" },
+  },
+  {
+    name: "落日",
+    light: { page: "#fbf0ea", card: "#fffdfb", accent: "#c2410c" },
+    dark: { page: "#1f1210", card: "#2c1b18", accent: "#fb923c" },
+  },
+  {
+    name: "奶油",
+    light: { page: "#fbf7ef", card: "#fffdf9", accent: "#a65b06" },
+    dark: { page: "#1a1611", card: "#25201a", accent: "#f0b45c" },
+  },
+  {
+    name: "樱花",
+    light: { page: "#fdf2f5", card: "#ffffff", accent: "#c72469" },
+    dark: { page: "#1d1217", card: "#2a1b22", accent: "#f48fb5" },
+  },
+  {
+    name: "紫罗兰",
+    light: { page: "#f4f2ff", card: "#ffffff", accent: "#7c3aed" },
+    dark: { page: "#14111f", card: "#1f1a2e", accent: "#b39dfa" },
+  },
+  {
+    name: "极简",
+    light: { page: "#f2f2f3", card: "#ffffff", accent: "#111827" },
+    dark: { page: "#121213", card: "#1c1c1e", accent: "#e4e4e7" },
+  },
 ];
+
+function samePalette(a: AdminPalette | null, b: AdminPalette | null): boolean {
+  if (!a || !b) return a === b;
+  return a.page === b.page && a.card === b.card && a.accent === b.accent;
+}
+
+/** 当前这套数据对应哪个预设；自动配色 / 旧数据 / 跟随站点都返回 null。 */
+export function matchPreset(set: AdminPaletteSet): AdminPreset | null {
+  return (
+    ADMIN_PRESETS.find(
+      (preset) => samePalette(set.light, preset.light) && samePalette(set.dark, preset.dark),
+    ) ?? null
+  );
+}
 
 /** 旧版（只有一套配色）的存储键，只用于迁移读取。 */
 export const ADMIN_PALETTE_KEY = "data-insider:admin-palette:v1";
@@ -423,6 +467,21 @@ export function resolvePalette(
 ): AdminPalette | null {
   if (!set) return null;
   return set[theme] ?? set.shared ?? null;
+}
+
+/**
+ * 真正画到页面上的配色。
+ *
+ * 旧数据只有一套 `shared`，自带明暗倾向；用户切到另一边时如果照用，
+ * 就会出现「选了亮色，页面还是深色」。这种情况回到站点默认。
+ */
+export function paletteToApply(
+  set: AdminPaletteSet | null | undefined,
+  theme: AdminTheme,
+): AdminPalette | null {
+  const palette = resolvePalette(set, theme);
+  if (!palette || set?.[theme]) return palette;
+  return isDarkColor(palette.card) === (theme === "dark") ? palette : null;
 }
 
 /**

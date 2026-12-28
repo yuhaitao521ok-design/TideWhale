@@ -6,10 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import BrandMark from "@/components/BrandMark";
 import AiPicksNavLink from "@/components/ai/AiPicksNavLink";
 import SearchBox from "@/components/SearchBox";
-import ThemeToggle from "@/components/ThemeToggle";
 import AuthMenu from "@/components/AuthMenu";
-import NavStyleSwitcher from "@/components/NavStyleSwitcher";
-import LocaleSwitcher from "@/components/LocaleSwitcher";
 import { useI18n } from "@/lib/i18n";
 import { AI_PICKS_NAV_VISIBLE } from "@/lib/platform-roles";
 import { useSessionIdentity } from "@/lib/session-client";
@@ -154,27 +151,9 @@ export default function SiteHeader({ onPickSymbol }: SiteHeaderProps) {
           <SearchBox onPick={pickSymbol} />
         </div>
 
-        <div className="ml-auto flex items-center gap-0.5 sm:ml-0">
+        {/* 语言、明暗、配色、GitHub 都收在头像菜单里，顶栏只留这一个入口 */}
+        <div className="ml-auto flex items-center sm:ml-0">
           <AuthMenu />
-          <LocaleSwitcher />
-          <NavStyleSwitcher />
-          <ThemeToggle />
-
-          <a
-            href="https://github.com/yuhaitao521ok-design/TideWhale"
-            target="_blank"
-            rel="noreferrer noopener"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-            aria-label={t("GitHub 仓库")}
-            title={t("GitHub 仓库")}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-1.04-.01-1.89-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05a9.36 9.36 0 0 1 5 0c1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.64 1.03 2.76 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.6.69.49A10.03 10.03 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"
-                fill="currentColor"
-              />
-            </svg>
-          </a>
         </div>
       </div>
     </header>

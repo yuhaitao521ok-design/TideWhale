@@ -56,7 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {/* MobileTabBar 必须在 LocaleProvider 内部，否则拿不到语言上下文（文案不随语言切换） */}
         <LocaleProvider>
-          {/* 配色：后台面板与头像菜单共用，写给 <html>，全站生效 */}
+          {/* 配色：在头像菜单里选，写给 <html>，前台与后台一起生效 */}
           <PaletteProvider>
             {children}
             {/* 全局常驻：路由切换不卸载，指示块才能平滑滑动 */}

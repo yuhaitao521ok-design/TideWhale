@@ -13,16 +13,16 @@ import {
 import {
   EMPTY_PALETTE_SET,
   buildAdminThemeVars,
-  isDarkColor,
+  paletteToApply,
   randomPalettePair,
   readAdminAppearance,
-  resolvePalette,
   writeAdminAppearance,
   type AdminAppearanceRecord,
   type AdminPalette,
   type AdminPaletteSet,
+  type AdminPreset,
 } from "@/lib/admin-appearance";
-import { setThemeMode, useThemeMode } from "@/lib/theme-mode";
+import { useThemeMode } from "@/lib/theme-mode";
 import {
   pickNewerSection,
   sanitizeSettingsData,
@@ -34,7 +34,7 @@ import {
  * 全站配色 Provider。
  *
  * 之前配色只活在 `/admin` 页面里（状态 + 云同步都在那个组件里）。
- * 现在把它提到根布局：**后台面板与头像菜单共用同一份数据**，
+ * 现在把它提到根布局：**前台与后台共用同一份数据，只在头像菜单里修改**，
  * 配色以 CSS 变量写到 `<html>`，所以整站（含弹层）都会跟着变。
  *
  * 同步策略沿用原来的规则：
@@ -54,10 +54,10 @@ interface PaletteContextValue {
   syncState: PaletteSyncState;
   /** 直接写入一整套（会打时间戳并同步到账号） */
   apply: (next: AdminPaletteSet) => void;
-  /** 自动配色：随机页面/卡片/按钮 + 随机明暗（和后台那个按钮一致） */
+  /** 随机一套：同一色系的亮 + 暗两版，不改变当前明暗 */
   shuffle: () => void;
-  /** 套用一套预设：亮暗自动切到与它相配的那一边 */
-  applyPreset: (palette: AdminPalette) => void;
+  /** 套用一套预设（亮暗两版一起存），不改变当前明暗 */
+  applyPreset: (preset: AdminPreset) => void;
   /** 回到「跟随站点」 */
   reset: () => void;
 }
@@ -228,7 +228,7 @@ export default function PaletteProvider({ children }: { children: React.ReactNod
   }, []);
 
   const set = record?.set ?? EMPTY_PALETTE_SET;
-  const effective = useMemo(() => resolvePalette(set, theme), [set, theme]);
+  const effective = useMemo(() => paletteToApply(set, theme), [set, theme]);
 
   // 把配色写到 <html>：整站（含 portal 出去的弹层）都会继承
   const appliedRef = useRef<string[]>([]);
@@ -246,15 +246,10 @@ export default function PaletteProvider({ children }: { children: React.ReactNod
   const shuffle = useCallback(() => {
     const pair = randomPalettePair();
     apply({ shared: null, light: pair.light, dark: pair.dark });
-    setThemeMode(pair.theme);
   }, [apply]);
 
   const applyPreset = useCallback(
-    (palette: AdminPalette) => {
-      apply({ shared: palette, light: null, dark: null });
-      // 预设本身有明暗倾向（午夜蓝→深色、奶油→浅色），顺手切过去，省得用户自己找
-      setThemeMode(isDarkColor(palette.card) ? "dark" : "light");
-    },
+    (preset: AdminPreset) => apply({ shared: null, light: preset.light, dark: preset.dark }),
     [apply],
   );
 
