@@ -14,7 +14,7 @@ import {
 import { isAuthEnabled } from "@/lib/auth/config";
 import { createRouteSupabase } from "@/lib/auth/route";
 import { cached } from "@/lib/cache";
-import { chat, resolveConfig } from "@/lib/llm";
+import { chat, LlmError, resolveConfig } from "@/lib/llm";
 import { loadChart } from "@/lib/market";
 import { resolvePlatformIdentity } from "@/lib/platform-auth";
 import { canUseAiPicks } from "@/lib/platform-roles";
@@ -142,6 +142,9 @@ export async function GET(request: NextRequest) {
       ),
     );
   } catch (error) {
+    if (error instanceof LlmError && error.code === "rate_limited") {
+      return commit(NextResponse.json({ error: error.message, code: "llm_quota" }, { status: 429 }));
+    }
     const message = error instanceof Error ? error.message : "";
     const code =
       message === "invalid_model_output"

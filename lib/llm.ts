@@ -4,17 +4,19 @@
  * 支持的 provider：
  *  - perplexity：内置 web search，返回 citations（AI 解读默认）
  *  - deepseek：OpenAI 兼容（https://api.deepseek.com），无联网（兜底报价默认）
+ *  - openrouter：OpenRouter 聚合接口，默认用免费模型（每天次数有限），无联网
  *  - custom：任何 OpenAI 兼容服务（例如小米 MiMo 等），需填 LLM_BASE_URL
  *
  * 按用途（role）区分配置，见 resolveConfig()：
- *  - insight（AI 解读）：LLM_PROVIDER / LLM_MODEL / LLM_BASE_URL
+ *  - insight（AI 解读）：LLM_PROVIDER / LLM_MODEL / LLM_BASE_URL / LLM_FALLBACK_MODELS
  *  - quote（兜底报价）：QUOTE_LLM_PROVIDER / QUOTE_LLM_MODEL / QUOTE_LLM_BASE_URL
  *
- * 密钥按 provider 取：LLM_API_KEY 或 DEEPSEEK_API_KEY / CUSTOM_LLM_API_KEY /
- * PERPLEXITY_API_KEY（兼容旧配置）。
+ * 密钥按 provider 取：LLM_API_KEY 或 DEEPSEEK_API_KEY / OPENROUTER_API_KEY /
+ * CUSTOM_LLM_API_KEY / PERPLEXITY_API_KEY（兼容旧配置）。
+ * 注意 LLM_API_KEY 会发给所有 provider；多家混用时请用各自的专用变量。
  */
 
-export type LlmProviderId = "perplexity" | "deepseek" | "custom";
+export type LlmProviderId = "perplexity" | "deepseek" | "openrouter" | "custom";
 export type LlmRole = "insight" | "quote";
 
 export interface LlmChatOptions {
@@ -31,12 +33,15 @@ export interface LlmChatResult {
   provider: LlmProviderId;
 }
 
+/** 上游额度 / 频率超限时给用户看的文案（前端经 t() 翻译） */
+export const LLM_QUOTA_MESSAGE = "AI 额度暂时用完或请求过多，请稍后再试";
+
 /** 错误码沿用 ApiErrorBody 里的旧取值，前端/接口无需改动 */
 export class LlmError extends Error {
   constructor(
     message: string,
     readonly status: number = 502,
-    readonly code: "missing_perplexity_key" | "perplexity_error" | "invalid_request" = "perplexity_error",
+    readonly code: "missing_perplexity_key" | "perplexity_error" | "invalid_request" | "rate_limited" = "perplexity_error",
   ) {
     super(message);
     this.name = "LlmError";
@@ -65,6 +70,12 @@ const PROVIDER_DEFAULTS: Record<LlmProviderId, ProviderDefaults> = {
     webSearch: false,
     keyEnv: ["DEEPSEEK_API_KEY"],
   },
+  openrouter: {
+    endpoint: "https://openrouter.ai/api/v1/chat/completions",
+    model: "z-ai/glm-5.3:free",
+    webSearch: false,
+    keyEnv: ["OPENROUTER_API_KEY"],
+  },
   custom: {
     // 任意 OpenAI 兼容服务（如小米 MiMo 等），端点必须通过 LLM_BASE_URL 显式给出
     endpoint: "",
@@ -81,7 +92,15 @@ export interface LlmConfig {
   endpoint: string;
   apiKey: string;
   webSearch: boolean;
+  /** 主模型不可用时依次尝试的备用模型（仅 openrouter 支持） */
+  fallbackModels: string[];
 }
+
+/** OpenRouter 的思考 token 也计入 max_tokens，需在正文上限之外预留，否则会返回空内容 */
+const OPENROUTER_REASONING_HEADROOM = 3000;
+const DEFAULT_TIMEOUT_MS = 35_000;
+/** 免费模型排队更久 */
+const OPENROUTER_TIMEOUT_MS = 60_000;
 
 function readEnv(...names: string[]): string {
   for (const name of names) {
@@ -92,7 +111,7 @@ function readEnv(...names: string[]): string {
 }
 
 function isProvider(value: string): value is LlmProviderId {
-  return value === "perplexity" || value === "deepseek" || value === "custom";
+  return Object.hasOwn(PROVIDER_DEFAULTS, value);
 }
 
 /** 解析某个用途（AI 解读 / 兜底报价）的完整调用配置 */
@@ -111,6 +130,13 @@ export function resolveConfig(role: LlmRole): LlmConfig {
   const endpoint =
     readEnv(`${prefix}LLM_BASE_URL`, role === "quote" ? "" : "LLM_BASE_URL") || defaults.endpoint;
   const apiKey = readEnv("LLM_API_KEY", ...defaults.keyEnv);
+  const fallbackModels =
+    provider === "openrouter"
+      ? readEnv(`${prefix}LLM_FALLBACK_MODELS`)
+          .split(",")
+          .map((item) => item.trim())
+          .filter((item) => item && item !== model)
+      : [];
 
   return {
     role,
@@ -119,6 +145,7 @@ export function resolveConfig(role: LlmRole): LlmConfig {
     endpoint,
     apiKey,
     webSearch: defaults.webSearch,
+    fallbackModels,
   };
 }
 
@@ -133,11 +160,18 @@ interface ChatMessage {
   content: string;
 }
 
+interface UpstreamError {
+  message?: string;
+  type?: string;
+  code?: number | string;
+}
+
 interface ChatCompletionResponse {
-  choices?: Array<{ message?: { content?: string } }>;
+  model?: string;
+  choices?: Array<{ message?: { content?: string | null }; error?: UpstreamError }>;
   citations?: string[];
   search_results?: Array<{ title?: string; url?: string }>;
-  error?: { message?: string; type?: string };
+  error?: UpstreamError;
 }
 
 /** 发起一次 chat completions 请求，返回正文与（Perplexity 的）引用来源 */
@@ -158,6 +192,9 @@ export async function chat(
     throw new LlmError("custom 模型未配置 LLM_BASE_URL（OpenAI 兼容的 chat completions 地址）", 501, "invalid_request");
   }
 
+  const isOpenRouter = config.provider === "openrouter";
+  const maxTokens = options.maxTokens ?? 800;
+
   let response: Response;
   try {
     response = await fetch(config.endpoint, {
@@ -167,16 +204,19 @@ export async function chat(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: config.model,
+        ...(config.fallbackModels.length > 0
+          ? { models: [config.model, ...config.fallbackModels] }
+          : { model: config.model }),
         messages,
         temperature: options.temperature ?? 0.2,
-        max_tokens: options.maxTokens ?? 800,
+        max_tokens: isOpenRouter ? maxTokens + OPENROUTER_REASONING_HEADROOM : maxTokens,
+        ...(isOpenRouter ? { reasoning: { effort: "low", exclude: true } } : {}),
         ...(options.recency && config.provider === "perplexity"
           ? { search_recency_filter: options.recency }
           : {}),
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(35_000),
+      signal: AbortSignal.timeout(isOpenRouter ? OPENROUTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
     });
   } catch {
     throw new LlmError("连接 AI 服务超时或网络异常", 504);
@@ -190,9 +230,19 @@ export async function chat(
     data = null;
   }
 
-  if (!response.ok) {
-    const detail = data?.error?.message || text.slice(0, 200) || `HTTP ${response.status}`;
-    throw new LlmError(`${config.provider} 请求失败：${detail}`, response.status);
+  // OpenRouter 在生成途中出错时仍返回 HTTP 200，错误放在响应体里
+  const upstreamError = data?.error ?? data?.choices?.[0]?.error;
+  if (!response.ok || upstreamError) {
+    const status = response.ok ? Number(upstreamError?.code) || 502 : response.status;
+    if (status === 429 || status === 402) {
+      throw new LlmError(LLM_QUOTA_MESSAGE, 429, "rate_limited");
+    }
+    const detail = upstreamError?.message || text.slice(0, 200) || `HTTP ${status}`;
+    // 上游的 401 / 403 是服务端密钥问题，不能让用户误以为自己没登录
+    throw new LlmError(
+      `${config.provider} 请求失败：${detail}`,
+      status === 401 || status === 403 ? 502 : status,
+    );
   }
 
   const content = data?.choices?.[0]?.message?.content?.trim();
@@ -215,7 +265,8 @@ export async function chat(
   return {
     content,
     citations: citations.slice(0, 6),
-    model: config.model,
+    // 可能由备用模型作答，如实返回实际使用的模型
+    model: (isOpenRouter && data?.model) || config.model,
     provider: config.provider,
   };
 }

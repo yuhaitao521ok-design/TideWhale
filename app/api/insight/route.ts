@@ -1,8 +1,11 @@
-import { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { isAuthEnabled } from "@/lib/auth/config";
+import { createRouteSupabase } from "@/lib/auth/route";
 import { loadChart } from "@/lib/market";
 import { cached } from "@/lib/cache";
 import { hasInsightLlm, insightModel, insightProvider, llmInsight } from "@/lib/ai";
 import { errorStatus, jsonError } from "@/lib/http";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import { RANGE_CONFIG, isRangeKey, isValidSymbol, normalizeSymbol } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -10,7 +13,22 @@ export const dynamic = "force-dynamic";
 
 const MAX_POINTS_FOR_EXTREMES = 2000;
 
+/**
+ * GET /api/insight?symbol=AAPL&range=1M — AI 解读。
+ *
+ * 每次未命中缓存都会消耗模型额度，因此启用登录时必须先登录，并按用户限流；
+ * 匿名模式（AUTH_ENABLED=0，本地开发）不校验登录，按 IP 限流。
+ */
 export async function GET(request: NextRequest) {
+  if (!isAuthEnabled()) return handleInsight(request, null);
+
+  const { supabase, commit } = createRouteSupabase(request);
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return commit(jsonError("请先登录", 401, "unauthorized"));
+  return commit(await handleInsight(request, data.user.id));
+}
+
+async function handleInsight(request: NextRequest, userId: string | null): Promise<NextResponse> {
   const params = request.nextUrl.searchParams;
   const symbol = normalizeSymbol(params.get("symbol") ?? "");
   const rangeParam = params.get("range") ?? "1M";
@@ -29,6 +47,13 @@ export async function GET(request: NextRequest) {
       "missing_perplexity_key",
     );
   }
+
+  const limited = rateLimitResponse(request, {
+    scope: "insight",
+    rule: { limit: 6, windowMs: 600_000 },
+    identity: userId,
+  });
+  if (limited) return new NextResponse(limited.body, limited);
 
   const range = rangeParam.toUpperCase() as keyof typeof RANGE_CONFIG;
 
@@ -61,7 +86,7 @@ export async function GET(request: NextRequest) {
     const cacheKey = `insight:${symbol}:${range}:${insightProvider()}:${insightModel()}`;
     const result = await cached(cacheKey, 600, 3600, () => llmInsight(context));
 
-    return Response.json(
+    return NextResponse.json(
       { ...result.value, cached: result.cached },
       { headers: { "Cache-Control": "no-store" } },
     );

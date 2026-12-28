@@ -108,7 +108,7 @@ export default function InsightPanel({
 
       {enabled && error && (
         <p className="mt-4 rounded-lg border border-negative/25 bg-negative-soft p-3 text-[13px] leading-relaxed text-negative-text">
-          {error}
+          {t(error)}
         </p>
       )}
 
