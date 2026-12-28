@@ -526,7 +526,7 @@ curl 'http://localhost:3000/api/chart?symbol=NVDA&range=1Y&interval=1wk' | jq '.
 - 13F 详情 / 总览：`GET /api/institutions/13f?investor=berkshire`、`?summary=1`（总览用精简摘要，每季保留前 10 条调仓）；带 `&refresh=1` 会绕过服务端 6 小时缓存重新请求 SEC（前端「刷新 / 刷新全部」走这个参数）
 - 名人相关性：`GET /api/institutions/correlation?investor=berkshire&quarters=8`，同样支持 `&refresh=1`
 - 国会披露：`GET /api/institutions/13f?investor=pelosi`（同一个路由按 `source` 分流），返回 PTR 解析出的逐笔交易、按季度汇总与原始披露文件链接；`?summary=1` 只保留季度汇总与最近 4 份文件
-- 财报 / 机构持仓走 Nasdaq 公开接口；名人 13F 走 SEC EDGAR（`data.sec.gov` + Archives XML，服务端解析并缓存 6 小时，需自定义 User-Agent）
+- 财报走 Nasdaq 公开接口，连不上时改用 Yahoo（没有「去年同期 EPS」「预期数」两列日历数据）；机构持仓走 Nasdaq 公开接口；名人 13F 走 SEC EDGAR（`data.sec.gov` + Archives XML，服务端解析并缓存 6 小时，需自定义 User-Agent）
 - 量化研究 / 回测全部在浏览器本地计算（`lib/quant.ts`、`lib/research-factors.ts` 因子词典、`lib/backtest.ts`、`lib/backtest-frame.ts`）；研究页按 8 只一批走 `/api/batch-chart` 并按「区间 + 代码」缓存，回测行情按所选周期（小时 / 日 / 周 / 月）走同一个 `/api/chart` 缓存
 - 研究页收益优先使用**复权收盘价**（Yahoo `adjclose`），拆股 / 分红不会制造假收益；Nasdaq 兜底没有复权数据，退回原始收盘价（页面已注明）。回测仍按原始 OHLC 成交，不受影响
 - 移动端底部标签栏同步为六个页面（行情 / 新闻 / 财报站 / 量化研究 / 回测 / 机构持仓），**支持两种风格切换**（顶部导航右侧可切换，localStorage 持久化）：

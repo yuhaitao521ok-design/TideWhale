@@ -1,9 +1,10 @@
 import { cached } from "@/lib/cache";
-import { requestNasdaq } from "@/lib/nasdaq";
+import { yahooEarningsCalendar, yahooEarningsEps, yahooStatements } from "@/lib/earnings-yahoo";
+import { NasdaqError, requestNasdaq } from "@/lib/nasdaq";
 import { formatCompact, formatNumber, formatPrice } from "@/lib/format";
 
 /**
- * 财报站数据（Nasdaq 公开接口，无需 Key）：
+ * 财报站数据（Nasdaq 公开接口，无需 Key；连不上时改用 lib/earnings-yahoo.ts）：
  *  - calendar/earnings?date=YYYY-MM-DD   当天的财报日历
  *  - company/{symbol}/earnings-surprise  近几季 EPS 实际 vs 预期
  *  - company/{symbol}/earnings-forecast  未来季度 EPS 预期
@@ -61,10 +62,11 @@ export interface EarningsDetail {
   fetchedAt: string;
 }
 
-function parseMoney(value: string | number | null | undefined): number | null {
+/** 支持 "$1,234"、"3.2%" 和会计写法的负数 "($0.10)" */
+export function parseMoney(value: string | number | null | undefined): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
   if (!value) return null;
-  const cleaned = String(value).replace(/[$,%\s]/g, "").replace(/^\+/, "");
+  const cleaned = String(value).replace(/[$,%\s]/g, "").replace(/^\+/, "").replace(/^\((.*)\)$/, "-$1");
   if (!cleaned || cleaned.toUpperCase() === "N/A" || cleaned === "--") return null;
   const parsed = Number.parseFloat(cleaned);
   return Number.isFinite(parsed) ? parsed : null;
@@ -78,6 +80,11 @@ function sessionFromTime(time: string | undefined): EarningsSession {
   return "unknown";
 }
 
+/** Nasdaq 可达但没有这个代码的数据时是 not_found，不需要换数据源 */
+function unreachable(error: unknown): boolean {
+  return !(error instanceof NasdaqError && error.code === "not_found");
+}
+
 /** YYYY-MM-DD → 当天财报日历（缓存 10 分钟） */
 export async function getEarningsCalendar(date: string): Promise<{
   date: string;
@@ -85,10 +92,13 @@ export async function getEarningsCalendar(date: string): Promise<{
   cached: boolean;
 }> {
   const result = await cached(`earnings:calendar:${date}`, 600, 3600, async () => {
-    const data = await requestNasdaq<{
-      asOf?: string;
-      rows?: Array<Record<string, string>> | null;
-    }>(`/calendar/earnings?date=${encodeURIComponent(date)}`);
+    let data: { rows?: Array<Record<string, string>> | null };
+    try {
+      data = await requestNasdaq<typeof data>(`/calendar/earnings?date=${encodeURIComponent(date)}`);
+    } catch (error) {
+      console.warn(`[earnings] Nasdaq 日历不可用，改用 Yahoo：${error instanceof Error ? error.message : error}`);
+      return { date, rows: await yahooEarningsCalendar(date) };
+    }
 
     const rows: EarningsCalendarRow[] = (data.rows ?? []).flatMap((row) => {
       const symbol = (row.symbol ?? "").trim().toUpperCase();
@@ -115,7 +125,7 @@ export async function getEarningsCalendar(date: string): Promise<{
 }
 
 /** 报表通用解析：headers.value1..value5 + rows.value1..value5 */
-function parseStatement(
+export function parseStatement(
   title: string,
   table:
     | {
@@ -142,10 +152,41 @@ function parseStatement(
 
   const rows = table.rows.slice(0, 30).map((row) => ({
     label: (row.value1 ?? "").trim(),
-    values: valueKeys.map((key) => parseMoney(row[key])),
+    // Nasdaq 报表以千美元为单位
+    values: valueKeys.map((key) => {
+      const value = parseMoney(row[key]);
+      return value === null ? null : value * 1000;
+    }),
   }));
 
   return { title, periods, rows };
+}
+
+/** Nasdaq 有请求失败时，用 Yahoo 补上缺的部分；两边都拿不到就报错，不把空结果缓存下来 */
+async function fillFromYahoo(detail: EarningsDetail): Promise<EarningsDetail> {
+  const { income, balance, cashflow } = detail.statements;
+  const [eps, statements] = await Promise.allSettled([
+    detail.surprise.length > 0 && detail.forecast.length > 0
+      ? { surprise: detail.surprise, forecast: detail.forecast }
+      : yahooEarningsEps(detail.symbol),
+    income || balance || cashflow ? detail.statements : yahooStatements(detail.symbol),
+  ]);
+  const filled: EarningsDetail = {
+    ...detail,
+    surprise:
+      detail.surprise.length > 0 || eps.status === "rejected" ? detail.surprise : eps.value.surprise,
+    forecast:
+      detail.forecast.length > 0 || eps.status === "rejected" ? detail.forecast : eps.value.forecast,
+    statements: statements.status === "rejected" ? detail.statements : statements.value,
+  };
+  const empty =
+    filled.surprise.length === 0 &&
+    filled.forecast.length === 0 &&
+    !Object.values(filled.statements).some(Boolean);
+  if (empty && (eps.status === "rejected" || statements.status === "rejected")) {
+    throw new NasdaqError("财报数据源暂时不可用，请稍后再试", 502);
+  }
+  return filled;
 }
 
 /** 单个公司的财报详情（缓存 30 分钟） */
@@ -153,20 +194,25 @@ export async function getEarningsDetail(
   symbol: string,
 ): Promise<EarningsDetail & { cached: boolean }> {
   const result = await cached(`earnings:detail:${symbol}`, 1800, 7200, async () => {
+    let failed = false;
+    const onError = (error: unknown) => {
+      if (unreachable(error)) failed = true;
+      return null;
+    };
     const [surprise, forecast, financials] = await Promise.all([
       requestNasdaq<{
         earningsSurpriseTable?: {
           rows?: Array<Record<string, string>> | null;
         } | null;
-      }>(`/company/${encodeURIComponent(symbol)}/earnings-surprise`).catch(() => null),
+      }>(`/company/${encodeURIComponent(symbol)}/earnings-surprise`).catch(onError),
       requestNasdaq<{
         quarterlyForecast?: { rows?: Array<Record<string, unknown>> | null } | null;
-      }>(`/analyst/${encodeURIComponent(symbol)}/earnings-forecast`).catch(() => null),
+      }>(`/analyst/${encodeURIComponent(symbol)}/earnings-forecast`).catch(onError),
       requestNasdaq<{
         incomeStatementTable?: { headers?: Record<string, string>; rows?: Array<Record<string, string>> } | null;
         balanceSheetTable?: { headers?: Record<string, string>; rows?: Array<Record<string, string>> } | null;
         cashFlowTable?: { headers?: Record<string, string>; rows?: Array<Record<string, string>> } | null;
-      }>(`/company/${encodeURIComponent(symbol)}/financials?frequency=1`).catch(() => null),
+      }>(`/company/${encodeURIComponent(symbol)}/financials?frequency=1`).catch(onError),
     ]);
 
     const surpriseRows: EarningsSurpriseRow[] = (surprise?.earningsSurpriseTable?.rows ?? [])
@@ -189,7 +235,7 @@ export async function getEarningsDetail(
         estimates: parseMoney(row.noOfEstimates as string),
       }));
 
-    return {
+    const detail: EarningsDetail = {
       symbol: symbol.toUpperCase(),
       surprise: surpriseRows,
       forecast: forecastRows,
@@ -200,6 +246,7 @@ export async function getEarningsDetail(
       },
       fetchedAt: new Date().toISOString(),
     };
+    return failed ? fillFromYahoo(detail) : detail;
   });
 
   return { ...result.value, cached: result.cached };
