@@ -176,7 +176,7 @@ async function runChat(
     return Response.json(reply.body, { status: reply.status });
   }) as typeof fetch;
   try {
-    const result = await chat("insight", [{ role: "user", content: "hi" }], { maxTokens: 700, model });
+    const result = await chat("insight", [{ role: "user", content: "hi" }], { feature: "insight", maxTokens: 700, model });
     return { result, error: null, sent, url, models };
   } catch (error) {
     return { result: null, error: error as LlmError, sent, url, models };

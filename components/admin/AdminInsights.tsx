@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import AiUsage from "@/components/admin/AiUsage";
 import { ChartCard, DailyColumns, RankBars } from "@/components/admin/InsightCharts";
 import SegmentedControl from "@/components/SegmentedControl";
 import type { AdminInsights as Insights, DayPoint, FeatureKey } from "@/lib/admin-insights";
@@ -129,6 +130,8 @@ export default function AdminInsights({ refreshKey }: { refreshKey: string }) {
           <ChartCard title={t("提醒最多的股票")} hint={t("按设置了提醒的人数排名")}>
             <RankBars rows={symbols(data.topAlerted)} format={people} />
           </ChartCard>
+          <h2 className="mt-3 text-[17px] font-bold text-foreground lg:col-span-2">{t("AI 用量")}</h2>
+          <AiUsage usage={data.ai} />
         </div>
       )}
     </div>

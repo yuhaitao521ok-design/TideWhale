@@ -35,6 +35,10 @@ await build({
   outdir: OUT_DIR,
   outExtension: { ".js": ".mjs" },
   logLevel: "warning",
+  // next/server 等 CommonJS 依赖打进 ESM 后仍会用到 require / __dirname
+  banner: {
+    js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url); const __dirname = import.meta.dirname;',
+  },
 });
 
 // 用 basename 而不是切 "/"，否则 Windows 的反斜杠路径会拼出错误的输出文件名

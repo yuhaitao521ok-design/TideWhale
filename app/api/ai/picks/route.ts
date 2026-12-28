@@ -125,7 +125,7 @@ export async function GET(request: NextRequest) {
             { role: "system", content: AI_PICKS_SYSTEM_PROMPT },
             { role: "user", content: buildPickPrompt(factors) },
           ],
-          { maxTokens: 1200, temperature: 0.3 },
+          { feature: "picks", maxTokens: 1200, temperature: 0.3 },
         );
 
         const parsed = parseAiPicks(extractJson(content), factors.map((item) => item.symbol));

@@ -100,7 +100,7 @@ export async function llmQuote(symbol: string): Promise<Quote> {
           '{"symbol":"代码","name":"公司名","price":最新价,"previousClose":昨收,"change":涨跌额,"changePercent":涨跌百分比,"currency":"USD","exchange":"交易所","asOf":"ISO8601 时间"}',
       },
     ],
-    { maxTokens: 300, temperature: 0 },
+    { feature: "quote", maxTokens: 300, temperature: 0 },
   );
 
   const raw = extractJson<RawQuoteJson>(content);
@@ -214,6 +214,7 @@ export async function llmInsight(
       },
     ],
     {
+      feature: "insight",
       maxTokens: 700,
       temperature: 0.2,
       recency: config.webSearch ? "week" : undefined,

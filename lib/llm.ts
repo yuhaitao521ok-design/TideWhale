@@ -1,4 +1,5 @@
 import { preferHealthyModels, recordModelOutcome } from "@/lib/llm-status";
+import { recordLlmCall, type LlmFeature, type LlmOutcome } from "@/lib/llm-usage";
 
 /**
  * 大模型接入层：统一 OpenAI 兼容接口 + Perplexity（内置联网检索与引用）。
@@ -22,6 +23,8 @@ export type LlmProviderId = "perplexity" | "deepseek" | "openrouter" | "custom";
 export type LlmRole = "insight" | "quote";
 
 export interface LlmChatOptions {
+  /** 用量统计里算在哪个功能名下 */
+  feature: LlmFeature;
   maxTokens?: number;
   temperature?: number;
   /** 仅 Perplexity 支持的检索时间窗 */
@@ -203,6 +206,11 @@ class AttemptError extends LlmError {
   }
 }
 
+function usageOutcome(error: AttemptError): LlmOutcome {
+  if (error.code === "rate_limited") return error.tryNextModel ? "busy" : "quota";
+  return error.status === 504 ? "timeout" : "failed";
+}
+
 /**
  * 发起 chat completions 请求，返回正文与（Perplexity 的）引用来源。
  *
@@ -212,7 +220,7 @@ class AttemptError extends LlmError {
 export async function chat(
   role: LlmRole,
   messages: ChatMessage[],
-  options: LlmChatOptions = {},
+  options: LlmChatOptions,
 ): Promise<LlmChatResult> {
   const config = resolveConfig(role);
   if (!config.apiKey) {
@@ -238,10 +246,12 @@ export async function chat(
     try {
       const result = await requestModel(config, model, messages, options, remaining);
       recordModelOutcome(model, "ok");
+      recordLlmCall(options.feature, model, "ok");
       return result;
     } catch (error) {
       if (!(error instanceof AttemptError)) throw error;
       errors.push(error);
+      recordLlmCall(options.feature, model, usageOutcome(error));
       // 密钥或账户级问题与模型无关，不能记到模型头上
       if (!error.tryNextModel) break;
       recordModelOutcome(

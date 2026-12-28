@@ -6,6 +6,7 @@ import {
   collectAdminInsights,
   parseInsightRange,
   rankSymbols,
+  summariseAiUsage,
 } from "@/lib/admin-insights";
 import { getAdminUserDetail, isUserId } from "@/lib/admin-user-detail";
 
@@ -112,6 +113,33 @@ test("collectAdminInsights：默认自选不算使用，读取失败是 null 而
       assert.equal(data.truncated, false);
     },
   );
+});
+
+test("summariseAiUsage：按天、模型、功能、结果汇总；读取失败是 null", () => {
+  const row = (day: string, model: string, outcome: string, calls: number, feature = "insight") => ({
+    day, model, outcome, calls, feature,
+  });
+  const usage = summariseAiUsage(
+    [
+      row("2026-12-27", "a/x:free", "ok", 3),
+      row("2026-12-28", "a/x:free", "busy", 1),
+      row("2026-12-28", "b/y:free", "ok", 6, "picks"),
+      row("2026-11-01", "b/y:free", "ok", 99),
+    ],
+    NOW,
+    7,
+  );
+  assert.equal(usage.daily?.length, 7);
+  assert.deepEqual(usage.daily?.slice(-2).map((point) => point.count), [3, 7]);
+  assert.deepEqual(usage.failures?.slice(-2).map((point) => point.count), [0, 1]);
+  assert.deepEqual(usage.models, [
+    { model: "b/y:free", calls: 6, ok: 6 },
+    { model: "a/x:free", calls: 4, ok: 3 },
+  ]);
+  assert.deepEqual(usage.features, [{ key: "picks", calls: 6 }, { key: "insight", calls: 4 }]);
+  assert.equal(usage.outcomes?.find((item) => item.key === "ok")?.calls, 9);
+  assert.equal(summariseAiUsage(null, NOW, 7).daily, null);
+  assert.deepEqual(summariseAiUsage([], NOW, 7).models, []);
 });
 
 test("getAdminUserDetail：只读数量，不读具体代码；非法 id 不发请求", async () => {

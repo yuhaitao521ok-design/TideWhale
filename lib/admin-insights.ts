@@ -1,8 +1,7 @@
 /**
  * Admin console analytics (service role, read only).
  *
- * Everything is derived from tables that already exist, so no migration is
- * needed. Only aggregates leave the server: how many people use a feature or
+ * Read from the product tables plus the `llm_usage_daily` counters. Only aggregates leave the server: how many people use a feature or
  * follow a symbol, never who follows what.
  *
  * A failed read becomes `null` (「读取失败」), never 0, so a broken grant cannot
@@ -10,6 +9,8 @@
  */
 
 import { adminRest, hasAdminConfig } from "@/lib/db/admin";
+import { resolveConfig } from "@/lib/llm";
+import { fetchFreeQuota, type FreeQuota, type LlmFeature, type LlmOutcome } from "@/lib/llm-usage";
 import { DEFAULT_WATCHLIST } from "@/lib/types";
 
 export const INSIGHT_RANGES = [7, 30, 90] as const;
@@ -37,6 +38,16 @@ export interface SymbolCount {
 
 export type FeatureKey = "watchlist" | "alerts" | "research" | "backtest" | "share";
 
+export interface AiUsage {
+  /** Live OpenRouter counter for the current UTC day; null = read failed. */
+  quota: FreeQuota | null | "unsupported";
+  daily: DayPoint[] | null;
+  failures: DayPoint[] | null;
+  models: Array<{ model: string; calls: number; ok: number }> | null;
+  features: Array<{ key: LlmFeature; calls: number }> | null;
+  outcomes: Array<{ key: LlmOutcome; calls: number }> | null;
+}
+
 export interface AdminInsights {
   days: InsightRange;
   totalUsers: number | null;
@@ -47,6 +58,7 @@ export interface AdminInsights {
   features: Array<{ key: FeatureKey; users: number | null }>;
   topWatched: SymbolCount[] | null;
   topAlerted: SymbolCount[] | null;
+  ai: AiUsage;
   /** True when a table was larger than the read cap, so numbers are partial. */
   truncated: boolean;
 }
@@ -69,13 +81,17 @@ export function windowStart(now: Date, days: number): Date {
   return new Date(today - (days - 1) * DAY_MS);
 }
 
-/** One point per day, zero-filled, oldest first. */
-export function bucketByDay(times: unknown[], now: Date, days: number): DayPoint[] {
+function emptyDays(now: Date, days: number): DayPoint[] {
   const start = windowStart(now, days).getTime();
-  const points = Array.from({ length: days }, (_, index) => ({
+  return Array.from({ length: days }, (_, index) => ({
     date: dayKey(start + index * DAY_MS),
     count: 0,
   }));
+}
+
+/** One point per day, zero-filled, oldest first. */
+export function bucketByDay(times: unknown[], now: Date, days: number): DayPoint[] {
+  const points = emptyDays(now, days);
   const byDate = new Map(points.map((point) => [point.date, point]));
   for (const value of times) {
     const ms = typeof value === "string" ? Date.parse(value) : NaN;
@@ -112,6 +128,58 @@ const DEFAULTS = new Set<string>(DEFAULT_WATCHLIST);
 /** New accounts sync the default list; only an added symbol counts as "used". */
 function customised(rows: Row[] | null): Row[] | null {
   return rows && rows.filter((row) => typeof row.symbol === "string" && !DEFAULTS.has(row.symbol));
+}
+
+const AI_OUTCOMES: LlmOutcome[] = ["ok", "busy", "quota", "timeout", "failed"];
+
+/** Turns the per-day counters into the console's breakdowns. */
+export function summariseAiUsage(
+  rows: Row[] | null,
+  now: Date,
+  days: number,
+): Omit<AiUsage, "quota"> {
+  if (!rows) return { daily: null, failures: null, models: null, features: null, outcomes: null };
+
+  const daily = emptyDays(now, days);
+  const failures = emptyDays(now, days);
+  const index = new Map(daily.map((point, position) => [point.date, position]));
+  const models = new Map<string, { model: string; calls: number; ok: number }>();
+  const features = new Map<LlmFeature, number>();
+  const outcomes = new Map<LlmOutcome, number>(AI_OUTCOMES.map((key) => [key, 0]));
+
+  for (const row of rows) {
+    const position = index.get(String(row.day));
+    const calls = Number(row.calls);
+    if (position === undefined || !(calls > 0)) continue;
+    const outcome = row.outcome as LlmOutcome;
+    const feature = row.feature as LlmFeature;
+    const model = String(row.model);
+    const entry = models.get(model) ?? { model, calls: 0, ok: 0 };
+    entry.calls += calls;
+    if (outcome === "ok") entry.ok += calls;
+    else failures[position].count += calls;
+    daily[position].count += calls;
+    models.set(model, entry);
+    features.set(feature, (features.get(feature) ?? 0) + calls);
+    outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + calls);
+  }
+
+  const used = models.size > 0;
+  return {
+    daily,
+    failures,
+    models: [...models.values()].sort((a, b) => b.calls - a.calls),
+    features: Array.from(features, ([key, calls]) => ({ key, calls })).sort(
+      (a, b) => b.calls - a.calls,
+    ),
+    outcomes: used ? Array.from(outcomes, ([key, calls]) => ({ key, calls })) : [],
+  };
+}
+
+async function readQuota(): Promise<AiUsage["quota"]> {
+  const config = resolveConfig("insight");
+  if (config.provider !== "openrouter" || !config.apiKey) return "unsupported";
+  return fetchFreeQuota(config.apiKey);
 }
 
 async function readAll(path: string): Promise<{ rows: Row[] | null; truncated: boolean }> {
@@ -153,9 +221,10 @@ export async function collectAdminInsights(
   if (!hasAdminConfig()) return null;
 
   const since = encodeURIComponent(windowStart(now, days).toISOString());
+  const firstDay = dayKey(windowStart(now, days).getTime());
   const jobSince = encodeURIComponent(windowStart(now, JOB_HISTORY_DAYS).toISOString());
 
-  const [totalUsers, signups, events, failures, watched, alerts, pool, library, snapshots, shares] =
+  const [totalUsers, signups, events, failures, watched, alerts, pool, library, snapshots, shares, aiRows, quota] =
     await Promise.all([
       countRows("/rest/v1/profiles?select=id"),
       readAll(`/rest/v1/profiles?select=created_at&created_at=gte.${since}&order=id`),
@@ -171,6 +240,10 @@ export async function collectAdminInsights(
       ),
       readAll("/rest/v1/backtest_snapshots?select=user_id&order=id"),
       readAll("/rest/v1/share_links?select=created_by&order=id"),
+      readAll(
+        `/rest/v1/llm_usage_daily?select=day,feature,model,outcome,calls&day=gte.${firstDay}&order=day,feature,model,outcome`,
+      ),
+      readQuota(),
     ]);
 
   // 回测：标的库里有代码，或保存过结果快照
@@ -202,8 +275,9 @@ export async function collectAdminInsights(
     ],
     topWatched: watched.rows && rankSymbols(watched.rows, "added_by"),
     topAlerted: alerts.rows && rankSymbols(alerts.rows, "user_id"),
-    truncated: [signups, events, failures, watched, alerts, pool, library, snapshots, shares].some(
-      (result) => result.truncated,
-    ),
+    ai: { quota, ...summariseAiUsage(aiRows.rows, now, days) },
+    truncated: [
+      signups, events, failures, watched, alerts, pool, library, snapshots, shares, aiRows,
+    ].some((result) => result.truncated),
   };
 }
