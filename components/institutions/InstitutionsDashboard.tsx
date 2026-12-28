@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageShell from "@/components/PageShell";
 import { useI18n } from "@/lib/i18n";
 import { formatCompact, formatNumber, formatPercent } from "@/lib/format";
+import ChangeHeatmap, { type HeatmapCell } from "@/components/institutions/ChangeHeatmap";
 import CongressTradesCard from "@/components/institutions/CongressTrades";
 import {
   SUPER_INVESTORS,
@@ -21,6 +22,7 @@ import {
   type ThirteenFResult,
   type ThirteenFSummary,
 } from "@/lib/institutions";
+import { netChangesByStock, shortIssuer, type StockChangeCell } from "@/lib/change-heatmap";
 import { DEFAULT_WATCHLIST } from "@/lib/types";
 import { initials, quarterLabel, signedCompact, signedMoney } from "@/lib/institutions-format";
 
@@ -384,6 +386,19 @@ function shortInvestorName(name: string): string {
   return base.length > 7 ? `${base.slice(0, 7)}…` : base;
 }
 
+function stockCell(cell: StockChangeCell): Omit<HeatmapCell, "detail"> {
+  return {
+    key: cell.key,
+    label: shortIssuer(cell.issuer),
+    // 同一公司的不同股份、同一家发行商的不同 ETF，靠类别区分
+    name:
+      cell.titleOfClass && cell.titleOfClass !== "COM"
+        ? `${cell.issuer} · ${cell.titleOfClass}`
+        : cell.issuer,
+    amount: cell.net,
+  };
+}
+
 function corrLabel(r: number | null): string {
   if (r === null || !Number.isFinite(r)) return "—";
   if (r >= 0.995) return "+1";
@@ -559,6 +574,37 @@ function AggregatedChangeList({
   );
 }
 
+/** 热力图右上角的小切换按钮（季度 / 按股票按名人） */
+function SegmentButtons({
+  items,
+  value,
+  onChange,
+}: {
+  items: { key: string; label: string }[];
+  value: string | null;
+  onChange: (key: string) => void;
+}) {
+  return (
+    <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          onClick={() => onChange(item.key)}
+          aria-pressed={value === item.key}
+          className={`num h-6 whitespace-nowrap rounded-md px-2 text-[12px] transition-colors ${
+            value === item.key
+              ? "bg-card font-medium text-foreground shadow-sm dark:bg-overlay dark:shadow-none"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function InstitutionsDashboard() {
   const { t } = useI18n();
   // 默认进入「调仓总览」，一眼看到所有名人的加减仓趋势
@@ -593,6 +639,9 @@ export default function InstitutionsDashboard() {
   const [corrFocusId, setCorrFocusId] = useState(FUND_INVESTORS[0].id);
   const [overviewFilter, setOverviewFilter] = useState<"all" | "buy" | "sell">("all");
   const [overviewSort, setOverviewSort] = useState<"netDesc" | "netAsc" | "name">("netDesc");
+
+  const [heatmapBy, setHeatmapBy] = useState<"stock" | "investor">("stock");
+  const [filingQuarter, setFilingQuarter] = useState<string | null>(null);
 
   const loadOwnership = useCallback(async (nextSymbol: string) => {
     if (!SYMBOL_RE.test(nextSymbol)) return;
@@ -1058,6 +1107,71 @@ export default function InstitutionsDashboard() {
     };
   }, [overview, overviewQuarter]);
 
+  /** 总览热力图：按股票看跨机构净额，或按名人看各自净额 */
+  const overviewCells = useMemo<HeatmapCell[]>(() => {
+    if (heatmapBy === "investor") {
+      return FUND_INVESTORS.flatMap((investor) => {
+        const change = findQuarterChange(
+          overview[investor.id]?.filing?.quarters,
+          overviewQuarter,
+        );
+        if (!change) return [];
+        return [
+          {
+            key: investor.id,
+            label: shortInvestorName(investor.nameZh),
+            name: `${investor.nameZh} · ${investor.fund}`,
+            amount: change.buysValue - change.sellsValue,
+            detail: `${t("加仓市值")} ${signedMoney(change.buysValue)} · ${t("减仓市值")} ${signedMoney(-change.sellsValue)}`,
+          },
+        ];
+      });
+    }
+    const entries = loadedFilings.map((item) => ({
+      investorId: item.investor.id,
+      quarters: item.quarters,
+    }));
+    return netChangesByStock(entries, overviewQuarter).map((cell) => ({
+      ...stockCell(cell),
+      detail: [
+        cell.buyers > 0 &&
+          `${t("加仓")} ${cell.buyers} ${t("家机构")} ${signedMoney(cell.bought)}`,
+        cell.sellers > 0 &&
+          `${t("减仓")} ${cell.sellers} ${t("家机构")} ${signedMoney(-cell.sold)}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+  }, [heatmapBy, loadedFilings, overview, overviewQuarter, t]);
+
+  /** 名人详情热力图：所选季度不在这位名人的数据里时，用最新一季 */
+  const filingChange =
+    findQuarterChange(filing?.quarters, filingQuarter) ?? filing?.quarters[0] ?? null;
+  const filingCells = useMemo<HeatmapCell[]>(() => {
+    if (!filingChange) return [];
+    const items = new Map(
+      [...filingChange.buys, ...filingChange.sells]
+        .filter((item) => !item.putCall)
+        .map((item) => [item.cusip || item.issuer, item]),
+    );
+    return netChangesByStock(
+      [{ investorId: "current", quarters: [filingChange] }],
+      filingChange.quarter,
+    ).map((cell) => {
+      const item = items.get(cell.key);
+      const detail = !item
+        ? ""
+        : item.action === "new"
+          ? t("新建仓")
+          : item.action === "exit"
+            ? t("清仓")
+            : item.changePercent === null
+              ? t(cell.net > 0 ? "买入" : "卖出")
+              : `${t("股数变动")} ${formatPercent(item.changePercent, 1)}`;
+      return { ...stockCell(cell), detail };
+    });
+  }, [filingChange, t]);
+
   const correlationModel = useMemo(() => {
     const seriesMap = new Map<string, Map<string, number>>();
     const quarterSet = new Set<string>();
@@ -1243,6 +1357,46 @@ export default function InstitutionsDashboard() {
                 <span className="text-[11.5px] text-muted-foreground/70">--</span>
               )}
             </div>
+          </section>
+
+          <section className="overflow-hidden tech-card">
+            <div className="flex flex-wrap items-center gap-2 tech-card-head px-4 py-2.5">
+              <h2 className="text-[15px] font-bold">{t("调仓热力图")}</h2>
+              <span className="num mr-auto text-[11.5px] text-muted-foreground">
+                {quarterLabel(overviewQuarter)}
+              </span>
+              <SegmentButtons
+                items={[
+                  { key: "stock", label: t("按股票") },
+                  { key: "investor", label: t("按名人") },
+                ]}
+                value={heatmapBy}
+                onChange={(key) => setHeatmapBy(key === "investor" ? "investor" : "stock")}
+              />
+            </div>
+            <ChangeHeatmap
+              cells={overviewCells}
+              loading={overviewStats.loaded === 0}
+              buyLabel={heatmapBy === "stock" ? t("净加仓") : t("净买入")}
+              sellLabel={heatmapBy === "stock" ? t("净减仓") : t("净卖出")}
+              onOpen={
+                heatmapBy === "investor"
+                  ? (id) => {
+                      setInvestorId(id);
+                      setFilingQuarter(overviewQuarter);
+                      setFilter("");
+                      setTab("investors");
+                    }
+                  : undefined
+              }
+            />
+            <p className="border-t border-border/60 px-4 py-1.5 text-[11px] text-muted-foreground/70">
+              {heatmapBy === "stock"
+                ? t(
+                    "同一只股票的加仓减去减仓；按本季股数变动 × 季末价估算，聚合每位名人该季加仓 / 减仓前 20 名（不含期权），两边各显示前 24 只",
+                  )
+                : t("净额 = 加仓市值 − 减仓市值，含股价波动")}
+            </p>
           </section>
 
           <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -1838,6 +1992,31 @@ export default function InstitutionsDashboard() {
                   )}
                 </section>
                 )}
+
+                <section className="overflow-hidden tech-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
+                    <h2 className="text-[15px] font-bold">{t("调仓热力图")}</h2>
+                    <SegmentButtons
+                      items={(filing?.quarters ?? []).map((item) => ({
+                        key: item.quarter,
+                        label: quarterLabel(item.quarter),
+                      }))}
+                      value={filingChange?.quarter ?? null}
+                      onChange={setFilingQuarter}
+                    />
+                  </div>
+                  <ChangeHeatmap
+                    cells={filingCells}
+                    loading={filingLoading}
+                    buyLabel={isCongress ? t("买入") : t("加仓")}
+                    sellLabel={isCongress ? t("卖出") : t("减仓")}
+                  />
+                  <p className="border-t border-border/60 px-4 py-1.5 text-[11px] text-muted-foreground/70">
+                    {isCongress
+                      ? t("按交易日期所在季度汇总 · 金额取区间中值")
+                      : t("按本季股数变动 × 季末价估算，不含期权；两边各显示前 24 只")}
+                  </p>
+                </section>
 
                 <section className="overflow-hidden tech-card">
                   <div className="flex flex-wrap items-center justify-between gap-2 tech-card-head px-4 py-2.5">
