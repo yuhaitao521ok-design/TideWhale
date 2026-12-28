@@ -164,6 +164,8 @@ interface UpstreamError {
   message?: string;
   type?: string;
   code?: number | string;
+  /** OpenRouter 附带的限流来源与上游信息 */
+  metadata?: { error_type?: string; limit_source?: string; provider_name?: string; provider_code?: string };
 }
 
 interface ChatCompletionResponse {
@@ -235,6 +237,22 @@ export async function chat(
   if (!response.ok || upstreamError) {
     const status = response.ok ? Number(upstreamError?.code) || 502 : response.status;
     if (status === 429 || status === 402) {
+      // 用户文案是统一的，真实原因（每日次数 / 上游拥挤 / 余额）只能从日志区分；不记录密钥与提示词
+      const meta = upstreamError?.metadata;
+      console.warn(
+        `[llm] ${config.provider} 额度或限流`,
+        JSON.stringify({
+          status,
+          message: upstreamError?.message?.slice(0, 200),
+          type: meta?.error_type,
+          source: meta?.limit_source,
+          upstream: meta?.provider_name,
+          upstreamCode: meta?.provider_code,
+          limit: response.headers.get("x-ratelimit-limit") ?? undefined,
+          remaining: response.headers.get("x-ratelimit-remaining") ?? undefined,
+          reset: response.headers.get("x-ratelimit-reset") ?? undefined,
+        }),
+      );
       throw new LlmError(LLM_QUOTA_MESSAGE, 429, "rate_limited");
     }
     const detail = upstreamError?.message || text.slice(0, 200) || `HTTP ${status}`;
