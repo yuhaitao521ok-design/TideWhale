@@ -89,6 +89,7 @@ select pg_size_pretty(pg_total_relation_size('public.job_runs')) as job_runs_siz
 - 免费模型限额：每分钟 20 次；每天 50 次，累计购买满 10 credits 后为 1000 次（2026-12-28 查自 [官方文档](https://openrouter.ai/docs/api-reference/limits)），全站共用。
 - `/api/insight` 与 `/api/ai/picks` 都要求登录，并按用户限流（10 分钟 6 次）；限流与缓存都是单实例的，不是精确配额。
 - `NEWS_TRANSLATE_PROVIDER` 保持默认 `google`；改成 `llm` 会与 AI 解读抢同一份额度。
+- 当天用了多少、哪些模型在失败：看后台「数据分析 → AI 用量」。
 
 ## 调整建议
 

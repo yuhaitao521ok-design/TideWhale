@@ -182,7 +182,7 @@ async function llmBatch(texts: string[], locale: NewsLocale): Promise<string[]> 
       },
       { role: "user", content: JSON.stringify(texts) },
     ],
-    { temperature: 0, maxTokens: 2400 },
+    { feature: "translate", temperature: 0, maxTokens: 2400 },
   );
   return parseTranslatedArray(result.content, texts.length);
 }

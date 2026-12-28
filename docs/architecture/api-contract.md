@@ -528,6 +528,7 @@ Phase 1c 先落地「提醒定义 + 触发状态」的整表同步；逐条 CRUD
 | 函数 | 说明 |
 | --- | --- |
 | `active_alert_symbols()` | 所有 `status = 'active'` 提醒的去重代码数组，供 jobs Worker 拼报价请求 |
+| `record_llm_call(p_feature, p_model, p_outcome)` | AI 用量计数：当天（UTC+8）对应的 `llm_usage_daily.calls` 加一；仅 `service_role` 可执行 |
 | `prune_job_runs(p_keep_days int default 7)` | 删除 `started_at` 早于 N 天的 `job_runs`（1–365），返回删除行数；`job_runs.started_at` 已建索引 |
 | `evaluate_price_alerts(p_quotes jsonb)` | `[{ symbol, price }]` → 逐条更新 `last_checked_price`；穿越时写 `alert_events`、把提醒置为 `triggered`，返回 `{ evaluated, quietDeferred, triggered: [{ eventId, alertId, userId, symbol, direction, targetPrice, price, note, channels }], minute }` |
 

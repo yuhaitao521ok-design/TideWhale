@@ -182,7 +182,8 @@ export function RankBars({
   max,
   format,
 }: {
-  rows: Array<{ key: string; label: string; value: number | null }> | null;
+  /** text：代替默认的数值文字 */
+  rows: Array<{ key: string; label: string; value: number | null; text?: string }> | null;
   /** 满格代表多少；不传则以最大值为满格 */
   max?: number | null;
   format?: (value: number) => string;
@@ -204,7 +205,7 @@ export function RankBars({
             />
           </span>
           <span className="num text-right text-[12.5px] text-muted-foreground">
-            {row.value === null ? t("读取失败") : format ? format(row.value) : row.value}
+            {row.value === null ? t("读取失败") : row.text ? row.text : format ? format(row.value) : row.value}
           </span>
         </li>
       ))}
