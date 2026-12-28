@@ -60,7 +60,7 @@ function stats(patch: Partial<BacktestResult["stats"]> = {}): BacktestResult["st
 }
 
 function result(patch: Partial<BacktestResult["stats"]> = {}): BacktestResult {
-  return { equity: [], benchmark: [], price: [], drawdown: [], trades: [], stats: stats(patch) };
+  return { equity: [], benchmark: [], price: [], drawdown: [], trades: [], openPosition: null, dividendsIncluded: false, stats: stats(patch) };
 }
 
 function libraryWith(symbols: string[]): BacktestLibrary {

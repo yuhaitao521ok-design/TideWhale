@@ -162,3 +162,29 @@ test("皮尔逊相关系数：完全正/负相关与样本不足", () => {
   assert.equal(pearson([1, 2], [1, 2]), null);
   assert.equal(pearson([1, 1, 1], [1, 2, 3]), null);
 });
+
+test("年化按 K 线周期换算：周线用 52，不是 252", () => {
+  const values = [1, 1.02, 0.99, 1.05, 1.01, 1.08, 1.03, 1.12];
+  const row = makeRow("A", 100, values);
+  const weekly = {
+    ...row,
+    curve: row.curve?.map((point, index) => ({ ...point, t: START + index * 7 * DAY })),
+  };
+  const asDaily = buildBatchPortfolio([row], "1d");
+  const asWeekly = buildBatchPortfolio([weekly], "1wk");
+  assert.ok(asDaily?.metrics.volatility && asWeekly?.metrics.volatility);
+  const ratio = asDaily.metrics.volatility / asWeekly.metrics.volatility;
+  assert.ok(Math.abs(ratio - Math.sqrt(252 / 52)) < 0.01, `${ratio}`);
+});
+
+test("不同数据源同一天的时间戳不同，也按同一天合并", () => {
+  const a = makeRow("A", 50, compound(0.01, 11));
+  const b = makeRow("B", 50, compound(0.02, 11));
+  const shifted = {
+    ...b,
+    curve: b.curve?.map((point) => ({ ...point, t: point.t + 14.5 * 3_600_000 })),
+  };
+  const portfolio = buildBatchPortfolio([a, shifted]);
+  assert.equal(portfolio?.points.length, 11);
+  assert.equal(portfolio?.metrics.totalReturn, buildBatchPortfolio([a, b])?.metrics.totalReturn);
+});

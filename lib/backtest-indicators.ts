@@ -190,7 +190,8 @@ export function trixSeries(values: number[], rawPeriod: number): (number | null)
   for (let index = 1; index < s3.output.length; index += 1) {
     const previous = s3.output[index - 1];
     if (previous <= 0) continue;
-    const target = s2.indexMap[index];
+    // 每层 EMA 都会去掉开头的空值，要逐层换算回原始下标；漏掉任何一层都会把信号提前（偷看未来）
+    const target = s1.indexMap[s2.indexMap[s3.indexMap[index]]];
     output[target] = ((s3.output[index] - previous) / previous) * 100;
   }
   return output;

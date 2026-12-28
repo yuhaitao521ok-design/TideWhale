@@ -8,6 +8,8 @@ import { useI18n } from "@/lib/i18n";
 
 interface BatchPortfolioPanelProps {
   portfolio: BatchPortfolio;
+  /** 日线时按「交易日」描述，其它周期按「根 K 线」 */
+  daily: boolean;
   intervalLabel: string;
 }
 
@@ -67,7 +69,7 @@ function useGeometry(points: BatchPortfolio["points"]) {
   }, [points]);
 }
 
-export default function BatchPortfolioPanel({ portfolio, intervalLabel }: BatchPortfolioPanelProps) {
+export default function BatchPortfolioPanel({ portfolio, daily, intervalLabel }: BatchPortfolioPanelProps) {
   const { t, locale } = useI18n();
   const { metrics, points, contributions, diversification } = portfolio;
   const geometry = useGeometry(points);
@@ -113,7 +115,7 @@ export default function BatchPortfolioPanel({ portfolio, intervalLabel }: BatchP
       tone: "text-foreground",
     },
     {
-      label: t("波动 / 日胜率"),
+      label: daily ? t("波动 / 日胜率") : t("波动 / 上涨 K 线占比"),
       value: `${safePercent(metrics.volatility).replace("+", "")} · ${
         metrics.winRate === null ? "--" : `${formatNumber(metrics.winRate, 0)}%`
       }`,
@@ -128,7 +130,7 @@ export default function BatchPortfolioPanel({ portfolio, intervalLabel }: BatchP
         <p className="num text-[11.5px] text-muted-foreground">
           {portfolio.symbols} {t("只")} · {t("仓位")} {formatNumber(portfolio.invested, 1)}%
           {portfolio.cash > 0 && ` · ${t("现金")} ${formatNumber(portfolio.cash, 1)}%`} ·{" "}
-          {metrics.days} {t("个交易日")} · {intervalLabel}
+          {metrics.days} {daily ? t("个交易日") : t("根 K 线")} · {intervalLabel}
         </p>
       </div>
 

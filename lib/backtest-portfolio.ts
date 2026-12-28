@@ -12,11 +12,10 @@
  * 输出净值 / 回撤序列 + 一组整体指标 + 每只标的的贡献 + 分散化对比。
  */
 
-import type { BatchBacktestRow } from "@/lib/backtest-batch";
+import type { BatchBacktestRow, BatchCurvePoint } from "@/lib/backtest-batch";
 import { toMillis } from "@/lib/backtest-batch";
-
-/** 年化用的交易日数（与 `lib/quant.ts` / 回测指标保持一致） */
-const TRADING_DAYS = 252;
+import { barsPerYear } from "@/lib/backtest-frame";
+import type { IntervalKey } from "@/lib/types";
 
 /** 样本 ≥ 这个交易日数的配对才计入平均相关性（与相关性矩阵一致） */
 export const MIN_CORRELATION_SAMPLES = 20;
@@ -55,9 +54,9 @@ export interface PortfolioMetrics {
   sharpe: number | null;
   /** 最大回撤（%，≤ 0） */
   maxDrawdown: number;
-  /** 日胜率（%） */
+  /** 上涨的 K 线占比（%），日线时就是日胜率 */
   winRate: number | null;
-  /** 交易日数 */
+  /** K 线根数，日线时就是交易日数 */
   days: number;
 }
 
@@ -120,6 +119,33 @@ export function pearson(a: number[], b: number[]): number | null {
   return cov / Math.sqrt(varA * varB);
 }
 
+/**
+ * 一根 K 线属于哪个时间段。不同数据源给同一天 / 同一周的时间戳不一样
+ * （Yahoo 是开盘时刻，Nasdaq 是午夜），按时间段对齐才能把它们的收益放在一起。
+ */
+function periodOf(t: number, interval: IntervalKey): number {
+  const day = Math.floor(t / 86_400_000);
+  if (interval === "1d") return day;
+  if (interval === "1wk") return Math.floor((day + 3) / 7); // 1970-01-01 是周四，+3 让每周从周一开始
+  if (interval === "1mo") {
+    const date = new Date(t);
+    return date.getUTCFullYear() * 12 + date.getUTCMonth();
+  }
+  return t;
+}
+
+/** 同一时间段出现多根（例如本周还没走完的那根）时，只留最后一根 */
+function alignCurve(curve: BatchCurvePoint[], interval: IntervalKey) {
+  const byPeriod = new Map<number, { t: number; time: number; s: number; b: number }>();
+  for (const point of curve) {
+    // 防御式归一：即使传进来的是秒级时间戳，这里也统一成毫秒
+    const time = toMillis(point.t);
+    const t = periodOf(time, interval);
+    byPeriod.set(t, { t, time, s: point.s, b: point.b });
+  }
+  return [...byPeriod.values()];
+}
+
 /** 把净值曲线拆成「时间 → 日收益」映射 */
 function dailyReturns(curve: { t: number; value: number }[]): Map<number, number> {
   const out = new Map<number, number>();
@@ -135,7 +161,11 @@ function dailyReturns(curve: { t: number; value: number }[]): Map<number, number
  * 合成组合曲线并算出整体指标。
  * 没有任何「带曲线且有仓位」的标的时返回 null（此时表格照旧显示单只结果）。
  */
-export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | null {
+export function buildBatchPortfolio(
+  rows: BatchBacktestRow[],
+  interval: IntervalKey = "1d",
+): BatchPortfolio | null {
+  const periodsPerYear = barsPerYear(interval);
   const usable = rows.filter(
     (row) =>
       !row.error && (row.curve?.length ?? 0) > 1 && Number.isFinite(row.weight) && row.weight > 0,
@@ -148,8 +178,7 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
 
   // 每只标的的日收益映射（策略 / 买入持有）
   const entries = usable.map((row) => {
-    // 防御式归一：即使调用方传进来的是秒级时间戳（或旧的缓存行），这里也统一成毫秒
-    const curve = (row.curve ?? []).map((point) => ({ ...point, t: toMillis(point.t) }));
+    const curve = alignCurve(row.curve ?? [], interval);
     const strategyCurve = curve.map((point) => ({ t: point.t, value: point.s }));
     const benchmarkCurve = curve.map((point) => ({ t: point.t, value: point.b }));
     const strategy = dailyReturns(strategyCurve);
@@ -161,16 +190,18 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
       weight: row.weight / 100,
       strategy,
       benchmark,
-      volatility: returns.length > 1 ? stdDev(returns) * Math.sqrt(TRADING_DAYS) * 100 : null,
+      volatility: returns.length > 1 ? stdDev(returns) * Math.sqrt(periodsPerYear) * 100 : null,
     };
   });
 
   // 时间轴：所有标的出现过的交易日（升序）
-  const stamps = new Set<number>();
+  const stamps = new Map<number, number>();
   for (const entry of entries) {
-    for (const point of entry.curve) stamps.add(point.t);
+    for (const point of entry.curve) {
+      stamps.set(point.t, Math.max(stamps.get(point.t) ?? 0, point.time));
+    }
   }
-  const timeline = [...stamps].sort((a, b) => a - b);
+  const timeline = [...stamps.keys()].sort((a, b) => a - b);
   if (timeline.length < 2) return null;
 
   const points: PortfolioPoint[] = [];
@@ -195,7 +226,7 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
     benchmark *= 1 + benchmarkReturn;
     peak = Math.max(peak, equity);
     points.push({
-      t,
+      t: stamps.get(t) ?? 0,
       equity: round(equity, 6),
       benchmark: round(benchmark, 6),
       drawdown: round((equity / peak - 1) * 100, 4),
@@ -208,7 +239,7 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
   // 曲线时间戳已统一成毫秒；用「至少 1 天」兜住单点区间，避免 1/年数 爆掉
   const spanDays = Math.max(
     1,
-    (timeline[days - 1] - timeline[0]) / 86_400_000,
+    (points[days - 1].t - points[0].t) / 86_400_000,
   );
   const years = Math.max(spanDays / 365.25, 1 / 365.25);
   const rawCagr = equity > 0 ? (equity ** (1 / years) - 1) * 100 : null;
@@ -219,12 +250,12 @@ export function buildBatchPortfolio(rows: BatchBacktestRow[]): BatchPortfolio | 
       : null;
   const volatility =
     portfolioReturns.length > 1
-      ? round(stdDev(portfolioReturns) * Math.sqrt(TRADING_DAYS) * 100, 2)
+      ? round(stdDev(portfolioReturns) * Math.sqrt(periodsPerYear) * 100, 2)
       : null;
   const dailyVol = stdDev(portfolioReturns);
   const sharpe =
     dailyVol > 0
-      ? round(mean(portfolioReturns) * TRADING_DAYS / (dailyVol * Math.sqrt(TRADING_DAYS)), 2)
+      ? round((mean(portfolioReturns) * periodsPerYear) / (dailyVol * Math.sqrt(periodsPerYear)), 2)
       : null;
   const maxDrawdown = round(
     points.reduce((worst, point) => Math.min(worst, point.drawdown), 0),

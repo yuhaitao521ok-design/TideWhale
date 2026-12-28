@@ -3,8 +3,11 @@ import type { ChartPoint, IntervalKey } from "@/lib/types";
 /** 回测引擎：多策略（见 backtest-catalog）自由组合，全部本地计算。 */
 
 import {
+  BASE_STRATEGY_PARAMS,
+  FIELD_CONFIG,
   STRATEGIES,
   STRATEGY_MAP,
+  type StrategyField,
   type StrategyMeta,
   type StrategyParams,
 } from "@/lib/backtest-catalog";
@@ -18,28 +21,17 @@ export type CombineMode = "any" | "all";
 
 export { STRATEGIES };
 
+/** 策略 key → 用户改过的参数 */
+export type StrategyTuning = Record<string, Partial<StrategyParams>>;
+
 export interface BacktestParams {
   /** 启用的策略（至少一个） */
   strategies: StrategyKey[];
   combineMode: CombineMode;
   /** 初始资金（美元） */
   initialCapital: number;
-  /** MA / EMA 快线 */
-  fast: number;
-  /** MA / EMA 慢线、RSI 周期、BOLL 周期、Donchian 回看 */
-  slow: number;
-  /** RSI 超卖 */
-  oversold: number;
-  /** RSI 超买 */
-  overbought: number;
-  /** BOLL 标准差倍数 */
-  multiplier: number;
-  /** MACD 信号周期 */
-  signal: number;
-  /** Donchian 出场回看（跌破 N 日最低） */
-  exitLookback: number;
-  /** 动量 / ADX / 反弹等阈值 */
-  threshold: number;
+  /** 用户改过的策略参数，按策略分开存；没改的用策略自己的默认值 */
+  tuning: StrategyTuning;
   /** 手续费，单位 bp（万分之） */
   feeBps: number;
 }
@@ -48,14 +40,7 @@ export const DEFAULT_PARAMS: BacktestParams = {
   strategies: ["ma-cross"],
   combineMode: "any",
   initialCapital: 10_000,
-  fast: 10,
-  slow: 30,
-  oversold: 30,
-  overbought: 70,
-  multiplier: 2,
-  signal: 9,
-  exitLookback: 10,
-  threshold: 25,
+  tuning: {},
   feeBps: 5,
 };
 
@@ -66,7 +51,7 @@ export interface Trade {
   exitPrice: number;
   /** 买入股数 */
   shares: number;
-  /** 盈亏金额（已扣手续费） */
+  /** 盈亏金额（已扣买卖两次手续费，含持有期间的分红） */
   pnl: number;
   /** 百分比 */
   pnlPercent: number;
@@ -82,6 +67,19 @@ export interface Trade {
   reason: string;
 }
 
+/** 回测结束时还没卖出的持仓，按最后一根收盘价估值（未扣卖出手续费） */
+export interface OpenPosition {
+  entryDate: number;
+  entryPrice: number;
+  lastDate: number;
+  lastPrice: number;
+  shares: number;
+  pnl: number;
+  pnlPercent: number;
+  days: number;
+  entryKeys: string[];
+}
+
 export interface BacktestResult {
   /** 策略净值（金额） */
   equity: { t: number; value: number }[];
@@ -92,6 +90,9 @@ export interface BacktestResult {
   /** 回撤序列（百分比，<= 0），与净值同长，用于水下图 */
   drawdown: { t: number; value: number }[];
   trades: Trade[];
+  openPosition: OpenPosition | null;
+  /** 行情带复权价时为 true：策略与买入持有都计入分红（按再投资） */
+  dividendsIncluded: boolean;
   stats: {
     initialCapital: number;
     finalValue: number | null;
@@ -103,35 +104,97 @@ export interface BacktestResult {
     /** 最长回撤持续天数（峰值到收复，自然日） */
     maxDrawdownDays: number | null;
     sharpe: number | null;
+    /** 只统计已经卖出的交易 */
     winRate: number | null;
+    /** 买入次数，包含还没卖出的那一笔 */
     tradeCount: number;
     avgDays: number | null;
     exposure: number | null;
   };
 }
 
-/**
- * 合并策略参数：策略自带 defaults 时，若用户仍停留在全局默认值，
- * 则用策略自己的建议值；用户改过（!= 全局默认）则尊重用户输入。
- * 这让「绝对动量」「连跌反转」这类阈值语义不同的策略在默认参数下也能正常触发。
- */
+/** 某条策略实际使用的参数：通用默认 → 策略默认 → 用户改动 */
 export function resolveStrategyParams(
   meta: StrategyMeta,
-  params: BacktestParams,
+  params: Pick<BacktestParams, "tuning">,
 ): StrategyParams {
-  const base = toStrategyParams(params);
-  if (!meta.defaults) return base;
-  const resolved = { ...base };
-  for (const [key, value] of Object.entries(meta.defaults)) {
-    if (typeof value !== "number") continue;
-    const paramKey = key as keyof BacktestParams;
-    const userValue = params[paramKey] as number;
-    const globalDefault = DEFAULT_PARAMS[paramKey] as number;
-    if (userValue === globalDefault) {
-      resolved[key as keyof StrategyParams] = value;
-    }
+  const resolved = { ...BASE_STRATEGY_PARAMS, ...meta.defaults };
+  const tuned = params.tuning[meta.key];
+  if (!tuned) return resolved;
+  for (const field of meta.fields) {
+    const value = tuned[field];
+    if (typeof value === "number" && Number.isFinite(value)) resolved[field] = value;
   }
   return resolved;
+}
+
+function clampField(field: StrategyField, value: number): number {
+  const { min, max } = FIELD_CONFIG[field];
+  return Math.min(max, Math.max(min, value));
+}
+
+/** 改一条策略的一个参数；改回默认值时把这条记录去掉 */
+export function setStrategyParam(
+  tuning: StrategyTuning,
+  key: string,
+  field: StrategyField,
+  value: number,
+): StrategyTuning {
+  const meta = STRATEGY_MAP[key];
+  if (!meta || !meta.fields.includes(field) || !Number.isFinite(value)) return tuning;
+  const next = clampField(field, value);
+  const tuned = { ...tuning[key] };
+  if (next === resolveStrategyParams(meta, { tuning: {} })[field]) delete tuned[field];
+  else tuned[field] = next;
+  const output = { ...tuning };
+  if (Object.keys(tuned).length > 0) output[key] = tuned;
+  else delete output[key];
+  return output;
+}
+
+/** 写进链接：`rsi-reversal.slow:20,macd-cross.fast:8`，只带改过的参数 */
+export function serializeTuning(tuning: StrategyTuning, strategies: string[]): string {
+  return strategies
+    .flatMap((key) =>
+      Object.entries(tuning[key] ?? {}).map(([field, value]) => `${key}.${field}:${value}`),
+    )
+    .join(",");
+}
+
+/** 旧链接里所有策略共用一套参数，当时的默认值 */
+const LEGACY_DEFAULTS: StrategyParams = {
+  fast: 10,
+  slow: 30,
+  oversold: 30,
+  overbought: 70,
+  multiplier: 2,
+  signal: 9,
+  exitLookback: 10,
+  threshold: 25,
+};
+
+/**
+ * 从链接读策略参数。旧链接（`slow=50` 这种共用参数）里和旧默认值不同的，
+ * 视为用户当时改过，套用到所选的每条策略。
+ */
+export function parseTuning(query: URLSearchParams, strategies: string[]): StrategyTuning {
+  let tuning: StrategyTuning = {};
+  const tune = query.get("tune");
+  if (tune !== null) {
+    for (const part of tune.split(",")) {
+      const match = /^([a-z-]+)\.([a-zA-Z]+):([\d.]+)$/.exec(part);
+      if (match) {
+        tuning = setStrategyParam(tuning, match[1], match[2] as StrategyField, Number(match[3]));
+      }
+    }
+    return tuning;
+  }
+  for (const field of Object.keys(FIELD_CONFIG) as StrategyField[]) {
+    const value = Number.parseFloat(query.get(field) ?? "");
+    if (!Number.isFinite(value) || value === LEGACY_DEFAULTS[field]) continue;
+    for (const key of strategies) tuning = setStrategyParam(tuning, key, field, value);
+  }
+  return tuning;
 }
 
 /** 各策略在当前数据上的「看多占比」（帮助理解联动效果与参数是否合理） */
@@ -194,18 +257,24 @@ export function buildSignalMatrix(points: ChartPoint[], params: BacktestParams):
   });
 }
 
+function combineSignals(
+  matrix: SignalSeries[],
+  combineMode: CombineMode,
+  length: number,
+): number[] {
+  return Array.from({ length }, (_, index) => {
+    if (matrix.length === 0) return 0;
+    const on =
+      combineMode === "all"
+        ? matrix.every((item) => item.series[index] === 1)
+        : matrix.some((item) => item.series[index] === 1);
+    return on ? 1 : 0;
+  });
+}
+
 /** 组合策略信号：any = 并集（任一策略看多即持有），all = 交集（全部看多才持有） */
 export function buildSignals(points: ChartPoint[], params: BacktestParams): number[] {
-  const matrix = buildSignalMatrix(points, params);
-  if (matrix.length === 0) return new Array(points.length).fill(0);
-  if (matrix.length === 1) return matrix[0].series;
-
-  return points.map((_, index) => {
-    if (params.combineMode === "all") {
-      return matrix.every((item) => item.series[index] === 1) ? 1 : 0;
-    }
-    return matrix.some((item) => item.series[index] === 1) ? 1 : 0;
-  });
+  return combineSignals(buildSignalMatrix(points, params), params.combineMode, points.length);
 }
 
 /**
@@ -270,19 +339,6 @@ export function strategyExitText(key: string): string {
   return STRATEGY_MAP[key]?.exitText ?? strategyLabel(key);
 }
 
-function toStrategyParams(params: BacktestParams) {
-  return {
-    fast: params.fast,
-    slow: params.slow,
-    oversold: params.oversold,
-    overbought: params.overbought,
-    multiplier: params.multiplier,
-    signal: params.signal,
-    exitLookback: params.exitLookback,
-    threshold: params.threshold,
-  };
-}
-
 export function strategyLabel(key: StrategyKey): string {
   return STRATEGY_MAP[key]?.label ?? key;
 }
@@ -343,7 +399,36 @@ function drawdownOf(values: number[]): number | null {
 }
 
 /**
- * 执行回测：全仓进出，按收盘价成交，买卖各收一次手续费。
+ * 分红系数：复权价 ÷ 收盘价。相邻两根的比值就是这段时间分红再投资带来的份额增长。
+ * 缺复权价的那几根沿用前一个系数；完全没有复权价时全部为 1（不计分红）。
+ */
+function dividendFactors(points: ChartPoint[]): { factors: number[]; available: boolean } {
+  const raw = points.map((point) => {
+    const value = point.adjClose;
+    return typeof value === "number" && Number.isFinite(value) && value > 0 && point.close > 0
+      ? value / point.close
+      : null;
+  });
+  const first = raw.find((value): value is number => value !== null);
+  if (first === undefined) return { factors: points.map(() => 1), available: false };
+  let current = first;
+  const factors = raw.map((value) => {
+    if (value !== null) current = value;
+    return current;
+  });
+  return { factors, available: true };
+}
+
+/** 含分红的买入持有价格序列（没有复权价时就是收盘价） */
+export function totalReturnSeries(points: ChartPoint[]): { t: number; value: number }[] {
+  const { factors } = dividendFactors(points);
+  return points.map((point, index) => ({ t: point.t, value: point.close * factors[index] }));
+}
+
+/**
+ * 执行回测：全仓进出，买卖各收一次手续费。
+ *  - 收盘后才知道信号，所以在**下一根 K 线的开盘价**成交；最后一根的信号没有下一根，不成交
+ *  - 分红按再投资计入，成交价仍是当时的真实股价
  * `interval` 决定年化 / 夏普的换算口径（默认日线）。
  */
 export function runBacktest(
@@ -359,6 +444,8 @@ export function runBacktest(
     price: [],
     drawdown: [],
     trades: [],
+    openPosition: null,
+    dividendsIncluded: false,
     stats: {
       initialCapital: initial,
       finalValue: null,
@@ -379,23 +466,15 @@ export function runBacktest(
 
   const fee = Math.max(0, params.feeBps) / 10_000;
   const matrix = buildSignalMatrix(points, params);
-  const signals =
-    matrix.length === 0
-      ? new Array<number>(points.length).fill(0)
-      : matrix.length === 1
-        ? matrix[0].series
-        : points.map((_, index) =>
-            params.combineMode === "all"
-              ? matrix.every((item) => item.series[index] === 1)
-                ? 1
-                : 0
-              : matrix.some((item) => item.series[index] === 1)
-                ? 1
-                : 0,
-          );
+  const signals = combineSignals(matrix, params.combineMode, points.length);
+  const dividends = dividendFactors(points);
 
   let cash = initial;
   let shares = 0;
+  /** 买入时的股数（之后分红再投资会让 shares 变多） */
+  let boughtShares = 0;
+  /** 买入花掉的全部资金，含手续费 */
+  let entryCost = 0;
   let entryPrice = 0;
   let entryDate = 0;
   let entryIndex = 0;
@@ -409,31 +488,34 @@ export function runBacktest(
 
   for (let index = 0; index < points.length; index += 1) {
     const point = points[index];
-    const signal = signals[index];
+    // 上一根收盘给出的信号，在这一根开盘执行
+    const signal = index > 0 ? signals[index - 1] : 0;
+    const fill = point.open !== null && point.open > 0 ? point.open : point.close;
+
+    if (shares > 0) shares *= dividends.factors[index] / dividends.factors[index - 1];
 
     if (signal === 1 && shares === 0) {
       // 全仓买入（扣手续费）
-      const budget = cash * (1 - fee);
-      shares = budget / point.close;
+      entryCost = cash;
+      shares = (cash * (1 - fee)) / fill;
+      boughtShares = shares;
       cash = 0;
-      entryPrice = point.close;
+      entryPrice = fill;
       entryDate = point.t;
       entryIndex = index;
-      entryAttributionKeys = entryAttribution(matrix, index, params.combineMode);
+      entryAttributionKeys = entryAttribution(matrix, index - 1, params.combineMode);
     } else if (signal === 0 && shares > 0) {
-      const gross = shares * point.close;
-      cash = gross * (1 - fee);
-      const cost = shares * entryPrice;
-      const pnl = cash - cost;
-      const exitKeys = exitAttribution(matrix, index, params.combineMode);
+      cash = shares * fill * (1 - fee);
+      const pnl = cash - entryCost;
+      const exitKeys = exitAttribution(matrix, index - 1, params.combineMode);
       trades.push({
         entryDate,
         entryPrice,
         exitDate: point.t,
-        exitPrice: point.close,
-        shares: Number(shares.toFixed(4)),
+        exitPrice: fill,
+        shares: Number(boughtShares.toFixed(4)),
         pnl: Number(pnl.toFixed(2)),
-        pnlPercent: cost > 0 ? (pnl / cost) * 100 : 0,
+        pnlPercent: (pnl / entryCost) * 100,
         days: Math.max(1, Math.round((point.t - entryDate) / 86_400)),
         bars: index - entryIndex,
         entryKeys: entryAttributionKeys,
@@ -447,19 +529,37 @@ export function runBacktest(
     const equity = cash + shares * point.close;
     equitySeries.push({ t: point.t, value: Number(equity.toFixed(2)) });
     priceSeries.push({ t: point.t, value: point.close });
-    dailyReturns.push(previousEquity > 0 ? equity / previousEquity - 1 : 0);
+    if (index > 0) dailyReturns.push(previousEquity > 0 ? equity / previousEquity - 1 : 0);
     previousEquity = equity;
   }
 
-  const benchmark = points.map((point) => ({
+  const holdSeries = totalReturnSeries(points);
+  const benchmark = holdSeries.map((point) => ({
     t: point.t,
-    value: Number((initial * (point.close / points[0].close)).toFixed(2)),
+    value: Number((initial * (point.value / holdSeries[0].value)).toFixed(2)),
   }));
+
+  const last = points[points.length - 1];
+  let openPosition: OpenPosition | null = null;
+  if (shares > 0) {
+    const pnl = shares * last.close - entryCost;
+    openPosition = {
+      entryDate,
+      entryPrice,
+      lastDate: last.t,
+      lastPrice: last.close,
+      shares: Number(boughtShares.toFixed(4)),
+      pnl: Number(pnl.toFixed(2)),
+      pnlPercent: (pnl / entryCost) * 100,
+      days: Math.max(0, Math.round((last.t - entryDate) / 86_400)),
+      entryKeys: entryAttributionKeys,
+    };
+  }
 
   const finalValue = equitySeries[equitySeries.length - 1]?.value ?? initial;
   const profit = finalValue - initial;
   const totalReturn = (finalValue / initial - 1) * 100;
-  const benchmarkReturn = (points[points.length - 1].close / points[0].close - 1) * 100;
+  const benchmarkReturn = (holdSeries[holdSeries.length - 1].value / holdSeries[0].value - 1) * 100;
   const years = points.length / periodsPerYear;
   const cagr = years > 0 && finalValue > 0 ? ((finalValue / initial) ** (1 / years) - 1) * 100 : null;
 
@@ -478,6 +578,8 @@ export function runBacktest(
     price: priceSeries,
     drawdown: dd.series,
     trades,
+    openPosition,
+    dividendsIncluded: dividends.available,
     stats: {
       initialCapital: initial,
       finalValue,
@@ -489,7 +591,7 @@ export function runBacktest(
       maxDrawdownDays: dd.longestDays,
       sharpe,
       winRate: trades.length > 0 ? (wins / trades.length) * 100 : null,
-      tradeCount: trades.length,
+      tradeCount: trades.length + (openPosition ? 1 : 0),
       avgDays:
         trades.length > 0 ? trades.reduce((sum, trade) => sum + trade.days, 0) / trades.length : null,
       exposure: (heldDays / points.length) * 100,

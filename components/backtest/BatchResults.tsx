@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import BatchPortfolioPanel from "@/components/backtest/BatchPortfolioPanel";
 import { buildBatchPortfolio } from "@/lib/backtest-portfolio";
 import { useI18n } from "@/lib/i18n";
+import type { IntervalKey } from "@/lib/types";
 import { formatNumber, formatPercent } from "@/lib/format";
 import {
   sortBatchRows,
@@ -21,6 +22,7 @@ interface BatchResultsProps {
   done: number;
   total: number;
   rangeLabel: string;
+  interval: IntervalKey;
   intervalLabel: string;
   onSelect: (symbol: string) => void;
   onClose: () => void;
@@ -50,6 +52,7 @@ export default function BatchResults({
   done,
   total,
   rangeLabel,
+  interval,
   intervalLabel,
   onSelect,
   onClose,
@@ -64,8 +67,8 @@ export default function BatchResults({
   const weighted = weightedBatchSummary(rows);
   /** 组合层面的净值 / 回撤 / 指标（有仓位且有净值曲线时才计算） */
   const portfolio = useMemo(
-    () => (running ? null : buildBatchPortfolio(rows)),
-    [rows, running],
+    () => (running ? null : buildBatchPortfolio(rows, interval)),
+    [rows, running, interval],
   );
   const average = (pick: (row: BatchBacktestRow) => number | null): number | null => {
     const values = validRows
@@ -116,7 +119,13 @@ export default function BatchResults({
         </div>
       </div>
 
-      {portfolio && <BatchPortfolioPanel portfolio={portfolio} intervalLabel={intervalLabel} />}
+      {portfolio && (
+        <BatchPortfolioPanel
+          portfolio={portfolio}
+          daily={interval === "1d"}
+          intervalLabel={intervalLabel}
+        />
+      )}
 
       <div className="max-h-[320px] overflow-auto scroll-thin">
         <table className="w-full min-w-[720px] text-[13px]">
