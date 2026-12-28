@@ -63,7 +63,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="relative">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center">
-              <BrandMark size={34} eye="#10303f" />
+              <BrandMark size={36} accent="#8cc4e3" />
             </span>
             <div className="leading-tight">
               <p className="text-[15px] font-medium tracking-tight">TideWhale</p>
@@ -152,7 +152,7 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
             className="flex items-center gap-2 lg:pointer-events-none lg:invisible"
           >
             <span className="flex h-8 w-8 items-center justify-center text-foreground">
-              <BrandMark />
+              <BrandMark size={28} />
             </span>
             <span className="text-[15px] font-medium tracking-tight">TideWhale</span>
           </Link>
