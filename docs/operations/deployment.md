@@ -196,18 +196,13 @@ git ls-remote --heads origin   # 期望只有 refs/heads/main
   - 封禁走 **Supabase Auth admin API**（`ban_duration`），刷新令牌立即失效；`account_bans` 记录原因与操作人
   - 管理员只能看列表，没有下拉与按钮（服务端同样拦截）
 - **最近记录**：审计日志、分享链接（浏览数 / 状态）、Cron 任务、注册用户
-- **后台外观**：头部右侧「外观」按钮展开面板，**三个色槽各自独立**
-  - **页面**：页面底色（最底层整页背景）—— 16 个内置色（浅色 8 + 深色 8）
-  - **卡片**：框里面的颜色（卡片 / 弹层 / 弱化块）—— 16 个内置色
-  - **按钮**：按钮色（主按钮、链接、聚焦环）—— 16 个高饱和色
-  - 每行末尾还有取色器，可以挑**任意** hex；另有 **10 套预设方案**（午夜蓝 / 森林 / 赛博 / 落日 / 奶油 / 樱花 / 海盐 / 紫罗兰 / 沙漠 / 极简）和 **随机配色**（按同类 / 互补 / 三分关系生成，自动调剂对比度）
-  - **作用域：共用 / 亮色 / 暗色** —— 「共用」一套两处都用；给亮色或暗色单独设一套后，右上角 ☀/☾ 切明暗时配色会自动跟着换（没单独设的那一侧仍沿用「共用」）。作用域按钮上的小圆点表示这一格已经存了自己的配色
-  - 实现：`lib/admin-appearance.ts` 的 `buildAdminThemeVars()` 把三个色槽算成 `--background` / `--card` / `--popover` / `--muted` / `--border` / `--border-strong` / `--overlay` / `--hover` / `--accent*` / `--foreground` / `--muted-foreground`，**内联在后台根节点**上，主站不受影响
-  - 文字色按 WCAG 相对亮度自动选择（≥ 4.4:1），页面与卡片明暗相反时会把页面底往卡片方向微调，避免出现读不清的组合
-  - 底色另有一层 `fixed inset-0 -z-10` 铺满视口，否则只有内层容器变色、页面边缘仍是默认底
-  - **跟着账号走**：登录状态下配色会同步到 `user_settings.data.appearance`（走 `GET/PATCH /api/me/settings` 的 `appearance` 分区，与图表设置同一套 RPC / 版本冲突处理），换设备登录直接带上；面板底部会显示「已同步到账号」或「仅保存在本机」。未登录 / `AUTH_ENABLED=0` / 迁移未应用（501）时**静默降级为仅本机**，不弹错
-  - 本地缓存 `data-insider:admin-appearance:v2` = `{ updatedAt, set: { shared, light, dark } }`；老键 `data-insider:admin-palette:v1`（只有一套配色）会被自动迁移成 `shared`，并在下一次写入时删掉，避免「跟随站点」被旧配色复活。本地/云端按 `updatedAt` 取新的，相同时间戳不写回
-  - 亮暗开关复用全站 `data-insider:theme`，与主站共用同一个偏好
+- **页面**：总览 / 用户管理 / 最近动态三个标签页；右上角「返回前台」按钮回到首页
+- **外观**：后台没有单独的外观设置，跟随前台；明暗、配色、语言都在右上角头像菜单里改（`components/AuthMenu.tsx`）
+  - 预设（`ADMIN_PRESETS`）和「随机一套」都同时带亮、暗两版：换配色不改明暗，切明暗会自动用同一套的另一版
+  - 实现：`lib/admin-appearance.ts` 的 `buildAdminThemeVars()` 把页面 / 卡片 / 按钮三个颜色算成 CSS 变量，由 `PaletteProvider` 写到 `<html>`，整站生效；文字色按对比度自动选择（≥ 4.4:1）
+  - 旧数据只有一套 `shared` 时，只在与它相配的明暗下生效，另一侧用站点默认（`paletteToApply()`）
+  - 登录后同步到 `user_settings.data.appearance`（`GET/PATCH /api/me/settings` 的 `appearance` 分区）；未登录 / `AUTH_ENABLED=0` / 迁移未应用（501）时静默降级为仅本机
+  - 本地缓存 `data-insider:admin-appearance:v2` = `{ updatedAt, set: { shared, light, dark } }`，本地 / 云端按 `updatedAt` 取新的；老键 `data-insider:admin-palette:v1` 自动迁移成 `shared`
 
 鉴权在服务端完成：未登录 → 提示登录；无控制台权限 → 提示无权限（**不加载任何数据**）；`/api/admin/overview` 与 `/api/admin/roles` 各自校验（401 / 403）。页面 `noindex`。
 

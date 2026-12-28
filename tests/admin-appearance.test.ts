@@ -16,10 +16,12 @@ import {
   hexToRgba,
   isDarkColor,
   isPaletteSetEmpty,
+  matchPreset,
   mixHex,
   normalizeHex,
   normalizePalette,
   paletteForScope,
+  paletteToApply,
   randomPalette,
   randomPalettePair,
   readableForeground,
@@ -129,26 +131,43 @@ test("buildAdminThemeVars：缺少页面或卡片时只输出能确定的部分"
   assert.deepEqual(Object.keys(onlyPage).sort(), ["--background", "--foreground"]);
 });
 
-test("预设方案：10 套，名称唯一，且每套都满足对比度要求", () => {
-  assert.equal(ADMIN_PRESETS.length, 10);
-  assert.equal(new Set(ADMIN_PRESETS.map((preset) => preset.name)).size, 10);
+test("预设方案：名称唯一，亮暗两版都满足对比度，且明暗不会反", () => {
+  assert.equal(new Set(ADMIN_PRESETS.map((preset) => preset.name)).size, ADMIN_PRESETS.length);
 
   for (const preset of ADMIN_PRESETS) {
-    const palette: AdminPalette = {
-      page: preset.page,
-      card: preset.card,
-      accent: preset.accent,
-    };
-    assert.equal(normalizePalette(palette)?.page, preset.page);
+    for (const theme of ["light", "dark"] as const) {
+      const palette = preset[theme];
+      const label = `${preset.name}（${theme}）`;
+      assert.deepEqual(normalizePalette(palette), palette);
+      assert.equal(isDarkColor(palette.card), theme === "dark", `${label} 明暗反了`);
+      assert.equal(isDarkColor(palette.page), theme === "dark", `${label} 明暗反了`);
 
-    const vars = buildAdminThemeVars(palette);
-    assert.ok(contrastRatio(vars["--foreground"], preset.page) >= ADMIN_MIN_TEXT_CONTRAST, `${preset.name} 页面文字太淡`);
-    assert.ok(contrastRatio(vars["--foreground"], preset.card) >= ADMIN_MIN_TEXT_CONTRAST, `${preset.name} 卡片文字太淡`);
-    assert.ok(contrastRatio(preset.accent, preset.card) >= 3, `${preset.name} 按钮陷进卡片里`);
-
-    // 页面与卡片要能看出层次（不是同一种颜色）
-    assert.notEqual(preset.page, preset.card);
+      const vars = buildAdminThemeVars(palette);
+      assert.ok(contrastRatio(vars["--foreground"], palette.page) >= ADMIN_MIN_TEXT_CONTRAST, `${label} 页面文字太淡`);
+      assert.ok(contrastRatio(vars["--foreground"], palette.card) >= ADMIN_MIN_TEXT_CONTRAST, `${label} 卡片文字太淡`);
+      // 主色也会当文字用（链接、选中项）
+      assert.ok(contrastRatio(palette.accent, palette.card) >= ADMIN_MIN_TEXT_CONTRAST, `${label} 主色文字太淡`);
+      assert.notEqual(palette.page, palette.card);
+    }
   }
+});
+
+test("matchPreset：认得出预设，随机配色与默认返回 null", () => {
+  const [preset] = ADMIN_PRESETS;
+  assert.equal(matchPreset({ shared: null, light: preset.light, dark: preset.dark })?.name, preset.name);
+  assert.equal(matchPreset(EMPTY_PALETTE_SET), null);
+  assert.equal(matchPreset({ shared: null, light: preset.light, dark: null }), null);
+});
+
+test("paletteToApply：旧的单套配色只在相配的明暗下生效", () => {
+  const legacy = { ...EMPTY_PALETTE_SET, shared: DARK_PALETTE };
+  assert.deepEqual(paletteToApply(legacy, "dark"), DARK_PALETTE);
+  assert.equal(paletteToApply(legacy, "light"), null);
+
+  const pair = { shared: null, light: LIGHT_PALETTE, dark: DARK_PALETTE };
+  assert.deepEqual(paletteToApply(pair, "light"), LIGHT_PALETTE);
+  assert.deepEqual(paletteToApply(pair, "dark"), DARK_PALETTE);
+  assert.equal(paletteToApply(null, "light"), null);
 });
 
 /** 可复现的伪随机，便于断言。 */
