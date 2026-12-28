@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import UserDetail from "@/components/admin/UserDetail";
 import type { AdminUser } from "@/lib/admin-users";
 import { useI18n } from "@/lib/i18n";
 import { roleLabelKey } from "@/lib/platform-roles";
@@ -35,6 +36,9 @@ export default function UserDirectory({
   const [busyId, setBusyId] = useState<string | null>(null);
   /** 正在填写封禁原因的那一行（点「封禁」后展开，不再用 window.confirm 弹窗） */
   const [banDraft, setBanDraft] = useState<{ userId: string; reason: string } | null>(null);
+
+  /** 展开了详情的那一行 */
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -192,36 +196,62 @@ export default function UserDirectory({
         <ul className="divide-y divide-border">
           {data?.users.map((user) => (
             <li key={user.userId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
-              <span
-                aria-hidden
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[12.5px] font-medium text-muted-foreground"
+              <button
+                type="button"
+                aria-expanded={openId === user.userId}
+                title={t("查看详情")}
+                onClick={() => setOpenId((prev) => (prev === user.userId ? null : user.userId))}
+                className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1 text-left transition-colors hover:bg-hover"
               >
-                {(user.displayName || user.email || "?").slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-1.5 truncate text-[13.5px] font-medium text-foreground">
-                  {user.displayName || user.email.split("@")[0]}
-                  {user.email === viewerEmail && (
-                    <span className="rounded bg-accent-soft px-1 text-[11px] text-accent">
-                      {t("你")}
-                    </span>
-                  )}
-                  {user.banned && (
-                    <span className="rounded bg-negative-soft px-1 text-[11px] text-negative-text">
-                      {t("已封禁")}
-                    </span>
-                  )}
-                  {user.banned && user.banReason && (
-                    <span
-                      className="max-w-[40ch] truncate text-[11px] text-muted-foreground"
-                      title={user.banReason}
-                    >
-                      · {user.banReason}
-                    </span>
-                  )}
-                </p>
-                <p className="truncate text-[12px] text-muted-foreground">{user.email}</p>
-              </div>
+                <span
+                  aria-hidden
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-[12.5px] font-medium text-muted-foreground"
+                >
+                  {(user.displayName || user.email || "?").slice(0, 1).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5 truncate text-[13.5px] font-medium text-foreground">
+                    {user.displayName || user.email.split("@")[0]}
+                    {user.email === viewerEmail && (
+                      <span className="rounded bg-accent-soft px-1 text-[11px] text-accent">
+                        {t("你")}
+                      </span>
+                    )}
+                    {user.banned && (
+                      <span className="rounded bg-negative-soft px-1 text-[11px] text-negative-text">
+                        {t("已封禁")}
+                      </span>
+                    )}
+                    {user.banned && user.banReason && (
+                      <span
+                        className="max-w-[40ch] truncate text-[11px] text-muted-foreground"
+                        title={user.banReason}
+                      >
+                        · {user.banReason}
+                      </span>
+                    )}
+                  </span>
+                  <span className="block truncate text-[12px] text-muted-foreground">{user.email}</span>
+                </span>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  className={`shrink-0 text-muted-foreground transition-transform ${
+                    openId === user.userId ? "rotate-180" : ""
+                  }`}
+                >
+                  <path
+                    d="m6 9 6 6 6-6"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
 
               {canManage && user.role !== "super_admin" && user.email !== viewerEmail ? (
                 <>
@@ -288,6 +318,12 @@ export default function UserDirectory({
                 <span className="shrink-0 text-[12px] text-muted-foreground">
                   {t(roleLabelKey(user.role))}
                 </span>
+              )}
+
+              {openId === user.userId && (
+                <div className="w-full border-t border-border pb-2 pt-3">
+                  <UserDetail userId={user.userId} />
+                </div>
               )}
             </li>
           ))}

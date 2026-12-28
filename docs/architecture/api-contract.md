@@ -31,7 +31,8 @@
            POST/DELETE  /api/workspaces/[id]/invites
            GET/POST     /api/invites/[token]
 内部       GET  /api/internal/quotes              （X-Internal-Token）
-后台       GET  /api/admin/overview  /api/admin/users
+后台       GET  /api/admin/overview  /api/admin/users  /api/admin/users/[id]
+           GET  /api/admin/insights?days=7|30|90
            POST/DELETE /api/admin/roles
            POST/DELETE /api/admin/users/ban
 系统       GET  /api/health   POST /api/unsubscribe
