@@ -110,9 +110,9 @@ export const FACTOR_DOCS: FactorDoc[] = [
     group: "momentum",
     label: { zh: "共振分", hant: "共振分", en: "Alignment score" },
     what: {
-      zh: "四个方向信号各记 1 分：价格 > MA20、价格 > MA60、1M 动量 > 0、6M 动量 > 0。",
-      hant: "四個方向信號各記 1 分：價格 > MA20、價格 > MA60、1M 動量 > 0、6M 動量 > 0。",
-      en: "One point each for: price > MA20, price > MA60, 1M momentum > 0, 6M momentum > 0.",
+      zh: "四个方向信号各记 1 分：价格 > MA20、价格 > MA60、1M 动量 > 0、6M 动量 > 0。区间太短算不出来的信号不计入分母，例如 3 个月区间没有 6M 动量，满分是 3/3。",
+      hant: "四個方向信號各記 1 分：價格 > MA20、價格 > MA60、1M 動量 > 0、6M 動量 > 0。區間太短算不出來的信號不計入分母，例如 3 個月區間沒有 6M 動量，滿分是 3/3。",
+      en: "One point each for: price > MA20, price > MA60, 1M momentum > 0, 6M momentum > 0. Signals the window is too short to compute are left out of the denominator, e.g. a 3-month window has no 6M momentum, so the best score is 3/3.",
     },
     how: {
       zh: "4 分：短中长期一致向上，趋势最顺；3 分：多头但有分歧，回踩均线时可留意；2 分：方向不明，胜率最低；0–1 分：空头结构，除非做反转策略否则先放观察名单。分高但「距区间高点」还很远，说明仍在修复期，别当成新趋势。",
@@ -515,9 +515,9 @@ export const FACTOR_DOCS: FactorDoc[] = [
       en: "The period return converted geometrically into a one-year figure.",
     },
     how: {
-      zh: "样本不足半年时年化会被放大得离谱（1 个月涨 10% 折成年化是 200%+），看看就好。要比较长期能力，用 5Y 区间的年化更可靠；短期策略评估更适合看区间收益 + 最大回撤。",
-      hant: "樣本不足半年時年化會被放大得離譜（1 個月漲 10% 折成年化是 200%+），看看就好。要比較長期能力，用 5Y 區間的年化更可靠；短期策略評估更適合看區間收益 + 最大回撤。",
-      en: "With less than half a year of data the annualisation is wild (a 10% month becomes 200%+), so treat it as decoration. For long-term skill compare the 5Y window; for short-term evaluation stick to period return plus max drawdown.",
+      zh: "样本不足半年时年化会被放大得离谱（1 个月涨 10% 折成年化是 200%+），所以不显示，卡玛也一样。要比较长期能力，用 5Y 区间的年化更可靠；短期策略评估更适合看区间收益 + 最大回撤。",
+      hant: "樣本不足半年時年化會被放大得離譜（1 個月漲 10% 折成年化是 200%+），所以不顯示，卡瑪也一樣。要比較長期能力，用 5Y 區間的年化更可靠；短期策略評估更適合看區間收益 + 最大回撤。",
+      en: "With less than half a year of data the annualisation is wild (a 10% month becomes 200%+), so it is not shown (nor is Calmar). For long-term skill compare the 5Y window; for short-term evaluation stick to period return plus max drawdown.",
     },
     formula: {
       zh: "(1 + 区间收益)^(252 / 样本天数) − 1",

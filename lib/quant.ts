@@ -5,7 +5,7 @@ import type { ChartPoint } from "@/lib/types";
 export interface RiskMetrics {
   /** 区间总收益（%） */
   totalReturn: number | null;
-  /** 年化收益（%） */
+  /** 年化收益（%）；样本不足半年时为 null，避免短区间被放大 */
   annualReturn: number | null;
   /** 年化波动（%） */
   volatility: number | null;
@@ -38,6 +38,9 @@ export interface RiskMetrics {
 }
 
 const TRADING_DAYS = 252;
+
+/** 年化收益的最小样本（约半年）：3 个月涨 20% 折成年化会超过 100%，没有参考意义 */
+export const MIN_ANNUALIZE_SAMPLES = 120;
 
 /** 相关性最小样本数：不足 20 个共同交易日的配对噪声过大，直接不展示 */
 export const MIN_CORRELATION_SAMPLES = 20;
@@ -99,7 +102,7 @@ export function riskMetrics(points: ChartPoint[]): RiskMetrics {
 
   const years = returns.length / TRADING_DAYS;
   const annualReturn =
-    totalReturn === null || years <= 0
+    totalReturn === null || returns.length < MIN_ANNUALIZE_SAMPLES
       ? null
       : ((1 + totalReturn / 100) ** (1 / years) - 1) * 100;
 
@@ -384,7 +387,9 @@ export function normalizedSeries(points: ChartPoint[], base = 100): { t: number;
 
 /**
  * 等权组合净值：标的池内每只按相同金额配置、每日再平衡。
+ * 按交易日对齐（不同数据源的时间戳不同，见 tradingDay）；
  * 交易日取「至少 minCoverage 比例标的都有成交」的日期，避免不同市场假期把序列截断。
+ * 第一个点是起点 base，之后每天一个点。
  */
 export function equallyWeightedSeries(
   series: { symbol: string; points: ChartPoint[] }[],
@@ -395,27 +400,34 @@ export function equallyWeightedSeries(
 
   const daily = series.map((item) => {
     const map = new Map<number, number>();
-    for (const entry of timedReturns(item.points)) map.set(entry.t, entry.r);
+    for (const entry of timedReturns(item.points)) map.set(tradingDay(entry.t), entry.r);
     return map;
   });
 
-  const timestamps = new Set<number>();
-  for (const map of daily) for (const t of map.keys()) timestamps.add(t);
+  const days = new Set<number>();
+  for (const map of daily) for (const day of map.keys()) days.add(day);
+  const pointDays = [
+    ...new Set(series.flatMap((item) => item.points.map((point) => tradingDay(point.t)))),
+  ].sort((a, b) => a - b);
 
   const required = Math.max(1, Math.ceil(series.length * minCoverage));
   const output: { t: number; value: number }[] = [];
   let level = base;
 
-  for (const t of [...timestamps].sort((a, b) => a - b)) {
+  for (const day of [...days].sort((a, b) => a - b)) {
     const values: number[] = [];
     for (const map of daily) {
-      const value = map.get(t);
+      const value = map.get(day);
       if (value !== undefined) values.push(value);
     }
     if (values.length < required) continue;
     const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+    if (output.length === 0) {
+      const startDay = pointDays.filter((item) => item < day).at(-1) ?? day - 1;
+      output.push({ t: startDay * 86_400, value: base });
+    }
     level *= 1 + average;
-    output.push({ t, value: Number(level.toFixed(4)) });
+    output.push({ t: day * 86_400, value: Number(level.toFixed(4)) });
   }
 
   return output;
@@ -427,16 +439,18 @@ export interface TrendStructure {
   ma60: number | null;
   /** 距区间内最高收盘价的百分比（<= 0） */
   fromHigh: number | null;
-  /** 价格 > MA20 */
-  aboveMa20: boolean;
+  /** 价格 > MA20；下面四项在样本不足、算不出来时都是 null */
+  aboveMa20: boolean | null;
   /** 价格 > MA60 */
-  aboveMa60: boolean;
+  aboveMa60: boolean | null;
   /** 20 日动量 > 0 */
-  momentum1M: boolean;
+  momentum1M: boolean | null;
   /** 120 日动量 > 0 */
-  momentum6M: boolean;
-  /** 共振分 0–4（上面四项各 1 分） */
+  momentum6M: boolean | null;
+  /** 共振分：上面四项里成立的个数 */
   score: number;
+  /** 能算出来的项数（0–4），即共振分的分母 */
+  scoreMax: number;
 }
 
 /** 趋势结构：价格、均线与动量的方向是否一致 */
@@ -452,10 +466,13 @@ export function trendStructure(points: ChartPoint[]): TrendStructure {
   let high = 0;
   for (const point of points) if (point.close > high) high = point.close;
 
-  const aboveMa20 = last !== null && ma20 !== null && last > ma20;
-  const aboveMa60 = last !== null && ma60 !== null && last > ma60;
-  const momentum1M = (momentum(points, 20) ?? 0) > 0;
-  const momentum6M = (momentum(points, 120) ?? 0) > 0;
+  const above = (value: number | null) => (last === null || value === null ? null : last > value);
+  const rising = (value: number | null) => (value === null ? null : value > 0);
+  const aboveMa20 = above(ma20);
+  const aboveMa60 = above(ma60);
+  const momentum1M = rising(momentum(points, 20));
+  const momentum6M = rising(momentum(points, 120));
+  const signals = [aboveMa20, aboveMa60, momentum1M, momentum6M];
 
   return {
     price: last,
@@ -466,8 +483,14 @@ export function trendStructure(points: ChartPoint[]): TrendStructure {
     aboveMa60,
     momentum1M,
     momentum6M,
-    score: [aboveMa20, aboveMa60, momentum1M, momentum6M].filter(Boolean).length,
+    score: signals.filter((signal) => signal === true).length,
+    scoreMax: signals.filter((signal) => signal !== null).length,
   };
+}
+
+/** 共振分占比（0–1）：分母不同的标的也能一起比较和排序；一项都算不出来时为 null */
+export function trendRatio(trend: Pick<TrendStructure, "score" | "scoreMax">): number | null {
+  return trend.scoreMax === 0 ? null : trend.score / trend.scoreMax;
 }
 
 /**
@@ -664,8 +687,25 @@ export function timedReturns(points: ChartPoint[]): TimedReturn[] {
  * 统一到「UTC 交易日」：Yahoo 日线的时间戳是交易所开盘时间（美股 13:30/14:30 UTC），
  * Nasdaq 兜底是午夜（00:00 UTC），两者必须归一到同一天才能对齐。
  */
-function tradingDay(t: number): number {
+export function tradingDay(t: number): number {
   return Math.floor(t / 86_400);
+}
+
+/**
+ * 只保留最近 months 个自然月（从最后一个样本往前数）。
+ * Nasdaq 兜底会多给一段历史，不裁剪的话同一个「1 年」在不同标的上长度不一样。
+ */
+export function trimToMonths<T extends { t: number }>(points: T[], months: number): T[] {
+  const last = points[points.length - 1];
+  if (!last) return points;
+  const end = new Date(last.t * 1000);
+  const monthStart = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - months, 1));
+  const daysInMonth = new Date(
+    Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  const from =
+    monthStart.getTime() / 1000 + (Math.min(end.getUTCDate(), daysInMonth) - 1) * 86_400;
+  return points.filter((point) => point.t >= from);
 }
 
 export interface AlignedReturns {

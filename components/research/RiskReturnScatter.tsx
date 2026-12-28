@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ResearchRow } from "@/components/research/types";
 import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { placeLabels, type LabelBox } from "@/lib/scatter-labels";
 
 interface RiskReturnScatterProps {
   rows: ResearchRow[];
@@ -16,7 +17,7 @@ type ScatterPoint = {
   symbol: string;
   /** 年化波动（%） */
   x: number;
-  /** 年化收益（%） */
+  /** 年化收益（%）；整个区间都不足半年时改用区间收益 */
   y: number;
   sharpe: number | null;
   maxDrawdown: number | null;
@@ -48,7 +49,7 @@ function tickLabel(value: number, step: number): string {
 }
 
 /**
- * 收益-风险象限：横轴年化波动，纵轴年化收益，越靠左上性价比越高。
+ * 收益-风险象限：横轴年化波动，纵轴年化收益（区间不足半年时用区间收益），越靠左上性价比越高。
  *
  * 这次的升级点：
  *  1. 两轴都有刻度 + 网格线，能读出具体数值（原来只有轴标题）；
@@ -56,7 +57,7 @@ function tickLabel(value: number, step: number): string {
  *  3. 画出池内**有效边界**（没有被别人「更低波动还更高收益」压住的点连成的线）；
  *  4. 点的颜色深浅随 |夏普| 变化，差距大小能看出来；
  *  5. 卡片只在「指针停在点上 / 手指按住点 / 键盘聚焦」时出现，移开或抬手立刻消失（不再一直挂一张）；
- *  6. 标签按点位自动换边，减少叠字与出界。
+ *  6. 每个点都尽量带标签，自动换方向避开别的标签（lib/scatter-labels.ts），实在放不下才省略。
  */
 export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskReturnScatterProps) {
   const { t } = useI18n();
@@ -82,19 +83,24 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
     };
   }, []);
 
+  // 年化和区间收益不能混在同一根轴上：有标的能年化就全用年化，否则全用区间收益
+  const annualized = rows.some((row) => row.metrics.annualReturn !== null);
+  const returnLabel = annualized ? t("年化收益") : t("区间收益");
+
   const points = useMemo<ScatterPoint[]>(
     () =>
       rows
         .map((row) => ({
           symbol: row.symbol,
           x: row.metrics.volatility,
-          y: row.metrics.annualReturn ?? row.metrics.totalReturn,
+          y: annualized ? row.metrics.annualReturn : row.metrics.totalReturn,
           sharpe: row.metrics.sharpe,
           maxDrawdown: row.metrics.maxDrawdown,
         }))
         .filter((point): point is ScatterPoint => point.x !== null && point.y !== null),
-    [rows],
+    [rows, annualized],
   );
+  const skipped = rows.filter((row) => !points.some((point) => point.symbol === row.symbol));
 
   if (points.length < 2) {
     return (
@@ -153,9 +159,33 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
     }
   }
 
-  const labelled = [...points].sort((a, b) => (b.sharpe ?? -99) - (a.sharpe ?? -99)).slice(0, 6);
-  const labelledSet = new Set(labelled.map((point) => point.symbol));
-  if (focusSymbol) labelledSet.add(focusSymbol);
+  const quadrantTop = clampY(py(yMid) - 8);
+  const quadrantBottom = clampY(py(yMid) + 15);
+  // 象限名称占的位置（中文约 11px 一个字，其它约 6px），标签不压在上面
+  const textWidth = (text: string) =>
+    [...text].reduce((sum, char) => sum + (char > "\u2e7f" ? 11 : 6), 0);
+  const quadrantBox = (text: string, y: number, side: "left" | "right"): LabelBox => {
+    const left =
+      side === "left" ? pad.left + 8 : width - pad.right - 8 - textWidth(text);
+    return { left, right: left + textWidth(text), top: y - 10, bottom: y + 3 };
+  };
+  const quadrantBoxes = [
+    quadrantBox(t("低波高收 · 最优"), quadrantTop, "left"),
+    quadrantBox(t("高波高收"), quadrantTop, "right"),
+    quadrantBox(t("低波低收"), quadrantBottom, "left"),
+    quadrantBox(t("高波低收 · 最差"), quadrantBottom, "right"),
+  ];
+  const labels = placeLabels(
+    [...points]
+      .sort((a, b) => {
+        if (a.symbol === focusSymbol) return -1;
+        if (b.symbol === focusSymbol) return 1;
+        return (b.sharpe ?? -99) - (a.sharpe ?? -99);
+      })
+      .map((point) => ({ id: point.symbol, x: px(point.x), y: py(point.y) })),
+    { left: pad.left, right: width - pad.right, top: pad.top, bottom: height - pad.bottom },
+    quadrantBoxes,
+  );
   // 信息卡片只跟「当前真正停留在上面的那一只」走：没有悬停 / 没有按住就没有卡片。
   // focusSymbol 只用来把表格选中的那只标出来（点更大、有描边、带标签），不再顺带弹出卡片。
   const activePoint = hovered ? (points.find((point) => point.symbol === hovered) ?? null) : null;
@@ -167,7 +197,7 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
           viewBox={`0 0 ${width} ${height}`}
           className="block w-full"
           role="img"
-          aria-label={t("收益-风险象限：横轴年化波动，纵轴年化收益，越靠左上性价比越高")}
+          aria-label={`${t("收益-风险象限")}：${t("年化波动")} / ${returnLabel}`}
         >
           <rect
             x={pad.left}
@@ -253,24 +283,24 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
         />
 
         {/* 四象限命名：贴着中位数十字线放，保证永远落在自己的格子里 */}
-        <text x={pad.left + 8} y={clampY(py(yMid) - 8)} fontSize="11" fill="var(--positive-text)" fillOpacity="0.85">
+        <text x={pad.left + 8} y={quadrantTop} fontSize="11" fill="var(--positive-text)" fillOpacity="0.85">
           {t("低波高收 · 最优")}
         </text>
         <text
           x={width - pad.right - 8}
-          y={clampY(py(yMid) - 8)}
+          y={quadrantTop}
           fontSize="11"
           fill="var(--muted-foreground)"
           textAnchor="end"
         >
           {t("高波高收")}
         </text>
-        <text x={pad.left + 8} y={clampY(py(yMid) + 15)} fontSize="11" fill="var(--muted-foreground)">
+        <text x={pad.left + 8} y={quadrantBottom} fontSize="11" fill="var(--muted-foreground)">
           {t("低波低收")}
         </text>
         <text
           x={width - pad.right - 8}
-          y={clampY(py(yMid) + 15)}
+          y={quadrantBottom}
           fontSize="11"
           fill="var(--negative-text)"
           fillOpacity="0.85"
@@ -298,14 +328,23 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
           const positive = (point.sharpe ?? 0) >= 0;
           // 颜色深浅跟着 |夏普| 走：0 → 0.45，1.5 以上 → 0.85
           const strength = Math.min(1, Math.abs(point.sharpe ?? 0) / 1.5);
-          // 靠右的点把标签放左边，减少叠字与出界
+          // 放不下的标签只在选中 / 悬停时出现，靠右的点放左边避免出界
           const labelRight = px(point.x) < pad.left + (width - pad.left - pad.right) * 0.72;
+          const label =
+            labels.get(point.symbol) ??
+            (isActive
+              ? {
+                  x: px(point.x) + (labelRight ? 8 : -8),
+                  y: py(point.y) + 4,
+                  anchor: labelRight ? ("start" as const) : ("end" as const),
+                }
+              : null);
           return (
             <g
               key={point.symbol}
               role="button"
               tabIndex={0}
-              aria-label={`${point.symbol} ${t("年化收益")} ${formatPercent(point.y, 1)} ${t(
+              aria-label={`${point.symbol} ${returnLabel} ${formatPercent(point.y, 1)} ${t(
                 "年化波动",
               )} ${formatPercent(point.x, 1).replace("+", "")}`}
               onClick={() => onFocus(point.symbol)}
@@ -341,13 +380,13 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
                 stroke={isActive ? "var(--foreground)" : "transparent"}
                 strokeWidth="1.4"
               />
-              {(isActive || labelledSet.has(point.symbol)) && (
+              {label && (
                 <text
-                  x={labelRight ? px(point.x) + 8 : px(point.x) - 8}
-                  y={py(point.y) + 4}
+                  x={label.x}
+                  y={label.y}
                   fontSize="11"
                   fill="var(--foreground)"
-                  textAnchor={labelRight ? "start" : "end"}
+                  textAnchor={label.anchor}
                   opacity={isActive ? 1 : 0.75}
                 >
                   {point.symbol}
@@ -374,7 +413,7 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
             transform={`rotate(-90 12 ${pad.top + 4})`}
             textAnchor="end"
           >
-            {t("年化收益 →")}
+            {annualized ? t("年化收益 →") : t("区间收益 →")}
           </text>
         </svg>
 
@@ -389,7 +428,7 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
             <p className="num text-[13px] font-medium text-foreground">{activePoint.symbol}</p>
             <dl className="mt-1 space-y-0.5 text-[11.5px] leading-4 text-muted-foreground">
               <div className="flex justify-between gap-3">
-                <dt>{t("年化收益")}</dt>
+                <dt>{returnLabel}</dt>
                 <dd className="num text-foreground">{formatPercent(activePoint.y, 1)}</dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -438,6 +477,12 @@ export default function RiskReturnScatter({ rows, focusSymbol, onFocus }: RiskRe
       <p className="mt-1 text-[11.5px] leading-4 text-muted-foreground">
         {t("左上=高收益低波动（最优），右下=高波动低收益；颜色越实=夏普绝对值越大，虚线串起的是没有被别人「更低波动还更高收益」压住的标的。")}
       </p>
+      {skipped.length > 0 && (
+        <p className="mt-1 text-[11.5px] leading-4 text-muted-foreground">
+          {t("样本不足半年，没有画出：")}
+          {skipped.map((row) => row.symbol).join("、")}
+        </p>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import type { ResearchRow } from "@/components/research/types";
 import { formatPercent } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { trendRatio } from "@/lib/quant";
 
 interface TrendAlignmentProps {
   rows: ResearchRow[];
@@ -10,7 +11,8 @@ interface TrendAlignmentProps {
   onFocus: (symbol: string) => void;
 }
 
-function Dot({ on }: { on: boolean }) {
+function Dot({ on }: { on: boolean | null }) {
+  if (on === null) return <span className="text-muted-foreground">--</span>;
   return (
     <span
       className={`inline-block h-2.5 w-2.5 rounded-full ${
@@ -25,7 +27,8 @@ export default function TrendAlignment({ rows, focusSymbol, onFocus }: TrendAlig
   const { t } = useI18n();
 
   const sorted = [...rows].sort((a, b) => {
-    if (b.trend.score !== a.trend.score) return b.trend.score - a.trend.score;
+    const diff = (trendRatio(b.trend) ?? -1) - (trendRatio(a.trend) ?? -1);
+    if (diff !== 0) return diff;
     return (b.metrics.momentum.d120 ?? -999) - (a.metrics.momentum.d120 ?? -999);
   });
 
@@ -50,6 +53,7 @@ export default function TrendAlignment({ rows, focusSymbol, onFocus }: TrendAlig
         <tbody>
           {sorted.map((row) => {
             const active = focusSymbol === row.symbol;
+            const ratio = trendRatio(row.trend);
             return (
               <tr
                 key={row.symbol}
@@ -78,13 +82,13 @@ export default function TrendAlignment({ rows, focusSymbol, onFocus }: TrendAlig
                     <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
                       <span
                         className={`block h-full rounded-full ${
-                          row.trend.score >= 3 ? "bg-positive/70" : "bg-negative/50"
+                          (ratio ?? 0) >= 0.75 ? "bg-positive/70" : "bg-negative/50"
                         }`}
-                        style={{ width: `${(row.trend.score / 4) * 100}%` }}
+                        style={{ width: `${(ratio ?? 0) * 100}%` }}
                       />
                     </span>
                     <span className="num text-[11.5px] text-muted-foreground">
-                      {row.trend.score}/4
+                      {ratio === null ? "--" : `${row.trend.score}/${row.trend.scoreMax}`}
                     </span>
                   </span>
                 </td>
