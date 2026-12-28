@@ -2,15 +2,17 @@
 
 import { useI18n } from "@/lib/i18n";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { InsightResponse, RangeKey } from "@/lib/types";
 import { formatTimeInZone } from "@/lib/format";
+import type { ModelInfo, ModelStatus } from "@/lib/llm-status";
 
 interface InsightPanelProps {
   symbol: string;
   range: RangeKey;
   enabled: boolean;
-  onRequest: () => Promise<void>;
+  /** model 为空表示自动选择 */
+  onRequest: (model: string) => Promise<void>;
   data: (InsightResponse & { cached?: boolean }) | null;
   loading: boolean;
   error: string | null;
@@ -25,6 +27,16 @@ const SENTIMENT: Record<
   neutral: { label: "中性", className: "text-muted-foreground bg-muted border-border", dot: "bg-muted-foreground" },
 };
 
+const MODEL_KEY = "data-insider:insight-model";
+
+const STATUS_LABEL: Record<ModelStatus, string> = {
+  available: "可用",
+  online: "在线",
+  busy: "拥挤",
+  unavailable: "不可用",
+  unknown: "状态未知",
+};
+
 export default function InsightPanel({
   symbol,
   range,
@@ -36,6 +48,44 @@ export default function InsightPanel({
 }: InsightPanelProps) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(true);
+  const [models, setModels] = useState<ModelInfo[]>([]);
+  const [model, setModel] = useState("");
+
+  const loadModels = useCallback(async () => {
+    try {
+      const response = await fetch("/api/ai/models", { cache: "no-store" });
+      if (!response.ok) return;
+      const body = (await response.json()) as { models?: ModelInfo[] };
+      setModels(body.models ?? []);
+    } catch {
+      // 状态只是辅助信息，读不到时保留原有列表，不影响生成
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      setModel(window.localStorage.getItem(MODEL_KEY) ?? "");
+    } catch {
+      // localStorage 不可用时使用自动
+    }
+  }, []);
+
+  // 首次进入及每次生成结束后刷新：刚才的真实调用结果会反映到状态里
+  useEffect(() => {
+    if (enabled && !loading) void loadModels();
+  }, [enabled, loading, loadModels]);
+
+  // 之前选的模型可能已被移除
+  const selectedModel = models.some((item) => item.id === model) ? model : "";
+
+  const chooseModel = (next: string) => {
+    setModel(next);
+    try {
+      window.localStorage.setItem(MODEL_KEY, next);
+    } catch {
+      // 忽略：本次会话内仍然生效
+    }
+  };
 
   return (
     <section className="tech-card p-4 sm:p-5">
@@ -60,7 +110,7 @@ export default function InsightPanel({
           </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {data && (
             <span
               className={`rounded-full border px-2 py-0.5 text-[11.5px] ${SENTIMENT[data.sentiment].className}`}
@@ -71,10 +121,27 @@ export default function InsightPanel({
               {SENTIMENT[data.sentiment].label}
             </span>
           )}
+          {enabled && models.length > 1 && (
+            <select
+              value={selectedModel}
+              onChange={(event) => chooseModel(event.target.value)}
+              disabled={loading}
+              aria-label={t("AI 模型")}
+              title={t("「可用」表示刚刚成功过；「在线」表示服务正常，但免费额度可能拥挤")}
+              className="h-7 min-w-0 max-w-[220px] rounded-lg border border-border bg-card px-1.5 text-[12.5px] text-foreground outline-none disabled:opacity-50"
+            >
+              <option value="">{t("自动选择模型")}</option>
+              {models.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} · {t(STATUS_LABEL[item.status])}
+                </option>
+              ))}
+            </select>
+          )}
           {enabled && (
             <button
               type="button"
-              onClick={() => void onRequest()}
+              onClick={() => void onRequest(selectedModel)}
               disabled={loading}
               className="h-7 rounded-lg bg-accent px-3 text-[12.5px] font-medium text-accent-foreground transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >

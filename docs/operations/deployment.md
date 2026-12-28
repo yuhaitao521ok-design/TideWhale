@@ -49,7 +49,7 @@
 | `LLM_API_KEY` | Secret | 可选，通用大模型 Key（对所有 provider 生效） |
 | `LLM_PROVIDER` | Text | 可选，AI 解读 provider：`perplexity`（默认）/ `deepseek` / `openrouter`（线上在用）/ `custom` |
 | `LLM_MODEL` | Text | 可选，AI 解读模型，默认 `sonar` |
-| `LLM_FALLBACK_MODELS` | Text | 可选，仅 `openrouter`：备用模型，逗号分隔 |
+| `LLM_FALLBACK_MODELS` | Text | 可选，仅 `openrouter`：备用模型，逗号分隔，也是用户可选的模型。不要加 NVIDIA 的 `:free` 模型：其试用条款禁止生产使用 |
 | `LLM_BASE_URL` | Text | 可选，OpenAI 兼容地址；`custom` 必填 |
 | `PERPLEXITY_API_KEY` | Secret | 可选，Perplexity 专用 Key |
 | `DEEPSEEK_API_KEY` | Secret | 可选，DeepSeek 专用 Key |

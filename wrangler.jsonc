@@ -23,8 +23,8 @@
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_n5Rq7DuyQSk3_4sjLA_Rbg_Y-NKOhR3",
     // OpenRouter 免费模型；密钥 OPENROUTER_API_KEY 用 `wrangler secret put` 配置，未配置时 AI 入口不显示
     "LLM_PROVIDER": "openrouter",
-    "LLM_MODEL": "z-ai/glm-5.3:free",
-    "LLM_FALLBACK_MODELS": "prime-intellect/intellect-4:free,particle-ai/particle-1:free,google/gemma-4-31b-it:free",
+    "LLM_MODEL": "prime-intellect/intellect-4:free",
+    "LLM_FALLBACK_MODELS": "particle-ai/particle-1:free,google/gemma-4-31b-it:free",
     "QUOTE_LLM_PROVIDER": "deepseek",
     "QUOTE_LLM_MODEL": "deepseek-flash"
   },

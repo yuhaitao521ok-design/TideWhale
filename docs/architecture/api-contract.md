@@ -14,7 +14,8 @@
            GET /api/markets  /api/fundamentals  /api/search  /api/fear-greed  /api/config
            GET /api/earnings/calendar  /api/earnings/detail
            GET /api/institutions/13f  /api/institutions/ownership  /api/institutions/correlation
-           GET /api/insight                  （启用登录时需登录；每用户 10 分钟 6 次）
+           GET /api/insight                  （启用登录时需登录；每用户 10 分钟 6 次；可选 model）
+           GET /api/ai/models                （AI 解读可选模型与可用状态，不耗模型额度）
 认证       POST /api/auth/login  signup  logout  forgot  update-password
            GET  /api/auth/session  /api/auth/google
 账号数据   GET/PATCH        /api/me/settings

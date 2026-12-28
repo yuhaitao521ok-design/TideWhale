@@ -49,7 +49,7 @@
 ### 数据源与 AI
 
 - **多数据源自动降级**：Yahoo → Nasdaq →（可选）大模型兜底报价，页面明确标注来源
-- **AI 解读（可选）**：配置 `LLM_API_KEY`（或 `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY` / `OPENROUTER_API_KEY`）后才会显示入口与面板；默认 Perplexity `sonar` 联网检索生成中文解读、要点、风险与引用链接。provider 可配：`LLM_PROVIDER`（AI 解读，默认 perplexity）、`QUOTE_LLM_PROVIDER`（报价兜底，默认 deepseek），线上 AI 解读使用 OpenRouter 免费模型（不联网、无引用，每天次数有限），也支持任意 OpenAI 兼容服务（如小米 MiMo，配 `LLM_BASE_URL`）
+- **AI 解读（可选）**：配置 `LLM_API_KEY`（或 `PERPLEXITY_API_KEY` / `DEEPSEEK_API_KEY` / `OPENROUTER_API_KEY`）后才会显示入口与面板；默认 Perplexity `sonar` 联网检索生成中文解读、要点、风险与引用链接。provider 可配：`LLM_PROVIDER`（AI 解读，默认 perplexity）、`QUOTE_LLM_PROVIDER`（报价兜底，默认 deepseek），线上 AI 解读使用 OpenRouter 免费模型（不联网、无引用，每天次数有限；用户可自选模型并看到可用状态），也支持任意 OpenAI 兼容服务（如小米 MiMo，配 `LLM_BASE_URL`）
 
 ### 新闻聚合
 
@@ -83,8 +83,8 @@ npm run build && npm start
 | --- | --- | --- |
 | `LLM_API_KEY` | 否 | 通用大模型 Key，对所有 provider 生效；不填时才回退到各 provider 的专用 Key |
 | `LLM_PROVIDER` | 否 | AI 解读 provider：`perplexity`（默认）/ `deepseek` / `openrouter`（线上在用）/ `custom` |
-| `LLM_MODEL` | 否 | AI 解读模型，默认 `sonar`（deepseek 默认 `deepseek-flash`，openrouter 默认 `z-ai/glm-5.3:free`） |
-| `LLM_FALLBACK_MODELS` | 否 | 仅 `openrouter`：备用模型，逗号分隔，主模型不可用时依次尝试 |
+| `LLM_MODEL` | 否 | AI 解读模型，默认 `sonar`（deepseek 默认 `deepseek-flash`，openrouter 默认 `prime-intellect/intellect-4:free`） |
+| `LLM_FALLBACK_MODELS` | 否 | 仅 `openrouter`：备用模型，逗号分隔，主模型不可用时依次尝试；与 `LLM_MODEL` 一起组成面板里用户可选的模型 |
 | `LLM_BASE_URL` | 否 | OpenAI 兼容的 chat completions 地址；`custom` 必填，也可覆盖内置端点 |
 | `PERPLEXITY_API_KEY` | 否 | Perplexity 专用 Key（`LLM_API_KEY` 未设置时使用） |
 | `DEEPSEEK_API_KEY` | 否 | DeepSeek 专用 Key |

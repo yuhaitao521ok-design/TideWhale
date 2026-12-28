@@ -1,3 +1,5 @@
+import { preferHealthyModels, recordModelOutcome } from "@/lib/llm-status";
+
 /**
  * 大模型接入层：统一 OpenAI 兼容接口 + Perplexity（内置联网检索与引用）。
  *
@@ -24,6 +26,8 @@ export interface LlmChatOptions {
   temperature?: number;
   /** 仅 Perplexity 支持的检索时间窗 */
   recency?: "day" | "week" | "month";
+  /** 只用这个模型（用户手动选择）；不传则按配置顺序自动切换 */
+  model?: string;
 }
 
 export interface LlmChatResult {
@@ -35,6 +39,9 @@ export interface LlmChatResult {
 
 /** 上游额度 / 频率超限时给用户看的文案（前端经 t() 翻译） */
 export const LLM_QUOTA_MESSAGE = "AI 额度暂时用完或请求过多，请稍后再试";
+
+/** 用户手动选的模型用不了时的文案（前端经 t() 翻译） */
+export const LLM_MODEL_UNAVAILABLE_MESSAGE = "这个模型现在用不了，请换一个模型或选择「自动」";
 
 /** 错误码沿用 ApiErrorBody 里的旧取值，前端/接口无需改动 */
 export class LlmError extends Error {
@@ -72,7 +79,7 @@ const PROVIDER_DEFAULTS: Record<LlmProviderId, ProviderDefaults> = {
   },
   openrouter: {
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
-    model: "z-ai/glm-5.3:free",
+    model: "prime-intellect/intellect-4:free",
     webSearch: false,
     keyEnv: ["OPENROUTER_API_KEY"],
   },
@@ -157,6 +164,12 @@ export function hasLlmConfig(role: LlmRole): boolean {
   return Boolean(config.apiKey && config.model && config.endpoint);
 }
 
+/** AI 解读可供用户选择的模型；不支持选择的 provider 返回空数组 */
+export function insightModelChoices(): string[] {
+  const config = resolveConfig("insight");
+  return config.provider === "openrouter" ? [config.model, ...config.fallbackModels] : [];
+}
+
 interface ChatMessage {
   role: "system" | "user";
   content: string;
@@ -216,15 +229,28 @@ export async function chat(
   const deadline =
     Date.now() + (config.provider === "openrouter" ? OPENROUTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
   const errors: LlmError[] = [];
-  for (const model of [config.model, ...config.fallbackModels]) {
+  const models = options.model
+    ? [options.model]
+    : preferHealthyModels([config.model, ...config.fallbackModels]);
+  for (const model of models) {
     const remaining = deadline - Date.now();
     if (errors.length > 0 && remaining < MIN_ATTEMPT_MS) break;
     try {
-      return await requestModel(config, model, messages, options, remaining);
+      const result = await requestModel(config, model, messages, options, remaining);
+      recordModelOutcome(model, "ok");
+      return result;
     } catch (error) {
       if (!(error instanceof AttemptError)) throw error;
       errors.push(error);
+      // 密钥或账户级问题与模型无关，不能记到模型头上
       if (!error.tryNextModel) break;
+      recordModelOutcome(
+        model,
+        error.code === "rate_limited" || error.status === 504 ? "busy" : "failed",
+      );
+      if (options.model) {
+        throw new LlmError(LLM_MODEL_UNAVAILABLE_MESSAGE, error.status, error.code);
+      }
     }
   }
   // 只要有一个模型是限流，「稍后再试」就是对用户最有用的提示
